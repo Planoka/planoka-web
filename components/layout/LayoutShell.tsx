@@ -17,7 +17,9 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
   const pathname = usePathname();
 
   const hideAll = isPathMatch(pathname, [...HIDE_NAV_PATHS, ...HIDE_ALL_PATHS], locale);
-  const hideFooter = pathname.startsWith(`/${locale}/search`) && !pathname.includes("/search/discover");
+  const hideFooter = 
+    (pathname.startsWith(`/${locale}/search`) && !pathname.includes("/search/discover")) ||
+    pathname.startsWith(`/${locale}/plans/`);
   const hideTabBar = pathname.startsWith(`/${locale}/plans/`);
   const isHome = pathname === `/${locale}` || pathname === `/${locale}/`;
 

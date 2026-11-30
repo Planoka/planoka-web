@@ -4,9 +4,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, ArrowLeft, Bell } from "lucide-react";
+import { Plus, Search, ArrowLeft, Bell, User } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { LanguageToggle } from "@/components/common/LanguageToggle";
 import { Button } from "@/components/ui/button";
 import { getClerkPaths } from "@/lib/clerk-paths";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ import { useStore } from "@/store/useStore";
 import { useEffect } from "react";
 
 const navLinks = [
-  { key: "home", href: "/plans" },        // ← Changé ici
+  { key: "home", href: "/" },
   { key: "explore", href: "/search" },
   { key: "favorites", href: "/profile/favorites" },
 ] as const;
@@ -32,15 +33,28 @@ export function Navbar() {
     initNotifications();
   }, [initNotifications]);
 
-  const isTopLevel =
-    pathname === `/${locale}/plans` ||
-    pathname === `/${locale}` ||
-    pathname === `/${locale}/` ||
-    pathname.startsWith(`/${locale}/search`) ||
-    pathname === `/${locale}/profile` ||
-    pathname === `/${locale}/profile/` ||
-    pathname === `/${locale}/profile/favorites` ||
-    pathname === `/${locale}/profile/favorites/`;
+  useEffect(() => {
+    const handleUserPreviewClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const preview = target.closest(
+        ".cl-userPreview, [class*='userPreview'], [class*='userButton-popover-userPreview'], [data-localization-key='userButton.popover.userPreview']"
+      );
+      if (preview) {
+        router.push(`/${locale}/profile`);
+      }
+    };
+
+    document.addEventListener("click", handleUserPreviewClick);
+    return () => document.removeEventListener("click", handleUserPreviewClick);
+  }, [router, locale]);
+
+  const isTopLevel = 
+    pathname === `/${locale}` || 
+    pathname === `/${locale}/` || 
+    pathname.startsWith(`/${locale}/search`) || 
+    pathname.startsWith(`/${locale}/plans`) ||
+    pathname === `/${locale}/profile` || 
+    pathname === `/${locale}/profile/`;
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/80 backdrop-blur-xl">
@@ -56,7 +70,7 @@ export function Navbar() {
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
-          <Link href={`/${locale}/plans`} className="flex items-center gap-2.5">   {/* ← Mis à jour */}
+          <Link href={`/${locale}`} className="flex items-center gap-2.5">
             <Image src="/icons/logo.png" alt="Planoka" width={90} height={90} priority />
           </Link>
         </div>
@@ -64,16 +78,9 @@ export function Navbar() {
         {/* Desktop nav */}
         <nav className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => {
-            let isActive = false;
-
-            if (link.key === "home") {
-              isActive = pathname === `/${locale}/plans` || pathname === `/${locale}/plans/`;
-            } else if (link.key === "explore") {
-              isActive = pathname.startsWith(`/${locale}/search`);
-            } else {
-              isActive = pathname.startsWith(`/${locale}${link.href}`);
-            }
-
+            const isActive = link.href === "/"
+              ? pathname === `/${locale}` || pathname === `/${locale}/`
+              : pathname.startsWith(`/${locale}${link.href}`);
             return (
               <Link
                 key={link.key}
@@ -96,6 +103,12 @@ export function Navbar() {
 
         {/* Right section */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Search toggle */}
+          <Button variant="ghost" size="icon" className="hidden sm:flex" aria-label="Rechercher">
+            <Search className="h-4 w-4" />
+          </Button>
+
+          <LanguageToggle />
           <ThemeToggle />
 
           <Show when="signed-in">
@@ -120,9 +133,18 @@ export function Navbar() {
               appearance={{
                 elements: {
                   avatarBox: "w-8 h-8 rounded-full ring-2 ring-[var(--color-primary)]/20",
+                  userPreview: "cursor-pointer hover:opacity-80 transition-opacity",
                 },
               }}
-            />
+            >
+              <UserButton.MenuItems>
+                <UserButton.Link
+                  label="Mon profil"
+                  labelIcon={<User className="h-4 w-4" />}
+                  href={`/${locale}/profile`}
+                />
+              </UserButton.MenuItems>
+            </UserButton>
           </Show>
 
           <Show when="signed-out">

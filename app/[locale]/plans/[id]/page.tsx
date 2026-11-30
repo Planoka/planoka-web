@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useUser } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeft,
@@ -17,6 +18,8 @@ import {
   ChevronDown,
   ChevronUp,
   Flag,
+  Copy,
+  EyeOff,
   Link as LinkIcon,
   Check,
   UtensilsCrossed,
@@ -26,13 +29,20 @@ import {
   Briefcase,
   BookOpen,
   Dumbbell,
+  BadgeCheck,
+  Play,
+  Grid3X3,
+  X,
+  UserCheck,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { usePlan, useBoostPlan, useFavoritePlan } from "@/hooks/usePlans";
 import { useComments, useAddComment } from "@/hooks/useComments";
 import { useStore } from "@/store/useStore";
-import type { Comment } from "@/types";
+import { getPlansWithDetails } from "@/lib/mock-data";
+import type { Comment, Plan } from "@/types";
 
 /* ─── Category Meta ─── */
 const CATEGORY_META: Record<string, { color: string; icon: React.ElementType; label: string }> = {
@@ -50,16 +60,16 @@ const CATEGORY_META: Record<string, { color: string; icon: React.ElementType; la
 function timeAgo(dateStr: string, t: (key: string) => string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return t("time.justNow");
-  if (mins < 60) return `${mins}${t("time.min")}`;
+  if (mins < 1) return t("justNow");
+  if (mins < 60) return `${mins}${t("min")}`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}${t("time.h")}`;
+  if (hours < 24) return `${hours}${t("h")}`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}${t("time.d")}`;
+  if (days < 7) return `${days}${t("d")}`;
   const weeks = Math.floor(days / 7);
-  if (weeks < 5) return `${weeks}${t("time.w")}`;
+  if (weeks < 5) return `${weeks}${t("w")}`;
   const months = Math.floor(days / 30);
-  return `${months}${t("time.mo")}`;
+  return `${months}${t("mo")}`;
 }
 
 /* ─── Avatar Fallback ─── */
@@ -109,7 +119,7 @@ function Avatar({
   );
 }
 
-/* ─── Share Sheet ── */
+/* ─── Share Sheet (Identique au menu sombre au-dessus du plan) ── */
 function ShareSheet({
   plan,
   onClose,
@@ -122,26 +132,26 @@ function ShareSheet({
   const [copied, setCopied] = useState(false);
   const url = typeof window !== "undefined" ? window.location.href : "";
 
-  const copyLink = () => {
-    navigator.clipboard.writeText(url);
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    toast.success(t("linkCopied"));
+    toast.success(t("linkCopied") || "Lien copié");
+    onClose();
   };
 
   const shareItems = [
     {
-      label: t("copyLink"),
-      icon: copied ? Check : LinkIcon,
-      action: copyLink,
-      color: "#6b6b6b",
+      label: copied ? "Lien copié !" : t("copyLink") || "Copier le lien",
+      icon: copied ? Check : Copy,
       svgContent: null,
+      action: copyLink,
     },
     {
       label: "WhatsApp",
       icon: null,
       svgContent: (
-        <svg viewBox="0 0 24 24" fill="currentColor" width={20} height={20}>
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-[#25D366]">
           <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0020.464 3.488" />
         </svg>
       ),
@@ -152,13 +162,12 @@ function ShareSheet({
         );
         onClose();
       },
-      color: "#25D366",
     },
     {
       label: "Twitter / X",
       icon: null,
       svgContent: (
-        <svg viewBox="0 0 24 24" fill="currentColor" width={20} height={20}>
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-white">
           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
       ),
@@ -169,13 +178,12 @@ function ShareSheet({
         );
         onClose();
       },
-      color: "#000000",
     },
     {
       label: "Facebook",
       icon: null,
       svgContent: (
-        <svg viewBox="0 0 24 24" fill="currentColor" width={20} height={20}>
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-[#1877F2]">
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
         </svg>
       ),
@@ -186,7 +194,6 @@ function ShareSheet({
         );
         onClose();
       },
-      color: "#1877F2",
     },
   ];
 
@@ -195,49 +202,43 @@ function ShareSheet({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ y: "100%" }}
-        animate={{ y: 0 }}
-        exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 30, stiffness: 400 }}
-        className="w-full max-w-lg rounded-t-3xl bg-[var(--color-bg-card)] p-6 shadow-2xl"
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 10 }}
+        transition={{ duration: 0.2 }}
+        className="w-full max-w-xs overflow-hidden rounded-2xl border border-white/10 bg-[#171717]/95 p-2 text-left shadow-2xl backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--color-border-strong)]" />
-        <h3 className="mb-5 text-center text-base font-bold text-[var(--color-text-primary)]">
-          {t("sharePlan")}
-        </h3>
-        <div className="grid grid-cols-4 gap-3">
+        <div className="px-3 py-2 text-xs font-semibold text-white/50 uppercase tracking-wider border-b border-white/10 mb-1">
+          {t("sharePlan") || "Partager ce plan"}
+        </div>
+        <div className="space-y-0.5">
           {shareItems.map((item) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.label}
                 onClick={item.action}
-                className="flex flex-col items-center gap-2 rounded-2xl p-3 transition-all hover:bg-[var(--color-bg-surface)] active:scale-95"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white hover:bg-white/10 transition-colors"
               >
-                <div
-                  className="flex h-12 w-12 items-center justify-center rounded-2xl"
-                  style={{ backgroundColor: `${item.color}18`, color: item.color }}
-                >
-                  {item.svgContent ?? (Icon ? <Icon size={20} /> : null)}
-                </div>
-                <span className="text-center text-[11px] leading-tight font-medium text-[var(--color-text-secondary)]">
-                  {item.label}
-                </span>
+                {item.svgContent ?? (Icon ? <Icon className="h-4 w-4" /> : null)}
+                <span>{item.label}</span>
               </button>
             );
           })}
         </div>
-        <button
-          onClick={onClose}
-          className="mt-4 w-full rounded-2xl bg-[var(--color-bg-surface)] py-3.5 text-sm font-semibold text-[var(--color-text-secondary)] transition-all hover:bg-[var(--color-border)]"
-        >
-          {t("cancel")}
-        </button>
+        <div className="mt-1 border-t border-white/10 pt-1">
+          <button
+            onClick={onClose}
+            className="flex w-full items-center justify-center rounded-xl py-2 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            {t("cancel") || "Annuler"}
+          </button>
+        </div>
       </motion.div>
     </motion.div>
   );
@@ -262,6 +263,7 @@ function CommentItem({
   depth?: number;
 }) {
   const t = useTranslations("plan.detail");
+  const timeT = useTranslations("plan.detail.time");
   const [liked, setLiked] = useState(false);
   const [likeDisplayCount, setLikeDisplayCount] = useState(
     () => (stringToHash(comment.id) % 15) + 1
@@ -330,7 +332,7 @@ function CommentItem({
 
         {/* Actions metadata bar below bubble */}
         <div className="mt-1 flex items-center gap-4 px-1 text-xs text-[var(--color-text-tertiary)]">
-          <span>{timeAgo(comment.created_at, t)}</span>
+          <span>{timeAgo(comment.created_at, timeT)}</span>
 
           {depth === 0 && (
             <button
@@ -356,14 +358,14 @@ function CommentItem({
               className="mt-3 flex items-center gap-2 overflow-hidden"
             >
               <Avatar src="https://i.pravatar.cc/150?img=68" name="Vous" size={28} />
-              <div className="flex flex-1 items-center gap-2 rounded-full border !border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2 transition-all !outline-none focus-within:!border-[var(--color-border)] focus-within:!outline-none focus-within:!ring-0 focus-within:!ring-offset-0">
+              <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2 transition-all focus-within:border-[var(--color-border-strong)] focus-within:ring-0">
                 <input
                   autoFocus
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleReply()}
                   placeholder={`Répondre à ${comment.author?.nom?.split(" ")[0]}...`}
-                  className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] !outline-none !ring-0 !border-none focus:!outline-none focus:!ring-0 placeholder:text-[var(--color-text-tertiary)]"
+                  className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none focus:outline-none focus:ring-0 placeholder:text-[var(--color-text-tertiary)]"
                 />
                 <button
                   onClick={handleReply}
@@ -433,11 +435,14 @@ export default function PlanDetailPage() {
 
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const favorited = useStore((s) => s.favorites.includes(planId));
+  const { isSignedIn } = useUser();
 
   const [optimisticBoosted, setOptimisticBoosted] = useState<boolean | null>(null);
   const [optimisticBoostCount, setOptimisticBoostCount] = useState<number | null>(null);
   const [following, setFollowing] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [showAuthorModal, setShowAuthorModal] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
   const commentInputRef = useRef<HTMLInputElement>(null);
@@ -446,6 +451,35 @@ export default function PlanDetailPage() {
   const boostCount = optimisticBoostCount ?? plan?.boosts_count ?? 0;
 
   const cat = plan ? (CATEGORY_META[plan.categorie_id] ?? CATEGORY_META["cat-1"]) : null;
+
+  const authorPlans = useMemo(() => {
+    if (!plan?.author?.nom) return [];
+    const authorNom = plan.author.nom.toLowerCase();
+    const all = getPlansWithDetails();
+    const match = all.filter(
+      (p) =>
+        p.user_id === plan.user_id ||
+        (p.author?.nom && p.author.nom.toLowerCase() === authorNom)
+    );
+    if (match.length >= 3) return match;
+    const additional = all.filter(
+      (p) => p.id !== plan.id && !match.some((m) => m.id === p.id)
+    );
+    return [...match, ...additional].slice(0, 6);
+  }, [plan]);
+
+  const handleAuthorCardClick = () => {
+    if (!isSignedIn) {
+      toast.info("Connectez-vous pour voir les informations de l'utilisateur", {
+        action: {
+          label: "Se connecter",
+          onClick: () => router.push(`/${locale}/sign-in`),
+        },
+      });
+      return;
+    }
+    setShowAuthorModal(true);
+  };
 
   const handleBoost = useCallback(() => {
     const next = !boosted;
@@ -525,7 +559,7 @@ export default function PlanDetailPage() {
   const CategoryIcon = cat!.icon;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-card)] pb-20">
+    <div className="min-h-screen bg-[var(--color-bg-page)]">
       {/* HERO — Full-bleed image */}
       <div className="relative w-full overflow-hidden" style={{ height: "min(56vw, 520px)" }}>
         {plan.image_url ? (
@@ -553,18 +587,70 @@ export default function PlanDetailPage() {
           <ArrowLeft className="h-5 w-5 text-gray-900" />
         </button>
 
-        {/* More options */}
-        <button
-          className="absolute top-14 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
-          aria-label="Plus d'options"
-        >
-          <MoreHorizontal className="h-5 w-5 text-gray-900" />
-        </button>
+        {/* More options menu */}
+        <div className="absolute top-14 right-4 z-20 sm:top-5">
+          <button
+            onClick={() => setShowMenu((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 shadow-md"
+            aria-label="Plus d'options"
+          >
+            <MoreHorizontal className="h-5 w-5 text-gray-900" />
+          </button>
+
+          {showMenu && (
+            <>
+              <div
+                className="fixed inset-0 z-40 cursor-default"
+                onClick={() => setShowMenu(false)}
+              />
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute top-12 right-0 z-50 w-52 overflow-hidden rounded-2xl border border-white/10 bg-[#171717]/95 p-1.5 text-left shadow-2xl backdrop-blur-xl"
+              >
+                <button
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const url = window.location.href;
+                    await navigator.clipboard?.writeText(url);
+                    toast.success("Lien copié");
+                    setShowMenu(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white hover:bg-white/10 transition-colors"
+                >
+                  <Copy className="h-4 w-4" /> Copier le lien
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toast.info("Plan masqué");
+                    setShowMenu(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white hover:bg-white/10 transition-colors"
+                >
+                  <EyeOff className="h-4 w-4" /> Masquer ce plan
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toast.error("Signalement envoyé");
+                    setShowMenu(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-red-400 hover:bg-white/10 transition-colors"
+                >
+                  <Flag className="h-4 w-4" /> Signaler
+                </button>
+              </div>
+            </>
+          )}
+        </div>
 
       </div>
 
       {/* CONTENT CARD */}
-      <div className="relative z-10 -mt-6 rounded-t-3xl bg-[var(--color-bg-card)] pt-10 shadow-xl">
+      <div className="relative z-10 -mt-6 rounded-t-3xl bg-[var(--color-bg-card)] pt-10 pb-8 shadow-xl">
         <div className="absolute left-5 top-0 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
           <span
             className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-primary)] shadow-sm"
@@ -574,7 +660,7 @@ export default function PlanDetailPage() {
             {cat!.label}
           </span>
         </div>
-        <div className="mx-auto max-w-2xl px-5 pb-28">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6">
 
           {/* Title + location */}
           <div className="mb-6">
@@ -630,9 +716,18 @@ export default function PlanDetailPage() {
             </motion.button>
           </div>
 
-          {/* Author section */}
+          {/* Author section — cliquable pour voir les informations (si connecté) */}
           {plan.author && (
-            <div className="mb-6 flex items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4">
+            <div
+              onClick={handleAuthorCardClick}
+              className={cn(
+                "mb-6 flex items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4 transition-all cursor-pointer",
+                isSignedIn
+                  ? "hover:border-[var(--color-primary)]/50 hover:bg-[var(--color-bg-card)] hover:shadow-md active:scale-[0.99]"
+                  : "hover:border-[var(--color-border-strong)]"
+              )}
+              title={isSignedIn ? "Voir les informations du profil" : "Connectez-vous pour voir les informations"}
+            >
               <div className="flex items-center gap-3">
                 <Avatar src={plan.author.avatar_url} name={plan.author.nom} size={46} />
                 <div>
@@ -643,13 +738,14 @@ export default function PlanDetailPage() {
                 </div>
               </div>
               <motion.button
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setFollowing((f) => !f);
                   toast.success(following ? t("unfollowed") : t("followed"));
                 }}
                 whileTap={{ scale: 0.95 }}
                 className={cn(
-                  "rounded-full px-5 py-2 text-sm font-semibold transition-all",
+                  "rounded-full px-5 py-2 text-sm font-semibold transition-all shrink-0",
                   following
                     ? "border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)]"
                     : "bg-[var(--color-primary)] text-white shadow-md hover:bg-[var(--color-primary-hover)]"
@@ -673,7 +769,7 @@ export default function PlanDetailPage() {
           {/* COMMENTS SECTION */}
           <section id="comments" className="mb-6">
             <h2 className="mb-4 text-lg font-bold text-[var(--color-text-primary)]">
-              {t("comments")} <span className="text-[var(--color-text-tertiary)]">({totalCommentCount})</span>
+              {t("comments")} <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
             </h2>
 
             {/* Comments list */}
@@ -690,14 +786,16 @@ export default function PlanDetailPage() {
                 ))}
               </div>
             ) : comments.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-10 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-bg-surface)]">
-                  <MessageCircle size={24} className="text-[var(--color-text-tertiary)]" />
+              <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)]">
+                  <MessageCircle size={20} className="text-[var(--color-primary)]" />
                 </div>
-                <p className="text-sm font-medium text-[var(--color-text-secondary)]">
-                  {t("beFirst")}
-                </p>
-                <p className="text-xs text-[var(--color-text-tertiary)]">{t("beFirstDesc")}</p>
+                <div>
+                  <p className="text-sm font-medium text-[var(--color-text-secondary)]">
+                    {t("beFirst")}
+                  </p>
+                  <p className="text-xs text-[var(--color-text-tertiary)]">{t("beFirstDesc")}</p>
+                </div>
               </div>
             ) : (
               <div className="space-y-5">
@@ -736,36 +834,35 @@ export default function PlanDetailPage() {
               </div>
             )}
           </section>
-        </div>
-      </div>
 
-      {/* FIXED BOTTOM BAR */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-4 py-3 backdrop-blur-md">
-        <div className="mx-auto max-w-2xl">
-          <div className="flex items-center gap-3">
-            <Avatar src="https://i.pravatar.cc/150?img=68" name="Vous" size={36} />
-            <div className="flex flex-1 items-center gap-2 rounded-full border !border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all !outline-none focus-within:!border-[var(--color-border)] focus-within:bg-[var(--color-bg-card)] focus-within:!outline-none focus-within:!ring-0 focus-within:!ring-offset-0">
-              <input
-                ref={commentInputRef}
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSubmitComment()}
-                placeholder={t("writeComment")}
-                className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] !outline-none !ring-0 !border-none focus:!outline-none focus:!ring-0 placeholder:text-[var(--color-text-tertiary)]"
-              />
-              <motion.button
-                onClick={handleSubmitComment}
-                disabled={!commentText.trim() || addComment.isPending}
-                whileTap={{ scale: 0.9 }}
-                className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all",
-                  commentText.trim()
-                    ? "text-[var(--color-primary)]"
-                    : "text-[var(--color-text-tertiary)]"
-                )}
-              >
-                <Send size={16} className={commentText.trim() ? "" : "opacity-50"} />
-              </motion.button>
+          {/* COMMENT INPUT BAR */}
+          <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-2.5 sm:p-3 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <Avatar src="https://i.pravatar.cc/150?img=68" name="Vous" size={36} />
+              <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 transition-all focus-within:border-[var(--color-border-strong)] focus-within:bg-[var(--color-bg-card)] focus-within:ring-0">
+                <input
+                  ref={commentInputRef}
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSubmitComment()}
+                  placeholder={t("writeComment")}
+                  className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none focus:outline-none focus:ring-0 placeholder:text-[var(--color-text-tertiary)]"
+                />
+                <motion.button
+                  onClick={handleSubmitComment}
+                  disabled={!commentText.trim() || addComment.isPending}
+                  whileTap={{ scale: 0.9 }}
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all",
+                    commentText.trim()
+                      ? "text-[var(--color-primary)] hover:scale-105"
+                      : "text-[var(--color-text-tertiary)] opacity-50"
+                  )}
+                  aria-label="Envoyer le commentaire"
+                >
+                  <Send size={16} />
+                </motion.button>
+              </div>
             </div>
           </div>
         </div>
@@ -774,6 +871,237 @@ export default function PlanDetailPage() {
       {/* SHARE SHEET MODAL */}
       <AnimatePresence>
         {showShare && plan && <ShareSheet plan={plan} onClose={() => setShowShare(false)} t={t} />}
+      </AnimatePresence>
+
+      {/* AUTHOR PROFILE MODAL (Style TikTok inspiré de la page profil) */}
+      <AnimatePresence>
+        {showAuthorModal && plan.author && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4 backdrop-blur-md"
+            onClick={() => setShowAuthorModal(false)}
+          >
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 350 }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex w-full sm:max-w-2xl max-h-[90vh] sm:max-h-[85vh] flex-col rounded-t-[32px] sm:rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-2xl overflow-hidden"
+            >
+              {/* Modal Top Handle / Header */}
+              <div className="relative flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3 sm:px-6">
+                <div className="mx-auto h-1 w-12 rounded-full bg-[var(--color-border-strong)] sm:hidden" />
+                <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider text-[var(--color-text-tertiary)]">
+                  Profil du créateur
+                </span>
+                <button
+                  onClick={() => setShowAuthorModal(false)}
+                  className="absolute right-4 top-2.5 sm:top-2 flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]"
+                  aria-label="Fermer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Scrollable Modal Body */}
+              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
+                {/* ═══ PROFILE HEADER (Inspiré de profile/page.tsx) ═══ */}
+                <div className="flex flex-col items-center text-center">
+                  {/* Avatar avec bague et badge vérifié */}
+                  <div className="relative mb-3">
+                    <div className="rounded-full p-1 ring-3 ring-[var(--color-primary)]/20">
+                      <Avatar
+                        src={plan.author.avatar_url}
+                        name={plan.author.nom}
+                        size={84}
+                        className="rounded-full shadow-md object-cover"
+                      />
+                    </div>
+                    <div className="absolute right-0 bottom-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-blue-500 shadow-xs">
+                      <BadgeCheck className="h-3.5 w-3.5 text-white" />
+                    </div>
+                  </div>
+
+                  {/* Nom et Identifiant */}
+                  <h2 className="text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
+                    {plan.author.nom}
+                  </h2>
+                  <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">
+                    @{plan.author.nom.toLowerCase().replace(/\s+/g, "_")}
+                  </p>
+
+                  {/* Badge statut */}
+                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--color-primary)]/10 px-3 py-1 text-[11px] font-semibold text-[var(--color-primary)]">
+                    <BadgeCheck className="h-3 w-3" />
+                    <span>Créateur certifié Planoka</span>
+                  </div>
+
+                  {/* Ville */}
+                  <div className="mt-2 flex items-center gap-1 text-xs text-[var(--color-text-tertiary)]">
+                    <MapPin size={12} className="text-[var(--color-primary)]" />
+                    <span>{plan.ville} • Cameroun</span>
+                  </div>
+
+                  {/* Bio */}
+                  <p className="mt-3 max-w-md text-xs sm:text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                    Créateur passionné de découvertes locales, d'expériences uniques et de bons plans à partager au Cameroun. 🇨🇲
+                  </p>
+
+                  {/* Compteurs / Statistiques façon TikTok */}
+                  <div className="mt-4 grid grid-cols-3 w-full max-w-md rounded-2xl border border-[var(--color-border)]/60 bg-[var(--color-bg-surface)] p-3 text-center">
+                    <div>
+                      <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                        {authorPlans.length}
+                      </p>
+                      <p className="text-[11px] text-[var(--color-text-tertiary)] font-medium">Vidéos & Plans</p>
+                    </div>
+                    <div className="border-x border-[var(--color-border)]/60">
+                      <p className="text-lg font-bold text-[var(--color-text-primary)]">482</p>
+                      <p className="text-[11px] text-[var(--color-text-tertiary)] font-medium">Abonnés</p>
+                    </div>
+                    <div>
+                      <p className="text-lg font-bold text-[var(--color-text-primary)]">96</p>
+                      <p className="text-[11px] text-[var(--color-text-tertiary)] font-medium">Abonnements</p>
+                    </div>
+                  </div>
+
+                  {/* Boutons d'action */}
+                  <div className="mt-4 flex w-full max-w-md gap-2.5">
+                    <button
+                      onClick={() => {
+                        setFollowing((f) => !f);
+                        toast.success(following ? t("unfollowed") : t("followed"));
+                      }}
+                      className={cn(
+                        "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-95",
+                        following
+                          ? "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]"
+                          : "bg-[var(--color-primary)] text-white hover:brightness-95"
+                      )}
+                    >
+                      {following ? (
+                        <>
+                          <UserCheck className="h-4 w-4" />
+                          <span>Abonné(e)</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="h-4 w-4" />
+                          <span>{t("follow")}</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const profileUrl = window.location.href;
+                        await navigator.clipboard?.writeText(profileUrl);
+                        toast.success("Lien du profil copié !");
+                      }}
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--color-text-secondary)] transition-all hover:bg-[var(--color-border)] active:scale-95"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      <span className="hidden sm:inline">Partager</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* ═══ GRILLE DE VIDÉOS / PUBLICATIONS FAÇON TIKTOK ═══ */}
+                <div className="mt-8 border-t border-[var(--color-border)] pt-5">
+                  <div className="mb-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Grid3X3 className="h-4 w-4 text-[var(--color-primary)]" />
+                      <h3 className="text-sm font-bold text-[var(--color-text-primary)]">
+                        Publications & Vidéos
+                      </h3>
+                      <span className="rounded-full bg-[var(--color-bg-surface)] px-2 py-0.5 text-xs font-semibold text-[var(--color-text-tertiary)]">
+                        {authorPlans.length}
+                      </span>
+                    </div>
+                  </div>
+
+                  {authorPlans.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
+                      {authorPlans.map((item, idx) => {
+                        const itemCat = CATEGORY_META[item.categorie_id] ?? CATEGORY_META["cat-1"];
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => {
+                              setShowAuthorModal(false);
+                              router.push(`/${locale}/plans/${item.id}`);
+                            }}
+                            className="group relative flex aspect-[3/4] overflow-hidden rounded-2xl bg-[var(--color-bg-surface)] shadow-xs transition-all hover:shadow-xl cursor-pointer"
+                          >
+                            {/* Miniature */}
+                            {item.image_url ? (
+                              <Image
+                                src={item.image_url}
+                                alt={item.titre}
+                                fill
+                                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                sizes="(max-width: 640px) 50vw, 33vw"
+                              />
+                            ) : (
+                              <div
+                                className="flex h-full w-full items-center justify-center"
+                                style={{ backgroundColor: `${itemCat.color}20` }}
+                              >
+                                <Play className="h-8 w-8 text-white/50" />
+                              </div>
+                            )}
+
+                            {/* Dégradé sombre style TikTok */}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 via-[45%] to-transparent" />
+
+                            {/* Badge Play en haut à droite */}
+                            <div className="absolute top-2.5 right-2.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 backdrop-blur-sm text-white shadow-xs">
+                              <Play className="h-2.5 w-2.5 fill-white" />
+                            </div>
+
+                            {/* Badge catégorie en haut à gauche */}
+                            <span
+                              className="absolute top-2.5 left-2.5 z-10 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-sm"
+                              style={{ backgroundColor: `${itemCat.color}E6` }}
+                            >
+                              {itemCat.label}
+                            </span>
+
+                            {/* Informations en bas de la vidéo */}
+                            <div className="absolute right-0 bottom-0 left-0 z-10 p-2.5 sm:p-3">
+                              <h4 className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow-md">
+                                {item.titre}
+                              </h4>
+                              <div className="mt-1.5 flex items-center justify-between text-[10px] text-white/80">
+                                <span className="flex items-center gap-1 font-semibold">
+                                  <Zap size={11} className="fill-white text-white" />
+                                  <span>{item.boosts_count}</span>
+                                </span>
+                                <span className="flex items-center gap-1 font-semibold">
+                                  <MessageCircle size={11} className="text-white" />
+                                  <span>{item.comments_count}</span>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-12 text-center">
+                      <Play className="h-8 w-8 text-[var(--color-text-tertiary)] opacity-40 mb-2" />
+                      <p className="text-xs text-[var(--color-text-tertiary)]">
+                        Aucune autre vidéo pour le moment.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
       </AnimatePresence>
     </div>
   );

@@ -82,16 +82,6 @@ export function LandingPageClient() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col-reverse items-center gap-12 lg:flex-row lg:justify-between">
             <div className="flex-1 text-center lg:text-left">
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-primary)]/20 bg-[var(--color-primary-light)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)]"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {lt("badge")}
-              </motion.div>
-
               <motion.h1
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -398,7 +388,7 @@ export function LandingPageClient() {
             <div className="relative">
               <div className="flex gap-4">
                 <div className="h-80 w-44 rounded-3xl border-4 border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-xl">
-                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[var(--color-primary-light)]">
+                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[var(--color-primary-light]">
                     <Image
                       src="/images/ios.png"
                       alt="Download app"

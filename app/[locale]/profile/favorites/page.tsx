@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -93,8 +94,10 @@ function sortPlans(plans: Plan[], sort: SortKey): Plan[] {
 }
 
 export default function FavoritesPage() {
+  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("favorites");
+  const tCommon = useTranslations("common");
   const tCat = useTranslations("categories");
   const allPlans = useMemo(() => getPlansWithDetails(), []);
   const favorites = useStore((s) => s.favorites);
@@ -151,6 +154,46 @@ export default function FavoritesPage() {
     const name = CATEGORY_MAP[cat];
     return name ? name[locale as "fr" | "en"] : "Plan";
   };
+
+  if (favorites.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-64px)] w-full flex-col items-center justify-center overflow-hidden bg-[var(--color-bg-page)] px-4 py-8 text-center sm:py-12">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.35 }}
+          className="mx-auto flex max-w-md flex-col items-center justify-center"
+        >
+          <div className="relative mb-5 flex items-center justify-center">
+            <Image
+              src="/images/mascot-favorites.png"
+              alt="Mascotte Planoka"
+              width={240}
+              height={220}
+              priority
+              className="h-44 w-44 object-contain drop-shadow-sm sm:h-52 sm:w-52"
+            />
+          </div>
+
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
+            {t("collectionTitle")}
+          </h1>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--color-text-tertiary)]">
+            {t("emptySavedDesc")}
+          </p>
+
+          <div className="mt-6">
+            <Button
+              className="rounded-full bg-[var(--color-primary)] px-8 py-2.5 text-sm font-semibold text-white shadow-md transition duration-200 hover:brightness-95 hover:scale-105 active:scale-95 cursor-pointer"
+              onClick={() => router.push(`/${locale}/plans`)}
+            >
+              {t("exploreButton")}
+            </Button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-page)] pb-28 md:pb-12">
@@ -253,14 +296,14 @@ export default function FavoritesPage() {
                     />
                     {tCat(
                       cat.slug as
-                        | "restauration"
-                        | "loisirs"
-                        | "sorties"
-                        | "shopping"
-                        | "services"
-                        | "sante"
-                        | "education"
-                        | "sport"
+                      | "restauration"
+                      | "loisirs"
+                      | "sorties"
+                      | "shopping"
+                      | "services"
+                      | "sante"
+                      | "education"
+                      | "sport"
                     )}
                   </button>
                 );
@@ -427,7 +470,7 @@ export default function FavoritesPage() {
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="ghost" size="sm">
-                {t("common.cancel")}
+                {tCommon("cancel")}
               </Button>
             </DialogClose>
             <Button
