@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, Search, ArrowLeft, Bell } from "lucide-react";
+import { Plus, Search, ArrowLeft, Bell, User } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { LanguageToggle } from "@/components/common/LanguageToggle";
@@ -33,10 +33,26 @@ export function Navbar() {
     initNotifications();
   }, [initNotifications]);
 
+  useEffect(() => {
+    const handleUserPreviewClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const preview = target.closest(
+        ".cl-userPreview, [class*='userPreview'], [class*='userButton-popover-userPreview'], [data-localization-key='userButton.popover.userPreview']"
+      );
+      if (preview) {
+        router.push(`/${locale}/profile`);
+      }
+    };
+
+    document.addEventListener("click", handleUserPreviewClick);
+    return () => document.removeEventListener("click", handleUserPreviewClick);
+  }, [router, locale]);
+
   const isTopLevel = 
     pathname === `/${locale}` || 
     pathname === `/${locale}/` || 
     pathname.startsWith(`/${locale}/search`) || 
+    pathname.startsWith(`/${locale}/plans`) ||
     pathname === `/${locale}/profile` || 
     pathname === `/${locale}/profile/`;
 
@@ -117,9 +133,18 @@ export function Navbar() {
               appearance={{
                 elements: {
                   avatarBox: "w-8 h-8 rounded-full ring-2 ring-[var(--color-primary)]/20",
+                  userPreview: "cursor-pointer hover:opacity-80 transition-opacity",
                 },
               }}
-            />
+            >
+              <UserButton.MenuItems>
+                <UserButton.Link
+                  label="Mon profil"
+                  labelIcon={<User className="h-4 w-4" />}
+                  href={`/${locale}/profile`}
+                />
+              </UserButton.MenuItems>
+            </UserButton>
           </Show>
 
           <Show when="signed-out">

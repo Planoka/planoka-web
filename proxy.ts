@@ -12,6 +12,7 @@ const intlMiddleware = createMiddleware({
 
 const isProtectedRoute = createRouteMatcher([
   "/:locale/plans/new(.*)",
+  "/:locale/plans/:id(.*)",
   "/:locale/plans/:id/edit(.*)",
   "/:locale/profile(.*)",
   "/:locale/settings(.*)",
