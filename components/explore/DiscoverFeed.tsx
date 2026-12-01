@@ -17,20 +17,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useCategories } from "@/hooks/useCategories";
+import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { useStore } from "@/store/useStore";
 import type { Plan } from "@/types";
 import { DiscoverCommentsSheet } from "./DiscoverCommentsSheet";
-
-const CAT_META: Record<string, { color: string }> = {
-  "cat-1": { color: "#E8610A" },
-  "cat-2": { color: "#7C3AED" },
-  "cat-3": { color: "#059669" },
-  "cat-4": { color: "#DC2626" },
-  "cat-5": { color: "#2563EB" },
-  "cat-6": { color: "#DB2777" },
-  "cat-7": { color: "#D97706" },
-  "cat-8": { color: "#0891B2" },
-};
 
 interface DiscoverFeedProps {
   plans: Plan[];
@@ -40,6 +31,7 @@ interface DiscoverFeedProps {
 export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   const t = useTranslations("explore");
   const locale = useLocale();
+  const { data: categories = [] } = useCategories();
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const favorites = useStore((s) => s.favorites);
 
@@ -152,7 +144,7 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
         className="no-scrollbar h-full scroll-smooth overscroll-none snap-y snap-mandatory overflow-y-scroll"
       >
         {plans.map((plan, index) => {
-          const cat = CAT_META[plan.categorie_id] ?? { color: "#E8610A" };
+          const cat = resolvePlanCategoryMeta(plan, categories, locale);
           const isBoosted = boostedIds.has(plan.id);
           const isFavorited = favorites.includes(plan.id);
           const isVisible = Math.abs(index - currentIndex) <= 1;
@@ -162,8 +154,19 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
               key={plan.id}
               className="relative h-screen w-full snap-start snap-always"
             >
-              {/* Background image */}
-              {isVisible && plan.image_url && (
+              {/* Background image or video */}
+              {isVisible && plan.video_url ? (
+                <video
+                  src={plan.video_url}
+                  poster={plan.image_url ?? undefined}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : isVisible && plan.image_url ? (
                 <Image
                   src={plan.image_url}
                   alt={plan.titre}
@@ -172,7 +175,7 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
                   sizes="100vw"
                   priority={index <= 1}
                 />
-              )}
+              ) : null}
 
               {/* Gradient overlay */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />

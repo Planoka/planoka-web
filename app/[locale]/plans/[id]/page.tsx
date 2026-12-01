@@ -527,9 +527,18 @@ export default function PlanDetailPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-page)] pb-20">
-      {/* HERO — Full-bleed image */}
-      <div className="relative w-full overflow-hidden" style={{ height: "min(56vw, 520px)" }}>
-        {plan.image_url ? (
+      {/* HERO — Full-bleed image or video */}
+      <div className="relative w-full overflow-hidden bg-black" style={{ height: "min(56vw, 520px)" }}>
+        {plan.video_url ? (
+          <video
+            src={plan.video_url}
+            poster={plan.image_url ?? undefined}
+            controls
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover"
+          />
+        ) : plan.image_url ? (
           <Image
             src={plan.image_url}
             alt={plan.titre}

@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { CategoryPills } from "@/components/feed/CategoryPills";
 import { PlanCard } from "@/components/plans/PlanCard";
-import { getPlansWithDetails, getFeaturedPlans } from "@/lib/mock-data";
+import { useFeed } from "@/hooks/useFeed";
+import { usePlans } from "@/hooks/usePlans";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { useUser } from "@clerk/nextjs";
@@ -41,22 +42,18 @@ export function LandingPageClient() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { isSignedIn } = useUser();
 
-  const allPlans = useMemo(() => getPlansWithDetails(), []);
-  const featuredPlans = useMemo(() => getFeaturedPlans(), []);
+  const { data: allPlans = [] } = usePlans();
+  const { data: feedPlans = [] } = useFeed();
+  const featuredPlans = useMemo(
+    () => (feedPlans.length > 0 ? feedPlans : allPlans.filter((p) => p.is_featured)),
+    [feedPlans, allPlans]
+  );
 
   const filteredPlans = useMemo(() => {
     if (!selectedCategory) return allPlans;
-    const catMap: Record<string, string> = {
-      restauration: "cat-1",
-      loisirs: "cat-2",
-      sorties: "cat-3",
-      shopping: "cat-4",
-      services: "cat-5",
-      sante: "cat-6",
-      education: "cat-7",
-      sport: "cat-8",
-    };
-    return allPlans.filter((p) => p.categorie_id === catMap[selectedCategory]);
+    return allPlans.filter(
+      (p) => p.categorie_id === selectedCategory || p.category?.slug === selectedCategory
+    );
   }, [selectedCategory, allPlans]);
 
   const features = [

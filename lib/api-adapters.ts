@@ -1,4 +1,4 @@
-import type { Locale, Theme, User, UserRole } from "@/types";
+import type { Category, Locale, MediaType, Plan, PlanStatus, Theme, User, UserRole } from "@/types";
 
 type RawRecord = Record<string, unknown>;
 
@@ -35,5 +35,87 @@ export function normalizeUser(raw: unknown): User {
     created_at: String(u.createdAt ?? u.created_at ?? new Date().toISOString()),
     updated_at: String(u.updatedAt ?? u.updated_at ?? new Date().toISOString()),
   };
+}
+
+/** Normalise une catégorie renvoyée par planoka-api (nomFr/nomEn) vers Category */
+export function normalizeCategory(raw: unknown): Category {
+  const c = (raw ?? {}) as RawRecord;
+  return {
+    id: String(c.id ?? ""),
+    nom_fr: String(c.nomFr ?? c.nom_fr ?? c.nom ?? ""),
+    nom_en: String(c.nomEn ?? c.nom_en ?? c.nomFr ?? c.nom_fr ?? ""),
+    slug: String(c.slug ?? ""),
+    icone: String(c.icone ?? "Sparkles"),
+    couleur: String(c.couleur ?? "#E8610A"),
+  };
+}
+
+function normalizePlanStatus(val: unknown): PlanStatus {
+  const s = String(val ?? "active").toLowerCase();
+  if (s === "pending" || s === "rejected" || s === "archived") return s;
+  return "active";
+}
+
+/** Normalise un plan renvoyé par planoka-api (camelCase Prisma) vers Plan */
+export function normalizePlan(raw: unknown): Plan {
+  const p = (raw ?? {}) as RawRecord;
+  const rawCategories = Array.isArray(p.categories) ? p.categories : [];
+  const primaryCategoryRaw = p.category ?? rawCategories[0] ?? null;
+  const category = primaryCategoryRaw ? normalizeCategory(primaryCategoryRaw) : undefined;
+
+  const rawAuthor = p.user ?? p.author ?? null;
+  const author = rawAuthor ? normalizeUser(rawAuthor) : undefined;
+
+  const images = Array.isArray(p.images) ? (p.images as string[]) : [];
+  const imageUrl = (images[0] ?? p.imageUrl ?? p.image_url ?? null) as string | null;
+  const videoUrl = (p.videoUrl ?? p.video_url ?? null) as string | null;
+
+  let mediaType: MediaType = "none";
+  if (videoUrl) mediaType = "video";
+  else if (imageUrl) mediaType = "image";
+  else if (p.mediaType === "image" || p.mediaType === "video") mediaType = p.mediaType;
+
+  const count = (p._count ?? {}) as RawRecord;
+
+  return {
+    id: String(p.id ?? ""),
+    user_id: String(p.userId ?? p.user_id ?? author?.id ?? ""),
+    categorie_id: String(category?.id ?? p.categorieId ?? p.categorie_id ?? ""),
+    titre: String(p.titre ?? ""),
+    description: String(p.description ?? ""),
+    ville: String(p.ville ?? ""),
+    image_url: imageUrl,
+    video_url: videoUrl,
+    media_type: mediaType,
+    boosts_count: Number(p.boostsCount ?? p.boosts_count ?? count.boosts ?? 0),
+    comments_count: Number(p.commentsCount ?? p.comments_count ?? count.comments ?? 0),
+    shares_count: Number(p.sharesCount ?? p.shares_count ?? 0),
+    status: normalizePlanStatus(p.status),
+    is_featured: Boolean(p.isFeatured ?? p.is_featured ?? false),
+    created_at: String(p.createdAt ?? p.created_at ?? new Date().toISOString()),
+    updated_at: String(p.updatedAt ?? p.updated_at ?? new Date().toISOString()),
+    latitude: typeof p.latitude === "number" ? p.latitude : null,
+    longitude: typeof p.longitude === "number" ? p.longitude : null,
+    author,
+    category,
+    is_boosted: typeof p.isBoosted === "boolean" ? p.isBoosted : (p.is_boosted as boolean | undefined),
+    is_favorited: typeof p.isFavorited === "boolean" ? p.isFavorited : (p.is_favorited as boolean | undefined),
+  };
+}
+
+/** Extrait et normalise une liste de plans depuis différentes enveloppes API */
+export function extractPlansArray(responseBody: unknown): Plan[] {
+  const root = (responseBody ?? {}) as RawRecord;
+  const inner = (root.data ?? root) as unknown;
+
+  if (Array.isArray(inner)) {
+    return inner.map(normalizePlan);
+  }
+  if (inner && typeof inner === "object") {
+    const obj = inner as RawRecord;
+    if (Array.isArray(obj.data)) return obj.data.map(normalizePlan);
+    if (Array.isArray(obj.plans)) return obj.plans.map(normalizePlan);
+  }
+  return [];
 }
 

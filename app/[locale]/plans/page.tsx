@@ -19,22 +19,18 @@ export default function PlansPage() {
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  const categoryMap: Record<string, string> = {
-    restauration: "cat-1",
-    loisirs: "cat-2",
-    sorties: "cat-3",
-    shopping: "cat-4",
-    services: "cat-5",
-    sante: "cat-6",
-    education: "cat-7",
-    sport: "cat-8",
-  };
-  const categoryId = selectedCategory ? categoryMap[selectedCategory] : null;
+  const categoryId = selectedCategory;
 
   const { data: plans = [], isLoading } = usePlans(categoryId);
 
   const filteredAndSortedPlans = useMemo(() => {
     let result = [...plans];
+
+    if (selectedCategory) {
+      result = result.filter(
+        (p) => p.categorie_id === selectedCategory || p.category?.id === selectedCategory
+      );
+    }
 
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -50,7 +46,7 @@ export default function PlansPage() {
     }
 
     return result;
-  }, [plans, searchQuery, sortBy]);
+  }, [plans, selectedCategory, searchQuery, sortBy]);
 
   const visiblePlans = filteredAndSortedPlans.slice(0, visibleCount);
   const hasMore = visibleCount < filteredAndSortedPlans.length;

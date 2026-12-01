@@ -40,8 +40,9 @@ import {
   MAX_VIDEO_SIZE,
   VALID_CAMEROON_CITIES_LIST,
 } from "@/lib/validations/plan";
-import { CATEGORIES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { useCreatePlan, useCreatePlanMock } from "@/hooks/useCreatePlan";
 
 /* ─── Media Type ─── */
@@ -68,9 +69,9 @@ const CATEGORY_META: Record<string, { color: string; icon: React.ElementType; sl
 
 export function AddPlanForm() {
   const t = useTranslations("form");
-  const tCat = useTranslations("categories");
   const locale = useLocale();
   const router = useRouter();
+  const { data: categories = [] } = useCategories();
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
@@ -567,35 +568,24 @@ export function AddPlanForm() {
                   {(t("category") || "Catégorie").toUpperCase()}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {CATEGORIES.map((cat, idx) => {
-                    const catId = `cat-${idx + 1}`;
-                    const meta = CATEGORY_META[catId];
-                    const isActive = watchedCategory === catId;
-                    const Icon = meta.icon;
+                  {categories.map((cat) => {
+                    const isActive = watchedCategory === cat.id;
+                    const Icon = getCategoryIcon(cat.slug);
+                    const color = cat.couleur || "#E8610A";
                     return (
                       <button
-                        key={catId}
+                        key={cat.id}
                         type="button"
-                        onClick={() => selectCategory(catId)}
+                        onClick={() => selectCategory(cat.id)}
                         className="flex items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-sm font-semibold transition-all"
                         style={{
-                          borderColor: isActive ? meta.color : "var(--color-border)",
-                          backgroundColor: isActive ? `${meta.color}12` : "var(--color-bg-card)",
-                          color: isActive ? meta.color : "var(--color-text-secondary)",
+                          borderColor: isActive ? color : "var(--color-border)",
+                          backgroundColor: isActive ? `${color}12` : "var(--color-bg-card)",
+                          color: isActive ? color : "var(--color-text-secondary)",
                         }}
                       >
                         <Icon className="h-4 w-4" />
-                        {tCat(
-                          meta.slug as
-                          | "restauration"
-                          | "loisirs"
-                          | "sorties"
-                          | "shopping"
-                          | "services"
-                          | "sante"
-                          | "education"
-                          | "sport"
-                        )}
+                        {getCategoryLabel(cat, locale)}
                       </button>
                     );
                   })}

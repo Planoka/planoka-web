@@ -7,22 +7,13 @@ import { MapPin, Heart, MessageCircle, Share2, Zap, MoreVertical, Flag, Copy, Ey
 import { motion } from "motion/react";
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
+import { useCategories } from "@/hooks/useCategories";
+import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import type { Plan } from "@/types";
 import { toast } from "sonner";
 
 type PlanCardProps = {
   plan: Plan;
-};
-
-const CATEGORY_META: Record<string, { color: string; name: string }> = {
-  "cat-1": { color: "#E8610A", name: "Restauration" },
-  "cat-2": { color: "#7C3AED", name: "Loisirs" },
-  "cat-3": { color: "#059669", name: "Sorties" },
-  "cat-4": { color: "#DC2626", name: "Shopping" },
-  "cat-5": { color: "#2563EB", name: "Services" },
-  "cat-6": { color: "#DB2777", name: "Santé" },
-  "cat-7": { color: "#D97706", name: "Éducation" },
-  "cat-8": { color: "#0891B2", name: "Sport" },
 };
 
 // Hauteurs fixes pour desktop (masonry)
@@ -35,13 +26,10 @@ const HEIGHT_CLASSES = [
   "md:h-[260px]",
 ];
 
-function getCategoryMeta(categorieId: string) {
-  return CATEGORY_META[categorieId] ?? { color: "#E8610A", name: "Plan" };
-}
-
 export function PlanCard({ plan }: PlanCardProps) {
   const locale = useLocale();
-  const cat = getCategoryMeta(plan.categorie_id);
+  const { data: categories = [] } = useCategories();
+  const cat = resolvePlanCategoryMeta(plan, categories, locale);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const favorited = useStore((s) => s.favorites.includes(plan.id));
   const [boosted, setBoosted] = useState(plan.is_boosted ?? false);
@@ -92,6 +80,16 @@ export function PlanCard({ plan }: PlanCardProps) {
             sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
             priority
           />
+        ) : plan.video_url ? (
+          <video
+            src={plan.video_url}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
         )}
@@ -108,7 +106,7 @@ export function PlanCard({ plan }: PlanCardProps) {
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg backdrop-blur-md"
                 style={{ backgroundColor: `${cat.color}E6` }}
               >
-                {cat.name}
+                {cat.label}
               </span>
             </div>
 

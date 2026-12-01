@@ -8,7 +8,7 @@ import { Search, X, Loader2 } from "lucide-react";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
 import { PlanBottomSheet } from "@/components/explore/PlanBottomSheet";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
-import { getPlansWithDetails } from "@/lib/mock-data";
+import { useMapSearchPlans, usePlans } from "@/hooks/usePlans";
 import type { Plan } from "@/types";
 
 /* ── Lazy-load the map to avoid SSR issues with Leaflet ── */
@@ -26,13 +26,27 @@ const ExploreMap = dynamic(
 
 export default function ExplorePage() {
   const t = useTranslations("explore");
-  const allPlans = useMemo(() => getPlansWithDetails(), []);
 
   /* ── State ── */
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+
+  const { data: mapPlans = [] } = useMapSearchPlans(
+    searchQuery.trim()
+      ? {
+          ville: searchQuery.trim(),
+          categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
+        }
+      : {
+          categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
+        }
+  );
+  const { data: fallbackPlans = [] } = usePlans(
+    selectedCategory !== "all" ? selectedCategory : null
+  );
+  const allPlans = mapPlans.length > 0 ? mapPlans : fallbackPlans;
   const userPosition: [number, number] | null = null;
   const [flyTo, setFlyTo] = useState<[number, number] | null>(null);
   const [isOnline, setIsOnline] = useState(() =>

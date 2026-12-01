@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useLocale } from "next-intl";
+import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useUpdateInterests, useUpdateProfile } from "@/hooks/useCurrentUser";
 import { StepWelcome } from "./StepWelcome";
 import { StepCategories } from "./StepCategories";
 import { StepCity } from "./StepCity";
@@ -20,6 +21,9 @@ export function OnboardingClient() {
   const t = useTranslations("onboarding");
   const locale = useLocale();
   const router = useRouter();
+  const { isSignedIn } = useAuth();
+  const updateInterests = useUpdateInterests();
+  const updateProfile = useUpdateProfile();
   const [step, setStep] = useState(0);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
@@ -42,7 +46,7 @@ export function OnboardingClient() {
     return true;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isLast) {
       const onboardingData = {
         categories: selectedCategories,
@@ -52,7 +56,21 @@ export function OnboardingClient() {
         completed: true,
       };
       localStorage.setItem("planoka-onboarding", JSON.stringify(onboardingData));
-      router.push(`/${locale}`);
+
+      if (isSignedIn) {
+        try {
+          if (selectedCategories.length > 0) {
+            await updateInterests.mutateAsync(selectedCategories);
+          }
+          if (selectedCity) {
+            await updateProfile.mutateAsync({ ville: selectedCity });
+          }
+        } catch (err) {
+          console.warn("Erreur sauvegarde onboarding backend:", err);
+        }
+      }
+
+      router.push(`/${locale}/plans`);
       return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));

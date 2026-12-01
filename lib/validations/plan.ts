@@ -50,10 +50,7 @@ export const addPlanSchema = z.object({
     .max(DESCRIPTION_MAX, "La description ne peut pas dépasser 2000 caractères"),
   categorie_id: z
     .string()
-    .min(1, "validation.categoryRequired")
-    .refine((val) => (VALID_CATEGORY_IDS as readonly string[]).includes(val), {
-      message: "Catégorie invalide",
-    }),
+    .min(1, "validation.categoryRequired"),
   ville: z
     .string()
     .min(1, "validation.cityRequired")

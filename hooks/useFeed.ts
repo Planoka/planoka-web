@@ -1,25 +1,28 @@
+"use client";
+
+import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
-import { feedApi } from "@/lib/api";
+import { feedApi, IS_MOCK_MODE } from "@/lib/api";
+import { extractPlansArray } from "@/lib/api-adapters";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Plan } from "@/types";
 
-// Toggle this to switch between Mock and API mode
-const USE_MOCK = true;
-
 export function useFeed() {
-  return useQuery({
-    queryKey: ["feed", "recommended"],
+  const { isLoaded, isSignedIn } = useAuth();
+
+  return useQuery<Plan[]>({
+    queryKey: isSignedIn ? queryKeys.feed.recommended : queryKeys.feed.top,
     queryFn: async () => {
-      if (USE_MOCK) {
-        // Simulating network delay
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        // Use featured plans as recommended feed for now
-        // Assuming we need user and category details merged
-        const mockPlansWithDetails = await import("@/lib/mock-data").then((m) => m.getPlansWithDetails());
-        return mockPlansWithDetails.filter((p) => p.is_featured);
-      } else {
-        const { data } = await feedApi.getRecommended();
-        return data as Plan[];
+      if (IS_MOCK_MODE) {
+        const { getPlansWithDetails } = await import("@/lib/mock-data");
+        return getPlansWithDetails().filter((p) => p.is_featured);
       }
+      const { data } = isSignedIn
+        ? await feedApi.getRecommended()
+        : await feedApi.getTop();
+      return extractPlansArray(data);
     },
+    enabled: IS_MOCK_MODE || isLoaded,
+    staleTime: 1000 * 60 * 2,
   });
 }

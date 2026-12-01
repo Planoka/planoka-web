@@ -1,19 +1,11 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
-import { CATEGORIES } from "@/lib/constants";
-import {
-  UtensilsCrossed, Gamepad2, Music, ShoppingBag,
-  Briefcase, Heart, BookOpen, Dumbbell,
-  type LucideIcon,
-} from "lucide-react";
+import { Heart } from "lucide-react";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
-
-const iconMap: Record<string, LucideIcon> = {
-  UtensilsCrossed, Gamepad2, Music, ShoppingBag,
-  Briefcase, Heart, BookOpen, Dumbbell,
-};
 
 type StepCategoriesProps = {
   selected: string[];
@@ -22,12 +14,14 @@ type StepCategoriesProps = {
 
 export function StepCategories({ selected, onSelect }: StepCategoriesProps) {
   const t = useTranslations();
+  const locale = useLocale();
+  const { data: categories = [] } = useCategories();
 
-  const toggle = (slug: string) => {
-    if (selected.includes(slug)) {
-      onSelect(selected.filter((s) => s !== slug));
+  const toggle = (catId: string) => {
+    if (selected.includes(catId)) {
+      onSelect(selected.filter((id) => id !== catId));
     } else if (selected.length < 8) {
-      onSelect([...selected, slug]);
+      onSelect([...selected, catId]);
     }
   };
 
@@ -56,45 +50,43 @@ export function StepCategories({ selected, onSelect }: StepCategoriesProps) {
       </motion.div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {CATEGORIES.map((cat, i) => {
-          const Icon = iconMap[cat.icon];
-          const isSelected = selected.includes(cat.slug);
+        {categories.map((cat, i) => {
+          const Icon = getCategoryIcon(cat.slug);
+          const isSelected = selected.includes(cat.id);
           return (
             <motion.button
-              key={cat.slug}
+              key={cat.id}
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: i * 0.05, type: "spring", stiffness: 300 }}
               whileHover={{ scale: 1.04, y: -2 }}
               whileTap={{ scale: 0.96 }}
-              onClick={() => toggle(cat.slug)}
+              onClick={() => toggle(cat.id)}
               className={cn(
                 "relative flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center transition-all",
                 isSelected
                   ? "border-transparent text-white shadow-lg"
                   : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]/30 hover:shadow-md",
               )}
-              style={isSelected ? { backgroundColor: cat.color, boxShadow: `0 8px 20px ${cat.color}40` } : undefined}
+              style={isSelected ? { backgroundColor: cat.couleur, boxShadow: `0 8px 20px ${cat.couleur}40` } : undefined}
             >
-              {Icon && (
-                <div
-                  className={cn(
-                    "flex h-12 w-12 items-center justify-center rounded-xl transition-colors",
-                    isSelected ? "bg-white/20" : "bg-[var(--color-bg-surface)]",
-                  )}
-                >
-                  <Icon className="h-6 w-6" />
-                </div>
-              )}
-              <span className="text-xs font-medium">{t(`categories.${cat.slug}`)}</span>
+              <div
+                className={cn(
+                  "flex h-12 w-12 items-center justify-center rounded-xl transition-colors",
+                  isSelected ? "bg-white/20" : "bg-[var(--color-bg-surface)]",
+                )}
+              >
+                <Icon className="h-6 w-6" />
+              </div>
+              <span className="text-xs font-medium">{getCategoryLabel(cat, locale)}</span>
               {isSelected && (
                 <motion.div
                   initial={{ scale: 0, y: -10 }}
                   animate={{ scale: 1, y: 0 }}
                   className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[10px] font-bold"
-                  style={{ color: cat.color }}
+                  style={{ color: cat.couleur }}
                 >
-                  {selected.indexOf(cat.slug) + 1}
+                  {selected.indexOf(cat.id) + 1}
                 </motion.div>
               )}
             </motion.button>

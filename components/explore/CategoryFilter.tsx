@@ -1,29 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import {
-  UtensilsCrossed,
-  Gamepad2,
-  Music,
-  ShoppingBag,
-  Briefcase,
-  Heart,
-  BookOpen,
-  Dumbbell,
-} from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
-
-const CATEGORY_FILTERS = [
-  { id: "all", slug: "all", color: "#E8610A", icon: null },
-  { id: "cat-1", slug: "restauration", color: "#E8610A", icon: UtensilsCrossed },
-  { id: "cat-2", slug: "loisirs", color: "#7C3AED", icon: Gamepad2 },
-  { id: "cat-3", slug: "sorties", color: "#059669", icon: Music },
-  { id: "cat-4", slug: "shopping", color: "#DC2626", icon: ShoppingBag },
-  { id: "cat-5", slug: "services", color: "#2563EB", icon: Briefcase },
-  { id: "cat-6", slug: "sante", color: "#DB2777", icon: Heart },
-  { id: "cat-7", slug: "education", color: "#D97706", icon: BookOpen },
-  { id: "cat-8", slug: "sport", color: "#0891B2", icon: Dumbbell },
-] as const;
 
 interface CategoryFilterProps {
   selected: string;
@@ -39,32 +19,25 @@ export function CategoryFilter({
   className,
 }: CategoryFilterProps) {
   const t = useTranslations("explore");
-  const tCat = useTranslations("categories");
+  const locale = useLocale();
+  const { data: categories = [] } = useCategories();
+
+  const items = [
+    { id: "all", slug: "all", label: t("all"), color: "#E8610A", Icon: null },
+    ...categories.map((cat) => ({
+      id: cat.id,
+      slug: cat.slug,
+      label: getCategoryLabel(cat, locale),
+      color: cat.couleur,
+      Icon: getCategoryIcon(cat.slug),
+    })),
+  ];
 
   return (
-    <div
-      className={cn(
-        "no-scrollbar flex gap-2 overflow-x-auto px-4 py-3",
-        className
-      )}
-    >
-      {CATEGORY_FILTERS.map((cat) => {
+    <div className={cn("no-scrollbar flex gap-2 overflow-x-auto px-4 py-3", className)}>
+      {items.map((cat) => {
         const isActive = selected === cat.id;
-        const Icon = cat.icon;
-        const label =
-          cat.id === "all"
-            ? t("all")
-            : tCat(
-                cat.slug as
-                  | "restauration"
-                  | "loisirs"
-                  | "sorties"
-                  | "shopping"
-                  | "services"
-                  | "sante"
-                  | "education"
-                  | "sport"
-              );
+        const Icon = cat.Icon;
 
         if (variant === "glass") {
           return (
@@ -79,7 +52,7 @@ export function CategoryFilter({
               )}
             >
               {Icon && <Icon size={14} />}
-              {label}
+              {cat.label}
             </button>
           );
         }
@@ -99,12 +72,10 @@ export function CategoryFilter({
             }}
           >
             {Icon && <Icon size={14} />}
-            {label}
+            {cat.label}
           </button>
         );
       })}
     </div>
   );
 }
-
-export { CATEGORY_FILTERS };

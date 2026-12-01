@@ -6,18 +6,9 @@ import { useLocale } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import { MapPin, Zap, MessageCircle, X, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCategories } from "@/hooks/useCategories";
+import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import type { Plan } from "@/types";
-
-const CATEGORY_META: Record<string, { color: string; label: string }> = {
-  "cat-1": { color: "#E8610A", label: "Restauration" },
-  "cat-2": { color: "#7C3AED", label: "Loisirs" },
-  "cat-3": { color: "#059669", label: "Sorties" },
-  "cat-4": { color: "#DC2626", label: "Shopping" },
-  "cat-5": { color: "#2563EB", label: "Services" },
-  "cat-6": { color: "#DB2777", label: "Santé" },
-  "cat-7": { color: "#D97706", label: "Éducation" },
-  "cat-8": { color: "#0891B2", label: "Sport" },
-};
 
 interface PlanBottomSheetProps {
   plan: Plan | null;
@@ -35,7 +26,8 @@ export function PlanBottomSheet({
   commentsLabel,
 }: PlanBottomSheetProps) {
   const locale = useLocale();
-  const cat = plan ? CATEGORY_META[plan.categorie_id] : null;
+  const { data: categories = [] } = useCategories();
+  const cat = plan ? resolvePlanCategoryMeta(plan, categories, locale) : null;
 
   return (
     <AnimatePresence>
