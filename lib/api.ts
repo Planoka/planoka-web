@@ -1,24 +1,52 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios";
+import type {
+  CreatePlanPayload,
+  ReportReason,
+  UpdatePlanPayload,
+  UpdateProfilePayload,
+  UploadMediaResponse,
+} from "@/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app";
+
+/** Interrupteur global Mock / Backend réel */
+export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 10000,
+  timeout: 15000,
 });
 
-/** Intercepteur pour ajouter le token Clerk automatiquement */
+/** Passerelle alimentée par AuthSync (useAuth().getToken) pour disposer du JWT avant window.Clerk */
+let clerkTokenGetter: (() => Promise<string | null>) | null = null;
+
+export function setClerkTokenGetter(
+  getter: (() => Promise<string | null>) | null
+) {
+  clerkTokenGetter = getter;
+}
+
+/** Intercepteur pour ajouter le token Clerk automatiquement et gérer FormData */
 apiClient.interceptors.request.use(
-  /** On récupère le token via window.__clerk en client-side
-   * En server-side on utilise auth() de Clerk directement */
   async (config) => {
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers["Content-Type"];
+    }
+
     if (typeof window !== "undefined") {
-      const token = await window.Clerk?.session?.getToken();
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+      try {
+        const token = clerkTokenGetter
+          ? await clerkTokenGetter()
+          : await window.Clerk?.session?.getToken();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+      } catch (err) {
+        console.warn("Erreur lors de la récupération du token Clerk:", err);
       }
     }
     return config;
@@ -29,32 +57,50 @@ apiClient.interceptors.request.use(
 /** Intercepteur pour gérer les erreurs globalement */
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  (error: AxiosError) => {
     if (error.response?.status === 401) {
-      /** Non authentifié — Clerk gère la redirection */
-      console.error("Unauthorized");
-    }
-    if (error.response?.status === 429) {
-      console.warn("Rate limit atteint. Réessayez dans quelques instants.");
+      console.warn("Session expirée ou non autorisée (401).");
+    } else if (error.response?.status === 403) {
+      console.warn("Accès refusé (403).");
+    } else if (error.response?.status === 429) {
+      console.warn("Rate limit atteint (429). Réessayez dans quelques instants.");
     }
     return Promise.reject(error);
   }
 );
 
+/** Normalise les enveloppes API ({ data: T } ou T direct) */
+export function unwrapApiData<T>(payload: T | { data: T }): T {
+  if (
+    payload &&
+    typeof payload === "object" &&
+    "data" in payload &&
+    (payload as { data?: unknown }).data !== undefined
+  ) {
+    return (payload as { data: T }).data;
+  }
+  return payload as T;
+}
+
 /** ---- API Functions ---- */
 
+export const authApi = {
+  sync: () => apiClient.post("/api/auth/sync"),
+};
+
 export const plansApi = {
-  getAll: (filters?: Record<string, string | number>) =>
+  getAll: (filters?: Record<string, string | number | undefined>) =>
     apiClient.get("/api/plans", { params: filters }),
+
+  mapSearch: (params: { ville?: string; categoryId?: string; q?: string }) =>
+    apiClient.get("/api/plans/map-search", { params }),
 
   getById: (id: string) => apiClient.get(`/api/plans/${id}`),
 
-  create: (data: FormData) =>
-    apiClient.post("/api/plans", data, {
-      headers: { "Content-Type": "multipart/form-data" },
-    }),
+  create: (data: CreatePlanPayload | FormData) =>
+    apiClient.post("/api/plans", data),
 
-  update: (id: string, data: Partial<{ titre: string; description: string }>) =>
+  update: (id: string, data: UpdatePlanPayload) =>
     apiClient.patch(`/api/plans/${id}`, data),
 
   delete: (id: string) => apiClient.delete(`/api/plans/${id}`),
@@ -65,24 +111,39 @@ export const plansApi = {
 
   share: (id: string) => apiClient.post(`/api/plans/${id}/share`),
 
-  getComments: (id: string) => apiClient.get(`/api/plans/${id}/comments`),
+  getComments: (planId: string) =>
+    apiClient.get(`/api/plans/${planId}/comments`),
 
-  addComment: (id: string, contenu: string, parent_id?: string) =>
-    apiClient.post(`/api/plans/${id}/comments`, { contenu, parent_id }),
+  addComment: (planId: string, contenu: string, parent_id?: string | null) =>
+    apiClient.post(`/api/plans/${planId}/comments`, {
+      contenu,
+      ...(parent_id ? { parent_id } : {}),
+    }),
 
-  report: (id: string, raison: string) => apiClient.post(`/api/plans/${id}/report`, { raison }),
+  deleteComment: (planId: string, commentId: string) =>
+    apiClient.delete(`/api/plans/${planId}/comments/${commentId}`),
+
+  report: (id: string, raison: ReportReason, description?: string) =>
+    apiClient.post(`/api/plans/${id}/report`, {
+      raison,
+      ...(description ? { description } : {}),
+    }),
 };
 
 export const feedApi = {
+  getTop: () => apiClient.get("/api/feed/top"),
   getRecommended: () => apiClient.get("/api/feed/recommended"),
 };
 
 export const usersApi = {
   getMe: () => apiClient.get("/api/users/me"),
+  updateMe: (data: UpdateProfilePayload) =>
+    apiClient.patch("/api/users/me", data),
   getById: (id: string) => apiClient.get(`/api/users/${id}`),
+  follow: (id: string) => apiClient.post(`/api/users/${id}/follow`),
   getMyFavorites: () => apiClient.get("/api/users/me/favorites"),
-  updateInterests: (categories: string[]) =>
-    apiClient.post("/api/users/me/interests", { categories }),
+  updateInterests: (categoryIds: string[]) =>
+    apiClient.post("/api/users/me/interests", { categoryIds }),
 };
 
 export const categoriesApi = {
@@ -93,10 +154,14 @@ export const uploadApi = {
   uploadMedia: (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
-    return apiClient.post("/api/upload", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
+    return apiClient.post<UploadMediaResponse>("/api/upload", formData);
   },
+  deleteMedia: (publicIds: string[]) =>
+    apiClient.post("/api/upload/delete", { publicIds }),
+};
+
+export const searchApi = {
+  search: (q: string) => apiClient.get("/api/search", { params: { q } }),
 };
 
 export const eventsApi = {

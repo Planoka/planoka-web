@@ -1,0 +1,633 @@
+opencollection: 1.0.0
+info:
+  name: Planoka webclient
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ''
+      port: ''
+      auth:
+        username: ''
+        password: ''
+      bypassProxy: ''
+items:
+  - info:
+      name: 'users '
+      type: folder
+      seq: 1
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: synchroniser le user cleck dans la bd
+          type: http
+          seq: 1
+        http:
+          method: POST
+          url: http://localhost:3000/api/auth/sync
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: requette pour follow et unfollow un user
+          type: http
+          seq: 1
+        http:
+          method: POST
+          url: http://localhost:3000/api/users/:id/follow
+          params:
+            - name: id
+              value: caf7e435-af98-4188-813c-22f51e3df6a0
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: voir le profil public d'un userù
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: http://localhost:3000/api/users/:id
+          params:
+            - name: id
+              value: caf7e435-af98-4188-813c-22f51e3df6a0
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: modifier mon profile
+          type: http
+          seq: 4
+        http:
+          method: PATCH
+          url: http://localhost:3000/api/users/me
+          body:
+            type: json
+            data: |-
+              {
+                "nom": "Stephanie"
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: afficher les favoris dun user
+          type: http
+          seq: 4
+        http:
+          method: GET
+          url: http://localhost:3000/api/users/me/favorites
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: profil user courant
+          type: http
+          seq: 4
+        http:
+          method: GET
+          url: http://localhost:3000/api/users/me
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: mettre a jour linteret dun user
+          type: http
+          seq: 5
+        http:
+          method: POST
+          url: http://localhost:3000/api/users/me/interests
+          body:
+            type: json
+            data: |-
+              {
+                "categoryIds" : [
+                    "0ad088a6-db72-4acd-a7f1-82a309b9a61b"
+                ]
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: plan
+      type: folder
+      seq: 2
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: 'modifier un plan '
+          type: http
+          seq: 1
+        http:
+          method: PATCH
+          url: http://localhost:3000/api/plans/:id
+          params:
+            - name: id
+              value: 47012751-5727-47c3-9d0e-ae6eb76cc67f
+              type: path
+          body:
+            type: json
+            data: |-
+              {
+                "ville": "Yaounde"
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: Recherche des plan en fonction des detail
+          type: http
+          seq: 2
+        http:
+          method: GET
+          url: http://localhost:3000/api/plans/map-search?ville=Douala
+          params:
+            - name: ville
+              value: Douala
+              type: query
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: Recuperation de tous les plans
+          type: http
+          seq: 3
+        http:
+          method: GET
+          url: http://localhost:3000/api/plans
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: trouve un plan par son id
+          type: http
+          seq: 4
+        http:
+          method: GET
+          url: http://localhost:3000/api/plans/:id
+          params:
+            - name: id
+              value: 47012751-5727-47c3-9d0e-ae6eb76cc67f
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiQWRtaW5pc3RyYXRldXIgUHJpbmNpcGFsIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUwMzA2MTgsImV4cCI6MTc5NTExNzAxOH0.w-ctaaWb-WRcsp3NHQg9Zd181ZIM78k04ZT-aw9fe9Q
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: supprimer un plan
+          type: http
+          seq: 5
+        http:
+          method: DELETE
+          url: http://localhost:3000/api/plans/:id
+          params:
+            - name: id
+              value: 47012751-5727-47c3-9d0e-ae6eb76cc67f
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: Creation dun plan
+          type: http
+          seq: 6
+        http:
+          method: POST
+          url: http://localhost:3000/api/plans
+          body:
+            type: json
+            data: |-
+              {
+                "titre": "hahhahhha",
+                "description": "un tres bon bon bon test",
+                "ville": "yagoua",
+                "categoryIds" : [
+                  "0ad088a6-db72-4acd-a7f1-82a309b9a61b"
+                ]
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: categories
+      type: folder
+      seq: 3
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: Recuperer toutes les categories
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: http://localhost:3000/api/categories
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: commentaires
+      type: folder
+      seq: 4
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: 'Recuperer tout les commentaires dun plan '
+          type: http
+          seq: 2
+        http:
+          method: GET
+          url: http://localhost:3000/api/plans/:planId/comments
+          params:
+            - name: planId
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          body:
+            type: json
+            data: |-
+              {
+                "contenu": "tres beau spot"
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: supprimer un commentaire
+          type: http
+          seq: 3
+        http:
+          method: DELETE
+          url: http://localhost:3000/api/plans/:planId/comments/:commentId
+          params:
+            - name: commentId
+              value: c55bc2a3-f970-465b-9219-aca4d23b9d81
+              type: path
+            - name: planId
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          body:
+            type: json
+            data: |-
+              {
+                "contenu": "tres beau spot"
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: 'creer un commentaire '
+          type: http
+          seq: 7
+        http:
+          method: POST
+          url: http://localhost:3000/api/plans/:planId/comments
+          params:
+            - name: planId
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          body:
+            type: json
+            data: |-
+              {
+                "contenu": "tres beau spot"
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: feed
+      type: folder
+      seq: 5
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: recuperation du feed hors connection pour la petite landing page la. vous voyez un peu mr mounir
+          type: http
+          seq: 2
+        http:
+          method: GET
+          url: http://localhost:3000/api/feed/top
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: recuperation du feed personnaliser
+          type: http
+          seq: 7
+        http:
+          method: GET
+          url: http://localhost:3000/api/feed/recommended
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: interaction
+      type: folder
+      seq: 6
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: enregistrer linteraction favorie dun plan copy
+          type: http
+          seq: 1
+        http:
+          method: POST
+          url: http://localhost:3000/api/plans/:Id/favorite
+          params:
+            - name: Id
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: enregistrer linteraction boost dun plan copy
+          type: http
+          seq: 2
+        http:
+          method: POST
+          url: http://localhost:3000/api/plans/:Id/boost
+          params:
+            - name: Id
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: enregistrer linteraction partage dun plan
+          type: http
+          seq: 3
+        http:
+          method: POST
+          url: http://localhost:3000/api/plans/:Id/share
+          params:
+            - name: Id
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: medias
+      type: folder
+      seq: 7
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: 'requtte pour supprimer un  medias '
+          type: http
+          seq: 8
+        http:
+          method: POST
+          url: http://localhost:3000/api/upload/delete
+          body:
+            type: json
+            data: |-
+              {
+                "publicIds": [
+                  "planoka/q1spxxm8naw7udsqshpg"
+                ]
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+      - info:
+          name: 'requtte pour uploader un  medias '
+          type: http
+          seq: 8
+        http:
+          method: POST
+          url: http://localhost:3000/api/upload
+          body:
+            type: multipart-form
+            data:
+              - name: file
+                type: file
+                value:
+                  - /home/blerio/Téléchargements/846612109_1630278082016268_119668279516209832_n.jpeg
+                contentType: image/jpeg
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: signalement
+      type: folder
+      seq: 8
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: signaler un post copy
+          type: http
+          seq: 1
+        http:
+          method: POST
+          url: http://localhost:3000/api/plans/:Id/report
+          params:
+            - name: Id
+              value: 8c354e79-3aa5-4214-81ea-2141d5409eeb
+              type: path
+          body:
+            type: json
+            data: |-
+              {
+                "raison": "CONTENU_INAPPROPRIE",
+                "description": "il ya des nudes dans son plan"
+              }
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+  - info:
+      name: recherche tout type de chose
+      type: folder
+      seq: 9
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: signaler un post
+          type: http
+          seq: 4
+        http:
+          method: GET
+          url: http://localhost:3000/api/search?q=re
+          params:
+            - name: q
+              value: re
+              type: query
+          auth:
+            type: bearer
+            token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZWU3Nzg1YS1jZDJiLTRkYWMtYjIxZS0yZWU4NmZhMDUxYmUiLCJlbWFpbCI6ImFkbWluQHBsYW5va2EuY29tIiwicm9sZSI6IkFETUlOIiwibm9tIjoiU3RlcGhhbmllIiwidHlwZSI6ImFkbWluX3Nlc3Npb24iLCJpYXQiOjE3OTUyNTg3NDYsImV4cCI6MTc5NTM0NTE0Nn0.QmY--ewYW0qu0OPPM0fGtWZ430JBLLZkC0EHhNkZeLM
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+          forwardAuthorizationHeader: false
+bundled: true
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+    exportedAt: '2026-11-21T13:04:24.109Z'
+    exportedUsing: Bruno/4.3.0

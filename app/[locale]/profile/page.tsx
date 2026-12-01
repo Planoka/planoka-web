@@ -18,6 +18,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useStore } from "@/store/useStore";
 import { getPlansWithDetails } from "@/lib/mock-data";
 import type { Plan } from "@/types";
@@ -161,6 +162,9 @@ export default function ProfilePage() {
   const locale = useLocale();
   const t = useTranslations("profile.page");
   const { user, isLoaded } = useUser();
+  const { data: currentUser } = useCurrentUser();
+  const storeUser = useStore((s) => s.currentUser);
+  const apiUser = currentUser ?? storeUser;
   const favorites = useStore((s) => s.favorites);
   const [activeTab, setActiveTab] = useState<TabKey>("posts");
 
@@ -177,12 +181,12 @@ export default function ProfilePage() {
 
   const currentPlans = tabPlans[activeTab];
 
-  /* Profile data (Clerk user or fallback) */
-  const profileName = user?.fullName ?? user?.firstName ?? "Amadou Diallo";
+  /* Profile data (Backend API user -> Clerk fallback) */
+  const profileName = apiUser?.nom || user?.fullName || user?.firstName || "Amadou Diallo";
   const profileUsername = user?.username ?? profileName.toLowerCase().replace(/\s+/g, "_");
-  const profileAvatar = user?.imageUrl ?? null;
+  const profileAvatar = apiUser?.avatar_url || user?.imageUrl || null;
   const profileBio = "Explorateur passionné et planificateur d'aventures au Cameroun. 🇨🇲";
-  const profileCity = "Douala";
+  const profileCity = apiUser?.ville || "Douala";
 
   /* Loading skeleton */
   if (!isLoaded) {

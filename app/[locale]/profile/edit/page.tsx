@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useUser } from "@clerk/nextjs";
 import { motion } from "motion/react";
-import { X, Camera } from "lucide-react";
+import { X, Camera, MapPin } from "lucide-react";
 import { toast } from "sonner";
+import { useCurrentUser, useUpdateProfile } from "@/hooks/useCurrentUser";
+import { CAMEROON_CITIES } from "@/lib/constants";
 
 /* ═══════════════════════════════════════
    EDIT PROFILE PAGE
@@ -16,33 +18,54 @@ export default function EditProfilePage() {
   const router = useRouter();
   const t = useTranslations("profile.edit");
   const { user, isLoaded } = useUser();
+  const { data: currentUser } = useCurrentUser();
+  const updateProfile = useUpdateProfile();
 
   const [avatarError, setAvatarError] = useState(false);
-  const [fullName, setFullName] = useState(user?.fullName ?? user?.firstName ?? "Amadou Diallo");
+  const [fullName, setFullName] = useState(
+    currentUser?.nom ?? user?.fullName ?? user?.firstName ?? ""
+  );
+  const [ville, setVille] = useState(currentUser?.ville ?? "");
   const [username, setUsername] = useState(
-    user?.username ?? (user?.fullName ?? "Amadou Diallo").toLowerCase().replace(/\s+/g, "_")
+    user?.username ?? (user?.fullName ?? "planoka_user").toLowerCase().replace(/\s+/g, "_")
   );
   const [bio, setBio] = useState(
     "Explorateur passionné et planificateur d'aventures au Cameroun. 🇨🇲"
   );
-  const [saving, setSaving] = useState(false);
 
-  const avatarUrl = user?.imageUrl ?? null;
-  const initials = fullName
+  useEffect(() => {
+    if (currentUser) {
+      if (currentUser.nom) setFullName(currentUser.nom);
+      if (currentUser.ville) setVille(currentUser.ville);
+    }
+  }, [currentUser]);
+
+  const avatarUrl = currentUser?.avatar_url || user?.imageUrl || null;
+  const initials = (fullName || "P")
     .split(" ")
+    .filter(Boolean)
     .map((w) => w[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
 
   const handleSave = async () => {
-    setSaving(true);
-    // Mock save
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    setSaving(false);
-    toast.success(t("success"));
-    router.back();
+    if (!fullName.trim()) {
+      toast.error("Le nom est requis.");
+      return;
+    }
+    try {
+      await updateProfile.mutateAsync({
+        nom: fullName.trim(),
+        ville: ville.trim() || null,
+      });
+      toast.success(t("success"));
+      router.back();
+    } catch {
+      toast.error("Impossible de mettre à jour le profil.");
+    }
   };
+  const saving = updateProfile.isPending;
 
   if (!isLoaded) {
     return (
@@ -130,6 +153,28 @@ export default function EditProfilePage() {
               className="w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3.5 text-[15px] font-medium text-[var(--color-text-primary)] transition-all outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
               placeholder={t("fullNamePlaceholder")}
             />
+          </div>
+
+          {/* City (ville en BD) */}
+          <div>
+            <label className="mb-2 block text-[11px] font-bold tracking-[0.1em] text-[var(--color-text-tertiary)] uppercase">
+              Ville
+            </label>
+            <div className="flex items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3.5 transition-all focus-within:border-[var(--color-primary)] focus-within:ring-2 focus-within:ring-[var(--color-primary)]/20">
+              <MapPin className="h-4 w-4 text-[var(--color-text-tertiary)]" />
+              <select
+                value={ville}
+                onChange={(e) => setVille(e.target.value)}
+                className="flex-1 bg-transparent text-[15px] font-medium text-[var(--color-text-primary)] outline-none"
+              >
+                <option value="">Sélectionner une ville</option>
+                {CAMEROON_CITIES.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Username */}

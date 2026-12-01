@@ -7,7 +7,7 @@ export type Theme = "light" | "dark" | "system";
 export type UserRole = "user" | "moderator" | "admin";
 export type PlanStatus = "pending" | "active" | "rejected" | "archived";
 export type EventType = "view" | "boost" | "favorite" | "share" | "comment";
-export type ReportReason = "spam" | "contenu_inapproprie" | "fausse_info" | "autre";
+export type ReportReason = "SPAM" | "CONTENU_INAPPROPRIE" | "FAUSSE_INFO" | "AUTRE";
 export type ReportStatus = "pending" | "resolved" | "dismissed";
 export type MediaType = "image" | "video" | "none";
 
@@ -141,4 +141,41 @@ export interface FeedFilters {
   page?: number;
   limit?: number;
   sort?: "recent" | "boosted" | "recommended";
+}
+
+/** ---- DTOs & Payloads Backend ---- */
+export interface UpdateProfilePayload {
+  nom?: string;
+  ville?: string | null;
+  bio?: string;
+  avatar_url?: string;
+}
+
+export interface CreatePlanPayload {
+  titre: string;
+  description: string;
+  ville: string;
+  categoryIds: string[];
+  image_url?: string | null;
+  video_url?: string | null;
+  media_type?: MediaType;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export type UpdatePlanPayload = Partial<CreatePlanPayload>;
+
+export interface UploadMediaResponse {
+  url: string;
+  publicId: string;
+  resourceType?: "image" | "video" | string;
+}
+
+export interface PublicUserProfile extends User {
+  bio?: string | null;
+  followers_count?: number;
+  following_count?: number;
+  plans_count?: number;
+  is_following?: boolean;
+  plans?: Plan[];
 }
