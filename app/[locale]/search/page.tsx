@@ -34,7 +34,7 @@ export default function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
 
-  const { data: mapPlans = [] } = useMapSearchPlans(
+  const { data: mapPlans = [], isLoading: isMapLoading } = useMapSearchPlans(
     searchQuery.trim()
       ? {
           ville: searchQuery.trim(),
@@ -44,10 +44,11 @@ export default function ExplorePage() {
           categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
         }
   );
-  const { data: fallbackPlans = [] } = usePlans(
+  const { data: fallbackPlans = [], isLoading: isPlansLoading } = usePlans(
     selectedCategory !== "all" ? selectedCategory : null
   );
-  const { data: globalSearch } = useGlobalSearch(searchQuery);
+  const { data: globalSearch, isFetching: isSearching } = useGlobalSearch(searchQuery);
+  const isLoading = isMapLoading || isPlansLoading || isSearching;
   const allPlans =
     searchQuery.trim().length >= 2 && globalSearch && globalSearch.plans.length > 0
       ? globalSearch.plans
@@ -196,7 +197,15 @@ export default function ExplorePage() {
         </div>
       ) : null}
 
-      {isOnline && filteredPlans.length === 0 && (
+      {isLoading && filteredPlans.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-[1001] flex items-center justify-center">
+          <div className="rounded-full bg-[var(--color-bg-card)] p-3 shadow-lg">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
+          </div>
+        </div>
+      )}
+
+      {!isLoading && isOnline && filteredPlans.length === 0 && (
         <div className="absolute inset-x-0 top-32 z-[1001] px-4">
           <EmptyStateCard
             title={t("noResultsTitle")}
