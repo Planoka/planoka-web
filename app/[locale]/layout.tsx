@@ -1,32 +1,14 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { shadcn } from "@clerk/ui/themes";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 import { AuthSync } from "@/components/providers/AuthSync";
-import { ThemeProviderWrapper } from "@/components/providers/ThemeProviderWrapper";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { LenisProvider } from "@/components/providers/LenisProvider";
 import { LayoutShell } from "@/components/layout/LayoutShell";
 import { getClerkPaths } from "@/lib/clerk-paths";
-import "./globals.css";
 
-/* Police officielle Planoka (charte graphique) */
-const inter = Inter({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-export const metadata: Metadata = {
-  title: "Planoka — Les meilleurs bons plans au Cameroun",
-  description:
-    "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
-};
-
-export default async function RootLayout({
+export default async function LocaleLayout({
   children,
   params,
 }: Readonly<{
@@ -38,26 +20,20 @@ export default async function RootLayout({
   const clerkPaths = getClerkPaths(locale);
 
   return (
-    <html lang={locale} className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="flex min-h-full flex-col bg-[var(--color-bg-page)] text-[var(--color-text-primary)]">
-        <ClerkProvider
-          dynamic
-          appearance={{ theme: shadcn }}
-          signInUrl={clerkPaths.signIn}
-          signUpUrl={clerkPaths.signUp}
-        >
-          <ThemeProviderWrapper>
-            <NextIntlClientProvider locale={locale} messages={messages}>
-              <QueryProvider>
-                <LenisProvider>
-                  <AuthSync />
-                  <LayoutShell locale={locale}>{children}</LayoutShell>
-                </LenisProvider>
-              </QueryProvider>
-            </NextIntlClientProvider>
-          </ThemeProviderWrapper>
-        </ClerkProvider>
-      </body>
-    </html>
+    <ClerkProvider
+      dynamic
+      appearance={{ theme: shadcn }}
+      signInUrl={clerkPaths.signIn}
+      signUpUrl={clerkPaths.signUp}
+    >
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <QueryProvider>
+          <LenisProvider>
+            <AuthSync />
+            <LayoutShell locale={locale}>{children}</LayoutShell>
+          </LenisProvider>
+        </QueryProvider>
+      </NextIntlClientProvider>
+    </ClerkProvider>
   );
 }

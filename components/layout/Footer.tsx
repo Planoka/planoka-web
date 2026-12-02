@@ -52,7 +52,13 @@ export function Footer() {
           {/* Brand column */}
           <div className="space-y-4">
             <Link href={`/${locale}`} className="flex items-center gap-2.5">
-              <Image src="/icons/logo.png" alt="Planoka" width={90} height={90} priority />
+              <Image
+                src="/icons/logo.png"
+                alt="Planoka"
+                width={90}
+                height={32}
+                style={{ width: 90, height: "auto" }}
+              />
             </Link>
             <p className="text-sm leading-relaxed text-[var(--color-text-tertiary)]">
               {ft("description")}

@@ -1,19 +1,23 @@
+"use client";
+
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { IS_MOCK_MODE, plansApi, unwrapApiData } from "@/lib/api";
+import { extractCommentsArray, normalizeComment } from "@/lib/api-adapters";
 import { getCommentsByPlanId } from "@/lib/mock-data";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Comment } from "@/types";
 
-const USE_MOCK = true;
-
 export function useComments(planId: string) {
-  return useQuery({
-    queryKey: ["comments", planId],
-    queryFn: async (): Promise<Comment[]> => {
-      if (USE_MOCK) {
-        await new Promise((resolve) => setTimeout(resolve, 400));
+  return useQuery<Comment[]>({
+    queryKey: queryKeys.plans.comments(planId),
+    queryFn: async () => {
+      if (IS_MOCK_MODE) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
         return getCommentsByPlanId(planId);
       }
-      const res = await fetch(`/api/plans/${planId}/comments`);
-      return res.json();
+      const { data } = await plansApi.getComments(planId);
+      return extractCommentsArray(data);
     },
     enabled: !!planId,
   });
@@ -21,6 +25,7 @@ export function useComments(planId: string) {
 
 export function useAddComment(planId: string) {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: async ({
       contenu,
@@ -29,9 +34,9 @@ export function useAddComment(planId: string) {
       contenu: string;
       parent_id?: string | null;
     }): Promise<Comment> => {
-      if (USE_MOCK) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        const newComment: Comment = {
+      if (IS_MOCK_MODE) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return {
           id: `cmt-${Date.now()}`,
           plan_id: planId,
           user_id: "user-current",
@@ -43,7 +48,7 @@ export function useAddComment(planId: string) {
             clerk_id: "clerk_current",
             nom: "Vous",
             email: "vous@example.com",
-            avatar_url: "https://i.pravatar.cc/150?img=68",
+            avatar_url: "",
             role: "user",
             langue: "fr",
             theme: "system",
@@ -52,18 +57,39 @@ export function useAddComment(planId: string) {
             updated_at: new Date().toISOString(),
           },
         };
-        return newComment;
       }
-      const res = await fetch(`/api/plans/${planId}/comments`, {
-        method: "POST",
-        body: JSON.stringify({ contenu, parent_id }),
-        headers: { "Content-Type": "application/json" },
-      });
-      return res.json();
+      const { data } = await plansApi.addComment(planId, contenu, parent_id);
+      return normalizeComment(unwrapApiData(data));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["comments", planId] });
-      queryClient.invalidateQueries({ queryKey: ["plans", planId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.comments(planId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(planId) });
+    },
+    onError: () => {
+      toast.error("Impossible d'ajouter le commentaire.");
+    },
+  });
+}
+
+export function useDeleteComment(planId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (commentId: string) => {
+      if (IS_MOCK_MODE) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        return { success: true };
+      }
+      const { data } = await plansApi.deleteComment(planId, commentId);
+      return unwrapApiData(data);
+    },
+    onSuccess: () => {
+      toast.success("Commentaire supprimé.");
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.comments(planId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(planId) });
+    },
+    onError: () => {
+      toast.error("Impossible de supprimer le commentaire.");
     },
   });
 }

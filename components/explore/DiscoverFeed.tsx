@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Zap,
@@ -17,7 +18,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { IS_MOCK_MODE } from "@/lib/api";
 import { useCategories } from "@/hooks/useCategories";
+import { useBoostPlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { useStore } from "@/store/useStore";
 import type { Plan } from "@/types";
@@ -31,7 +34,11 @@ interface DiscoverFeedProps {
 export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   const t = useTranslations("explore");
   const locale = useLocale();
+  const { isSignedIn } = useAuth();
   const { data: categories = [] } = useCategories();
+  const boostPlan = useBoostPlan();
+  const favoritePlan = useFavoritePlan();
+  const sharePlan = useSharePlan();
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const favorites = useStore((s) => s.favorites);
 
@@ -62,6 +69,10 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   /* ── Actions ── */
   const handleBoost = useCallback(
     (planId: string) => {
+      if (!IS_MOCK_MODE && !isSignedIn) {
+        toast.info("Connectez-vous pour booster ce plan.");
+        return;
+      }
       setBoostedIds((prev) => {
         const next = new Set(prev);
         if (next.has(planId)) {
@@ -72,33 +83,45 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
         }
         return next;
       });
+      boostPlan.mutate(planId);
     },
-    []
+    [boostPlan, isSignedIn]
   );
 
   const handleFavorite = useCallback(
     (planId: string) => {
+      if (!IS_MOCK_MODE && !isSignedIn) {
+        toast.info("Connectez-vous pour ajouter aux favoris.");
+        return;
+      }
       toggleFavorite(planId);
+      favoritePlan.mutate(planId);
       const isFav = favorites.includes(planId);
       toast.success(isFav ? "Retiré des favoris" : "Ajouté aux favoris ❤️");
     },
-    [toggleFavorite, favorites]
+    [toggleFavorite, favoritePlan, favorites, isSignedIn]
   );
 
-  const handleShare = useCallback((plan: Plan) => {
-    if (navigator.share) {
-      navigator.share({
-        title: plan.titre,
-        text: plan.description,
-        url: window.location.origin + `/plans/${plan.id}`,
-      });
-    } else {
-      navigator.clipboard.writeText(
-        window.location.origin + `/plans/${plan.id}`
-      );
-      toast.success("Lien copié !");
-    }
-  }, []);
+  const handleShare = useCallback(
+    (plan: Plan) => {
+      if (isSignedIn || IS_MOCK_MODE) {
+        sharePlan.mutate(plan.id);
+      }
+      if (navigator.share) {
+        navigator.share({
+          title: plan.titre,
+          text: plan.description,
+          url: window.location.origin + `/${locale}/plans/${plan.id}`,
+        });
+      } else {
+        navigator.clipboard.writeText(
+          window.location.origin + `/${locale}/plans/${plan.id}`
+        );
+        toast.success("Lien copié !");
+      }
+    },
+    [locale, isSignedIn, sharePlan]
+  );
 
   if (plans.length === 0) {
     return (

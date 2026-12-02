@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
+import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
-import { X, MessageCircle, Send } from "lucide-react";
-import { getCommentsByPlanId } from "@/lib/mock-data";
+import { X, MessageCircle, Send, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
-import { useLocale } from "next-intl";
-import type { Plan, Comment as PlanComment } from "@/types";
+import { toast } from "sonner";
+import { IS_MOCK_MODE } from "@/lib/api";
+import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import type { Plan } from "@/types";
 
 interface DiscoverCommentsSheetProps {
   plan: Plan | null;
@@ -20,46 +23,31 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
   const t = useTranslations("explore");
   const locale = useLocale();
   const dateLocale = locale === "fr" ? fr : enUS;
-  
-  const [newComments, setNewComments] = useState<ReturnType<typeof getCommentsByPlanId>>([]);
-  const [prevPlanId, setPrevPlanId] = useState(plan?.id);
+  const { isSignedIn } = useAuth();
+  const { data: currentUser } = useCurrentUser();
+  const planId = plan?.id ?? "";
+  const { data: comments = [] } = useComments(planId);
+  const addComment = useAddComment(planId);
+  const deleteComment = useDeleteComment(planId);
   const [newCommentText, setNewCommentText] = useState("");
-
-  if (plan?.id !== prevPlanId) {
-    setPrevPlanId(plan?.id);
-    setNewComments([]);
-  }
-
-  const comments = plan ? [...newComments, ...getCommentsByPlanId(plan.id)] : [];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCommentText.trim()) return;
+    const text = newCommentText.trim();
+    if (!text || !planId) return;
+    if (!IS_MOCK_MODE && !isSignedIn) {
+      toast.info("Connectez-vous pour commenter.");
+      return;
+    }
 
-    const comment: PlanComment = {
-      id: `new-${Date.now()}`,
-      plan_id: plan?.id || "",
-      user_id: "current-user",
-      parent_id: null,
-      contenu: newCommentText,
-      created_at: new Date().toISOString(),
-      author: {
-        id: "current-user",
-        clerk_id: "current-user-clerk",
-        nom: "Vous",
-        email: "",
-        role: "user",
-        langue: "fr",
-        theme: "system",
-        ville: "",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        avatar_url: ""
+    addComment.mutate(
+      { contenu: text, parent_id: null },
+      {
+        onSuccess: () => {
+          setNewCommentText("");
+        },
       }
-    };
-    
-    setNewComments([comment, ...newComments]);
-    setNewCommentText("");
+    );
   };
 
   return (
@@ -125,11 +113,21 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-[var(--color-text-primary)]">
-                          {comment.author?.nom}
+                          {comment.author?.nom ?? "Anonyme"}
                         </span>
                         <span className="text-xs text-[var(--color-text-tertiary)]">
                           {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true, locale: dateLocale })}
                         </span>
+                        {currentUser?.id && comment.user_id === currentUser.id && (
+                          <button
+                            type="button"
+                            onClick={() => deleteComment.mutate(comment.id)}
+                            className="ml-auto text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
+                            aria-label="Supprimer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                       <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
                         {comment.contenu}

@@ -19,14 +19,6 @@ import {
   ChevronDown,
   Check,
   AlertCircle,
-  UtensilsCrossed,
-  Gamepad2,
-  Music,
-  ShoppingBag,
-  Briefcase,
-  Heart,
-  BookOpen,
-  Dumbbell,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,28 +35,13 @@ import {
 import { cn } from "@/lib/utils";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
-import { useCreatePlan, useCreatePlanMock } from "@/hooks/useCreatePlan";
+import { useCreatePlan } from "@/hooks/useCreatePlan";
 
 /* ─── Media Type ─── */
 type MediaPreview = {
   file: File;
   url: string;
   type: "image" | "video";
-};
-
-/* ─── Constants ─── */
-const USE_MOCK = true;
-
-/* ─── Category Config ─── */
-const CATEGORY_META: Record<string, { color: string; icon: React.ElementType; slug: string }> = {
-  "cat-1": { color: "#E8610A", icon: UtensilsCrossed, slug: "restauration" },
-  "cat-2": { color: "#7C3AED", icon: Gamepad2, slug: "loisirs" },
-  "cat-3": { color: "#059669", icon: Music, slug: "sorties" },
-  "cat-4": { color: "#DC2626", icon: ShoppingBag, slug: "shopping" },
-  "cat-5": { color: "#2563EB", icon: Briefcase, slug: "services" },
-  "cat-6": { color: "#DB2777", icon: Heart, slug: "sante" },
-  "cat-7": { color: "#D97706", icon: BookOpen, slug: "education" },
-  "cat-8": { color: "#0891B2", icon: Dumbbell, slug: "sport" },
 };
 
 export function AddPlanForm() {
@@ -107,7 +84,6 @@ export function AddPlanForm() {
   };
 
   const createPlan = useCreatePlan({ onSuccess: handleSuccess });
-  const createPlanMock = useCreatePlanMock({ onSuccess: handleSuccess });
 
   /* ─── Form ─── */
   const {
@@ -282,30 +258,16 @@ export function AddPlanForm() {
 
   /* ─── Submit ─── */
   const onSubmit = async (data: AddPlanFormData) => {
-    const formData = new FormData();
-    formData.append("titre", data.titre.trim());
-    formData.append("description", data.description.trim());
-    formData.append("categorie_id", data.categorie_id);
-    formData.append("ville", data.ville);
-
-    if (data.image_file) {
-      formData.append("image", data.image_file);
-      formData.append("media_type", "image");
-    } else if (data.video_file) {
-      formData.append("video", data.video_file);
-      formData.append("media_type", "video");
-    } else {
-      formData.append("media_type", "none");
-    }
-
-    if (data.latitude && data.longitude) {
-      formData.append("latitude", data.latitude.toString());
-      formData.append("longitude", data.longitude.toString());
-      if (data.accuracy) formData.append("accuracy", data.accuracy.toString());
-    }
-
-    const mutation = USE_MOCK ? createPlanMock : createPlan;
-    mutation.mutate({ formData });
+    createPlan.mutate({
+      titre: data.titre.trim(),
+      description: data.description.trim(),
+      ville: data.ville,
+      categoryIds: [data.categorie_id],
+      imageFile: data.image_file,
+      videoFile: data.video_file,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+    });
   };
 
   const onError = (err: Record<string, unknown>) => {
@@ -343,16 +305,42 @@ export function AddPlanForm() {
             <Button
               type="submit"
               size="sm"
-              disabled={isSubmitting}
+              disabled={isSubmitting || createPlan.isPending}
               className="rounded-full bg-[var(--color-primary)] px-5 font-bold text-white hover:brightness-90 disabled:opacity-50"
             >
-              {isSubmitting ? (
+              {isSubmitting || createPlan.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 t("submit") || "Publier"
               )}
             </Button>
           </div>
+
+          {/* ═══ BARRE DE PROGRESSION UPLOAD ═══ */}
+          {createPlan.isPending && (
+            <div className="border-b border-[var(--color-border)] bg-[var(--color-primary-light)]/60 px-4 py-2.5">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[var(--color-primary)]">
+                <span>
+                  {createPlan.uploadStage === "uploading"
+                    ? "Envoi du média vers le serveur..."
+                    : "Publication du plan..."}
+                </span>
+                <span>
+                  {createPlan.uploadStage === "uploading" ? `${createPlan.uploadProgress}%` : "100%"}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
+                <div
+                  className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-200"
+                  style={{
+                    width: `${
+                      createPlan.uploadStage === "creating" ? 100 : createPlan.uploadProgress
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* ═══ CONTENU (scroll unique, sans étapes) ═══ */}
           <div className="flex-1 pb-10">

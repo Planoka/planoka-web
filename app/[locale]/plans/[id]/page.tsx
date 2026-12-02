@@ -4,6 +4,7 @@ import { useState, useRef, useCallback } from "react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeft,
@@ -19,32 +20,29 @@ import {
   Flag,
   Link as LinkIcon,
   Check,
-  UtensilsCrossed,
-  Gamepad2,
-  Music,
-  ShoppingBag,
-  Briefcase,
-  BookOpen,
-  Dumbbell,
+  Trash2,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { usePlan, useBoostPlan, useFavoritePlan } from "@/hooks/usePlans";
-import { useComments, useAddComment } from "@/hooks/useComments";
+import {
+  usePlan,
+  useBoostPlan,
+  useFavoritePlan,
+  useSharePlan,
+  useUpdatePlan,
+  useDeletePlan,
+} from "@/hooks/usePlans";
+import { useCategories } from "@/hooks/useCategories";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
+import { IS_MOCK_MODE } from "@/lib/api";
+import { resolvePlanCategoryMeta } from "@/lib/category-meta";
+import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { useStore } from "@/store/useStore";
 import type { Comment } from "@/types";
-
-/* ─── Category Meta ─── */
-const CATEGORY_META: Record<string, { color: string; icon: React.ElementType; label: string }> = {
-  "cat-1": { color: "#E8610A", icon: UtensilsCrossed, label: "Restauration" },
-  "cat-2": { color: "#7C3AED", icon: Gamepad2, label: "Loisirs" },
-  "cat-3": { color: "#059669", icon: Music, label: "Sorties" },
-  "cat-4": { color: "#DC2626", icon: ShoppingBag, label: "Shopping" },
-  "cat-5": { color: "#2563EB", icon: Briefcase, label: "Services" },
-  "cat-6": { color: "#DB2777", icon: Heart, label: "Santé" },
-  "cat-7": { color: "#D97706", icon: BookOpen, label: "Éducation" },
-  "cat-8": { color: "#0891B2", icon: Dumbbell, label: "Sport" },
-};
 
 /* ─── Time ago helper ─── */
 function timeAgo(dateStr: string, t: (key: string) => string): string {
@@ -256,10 +254,18 @@ function CommentItem({
   comment,
   planId,
   depth = 0,
+  currentUserId,
+  currentUserAvatar,
+  currentUserName,
+  isSignedIn,
 }: {
   comment: Comment;
   planId: string;
   depth?: number;
+  currentUserId?: string;
+  currentUserAvatar?: string;
+  currentUserName?: string;
+  isSignedIn?: boolean;
 }) {
   const t = useTranslations("plan.detail");
   const timeT = useTranslations("plan.detail.time");
@@ -272,6 +278,9 @@ function CommentItem({
   const [replyText, setReplyText] = useState("");
   const [showReplies, setShowReplies] = useState(depth === 0);
   const addComment = useAddComment(planId);
+  const deleteComment = useDeleteComment(planId);
+
+  const canDelete = Boolean(currentUserId && comment.user_id === currentUserId);
 
   const handleLike = () => {
     setLiked((prev) => !prev);
@@ -280,6 +289,10 @@ function CommentItem({
 
   const handleReply = () => {
     if (!replyText.trim()) return;
+    if (!IS_MOCK_MODE && !isSignedIn) {
+      toast.info("Connectez-vous pour répondre.");
+      return;
+    }
     addComment.mutate(
       { contenu: replyText.trim(), parent_id: comment.id },
       {
@@ -342,7 +355,25 @@ function CommentItem({
             </button>
           )}
 
-          <button className="ml-auto transition-colors hover:text-[var(--color-danger)]">
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => deleteComment.mutate(comment.id)}
+              disabled={deleteComment.isPending}
+              className="ml-auto transition-colors hover:text-[var(--color-danger)] disabled:opacity-40"
+              aria-label="Supprimer ce commentaire"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
+          <button
+            type="button"
+            className={cn(
+              "transition-colors hover:text-[var(--color-danger)]",
+              !canDelete && "ml-auto"
+            )}
+            aria-label="Signaler ce commentaire"
+          >
             <Flag size={12} />
           </button>
         </div>
@@ -356,7 +387,7 @@ function CommentItem({
               exit={{ opacity: 0, height: 0 }}
               className="mt-3 flex items-center gap-2 overflow-hidden"
             >
-              <Avatar src="https://i.pravatar.cc/150?img=68" name="Vous" size={28} />
+              <Avatar src={currentUserAvatar} name={currentUserName || "Vous"} size={28} />
               <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2 transition-all focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]/30">
                 <input
                   autoFocus
@@ -408,7 +439,16 @@ function CommentItem({
               className="overflow-hidden"
             >
               {comment.replies!.map((reply) => (
-                <CommentItem key={reply.id} comment={reply} planId={planId} depth={1} />
+                <CommentItem
+                  key={reply.id}
+                  comment={reply}
+                  planId={planId}
+                  depth={1}
+                  currentUserId={currentUserId}
+                  currentUserAvatar={currentUserAvatar}
+                  currentUserName={currentUserName}
+                  isSignedIn={isSignedIn}
+                />
               ))}
             </motion.div>
           )}
@@ -425,46 +465,78 @@ export default function PlanDetailPage() {
   const locale = useLocale();
   const t = useTranslations("plan.detail");
   const planId = params.id as string;
+  const { isSignedIn } = useAuth();
+  const { user: clerkUser } = useUser();
+  const { data: currentUser } = useCurrentUser();
+  const currentUserAvatar = currentUser?.avatar_url || clerkUser?.imageUrl || undefined;
+  const currentUserName = currentUser?.nom || clerkUser?.fullName || "Vous";
 
   const { data: plan, isLoading, isError } = usePlan(planId);
+  const { data: categories = [] } = useCategories();
   const { data: comments = [], isLoading: commentsLoading } = useComments(planId);
   const boostPlan = useBoostPlan();
   const favoritePlan = useFavoritePlan();
+  const sharePlan = useSharePlan();
+  const updatePlan = useUpdatePlan(planId);
+  const deletePlan = useDeletePlan();
   const addComment = useAddComment(planId);
 
   const toggleFavorite = useStore((s) => s.toggleFavorite);
-  const favorited = useStore((s) => s.favorites.includes(planId));
+  const storeFavorited = useStore((s) => s.favorites.includes(planId));
+  const favorited = IS_MOCK_MODE ? storeFavorited : (plan?.is_favorited ?? storeFavorited);
 
-  const [optimisticBoosted, setOptimisticBoosted] = useState<boolean | null>(null);
-  const [optimisticBoostCount, setOptimisticBoostCount] = useState<number | null>(null);
   const [following, setFollowing] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showHeroMenu, setShowHeroMenu] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editTitre, setEditTitre] = useState("");
+  const [editVille, setEditVille] = useState("");
+  const [editDesc, setEditDesc] = useState("");
   const [commentText, setCommentText] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
   const commentInputRef = useRef<HTMLInputElement>(null);
 
-  const boosted = optimisticBoosted ?? plan?.is_boosted ?? false;
-  const boostCount = optimisticBoostCount ?? plan?.boosts_count ?? 0;
+  const isOwner = Boolean(currentUser?.id && plan?.user_id === currentUser.id);
+  const boosted = plan?.is_boosted ?? false;
+  const boostCount = plan?.boosts_count ?? 0;
 
-  const cat = plan ? (CATEGORY_META[plan.categorie_id] ?? CATEGORY_META["cat-1"]) : null;
+  const cat = plan ? resolvePlanCategoryMeta(plan, categories, locale) : null;
 
   const handleBoost = useCallback(() => {
+    if (!IS_MOCK_MODE && !isSignedIn) {
+      toast.info("Connectez-vous pour booster ce plan.");
+      return;
+    }
     const next = !boosted;
-    setOptimisticBoosted(next);
-    setOptimisticBoostCount(next ? boostCount + 1 : Math.max(0, boostCount - 1));
     boostPlan.mutate(planId);
     if (next) toast.success(t("boostedToast"));
-  }, [boosted, boostCount, boostPlan, planId, t]);
+  }, [boosted, boostPlan, isSignedIn, planId, t]);
 
   const handleFavorite = useCallback(() => {
+    if (!IS_MOCK_MODE && !isSignedIn) {
+      toast.info("Connectez-vous pour ajouter aux favoris.");
+      return;
+    }
     toggleFavorite(planId);
     favoritePlan.mutate(planId);
     toast.success(favorited ? t("removedFav") : t("addedFav"));
-  }, [toggleFavorite, favoritePlan, planId, favorited, t]);
+  }, [toggleFavorite, favoritePlan, isSignedIn, planId, favorited, t]);
+
+  const handleOpenShare = useCallback(() => {
+    setShowShare(true);
+    if (isSignedIn || IS_MOCK_MODE) {
+      sharePlan.mutate(planId);
+    }
+  }, [isSignedIn, planId, sharePlan]);
 
   const handleSubmitComment = useCallback(() => {
     const text = commentText.trim();
     if (!text) return;
+    if (!IS_MOCK_MODE && !isSignedIn) {
+      toast.info("Connectez-vous pour publier un commentaire.");
+      return;
+    }
     addComment.mutate(
       { contenu: text, parent_id: null },
       {
@@ -475,7 +547,7 @@ export default function PlanDetailPage() {
         },
       }
     );
-  }, [commentText, addComment, t]);
+  }, [commentText, addComment, isSignedIn, t]);
 
   // focusCommentInput removed (unused) to satisfy linter rules
 
@@ -527,50 +599,141 @@ export default function PlanDetailPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-page)] pb-20">
-      {/* HERO — Full-bleed image or video */}
-      <div className="relative w-full overflow-hidden bg-black" style={{ height: "min(56vw, 520px)" }}>
-        {plan.video_url ? (
-          <video
-            src={plan.video_url}
-            poster={plan.image_url ?? undefined}
-            controls
-            playsInline
-            preload="metadata"
-            className="h-full w-full object-cover"
-          />
-        ) : plan.image_url ? (
+      {/* HERO — Full-bleed backdrop + centered media */}
+      <div className="relative w-full overflow-hidden bg-neutral-950" style={{ height: "min(62vw, 520px)" }}>
+        {plan.image_url && (
           <Image
             src={plan.image_url}
-            alt={plan.titre}
+            alt=""
             fill
-            priority
-            className="object-cover"
+            aria-hidden="true"
+            className="scale-110 object-cover opacity-35 blur-2xl"
             sizes="100vw"
           />
-        ) : (
-          <div className="absolute inset-0" style={{ backgroundColor: `${cat!.color}20` }} />
         )}
+        <div className="relative z-10 mx-auto flex h-full w-full max-w-4xl items-center justify-center">
+          {plan.video_url ? (
+            <video
+              src={plan.video_url}
+              poster={plan.image_url ?? undefined}
+              controls
+              playsInline
+              autoPlay
+              muted
+              preload="metadata"
+              className="h-full w-full object-contain object-center"
+            />
+          ) : plan.image_url ? (
+            <Image
+              src={plan.image_url}
+              alt={plan.titre}
+              fill
+              priority
+              className="object-contain object-center"
+              sizes="(max-width: 896px) 100vw, 896px"
+            />
+          ) : (
+            <div className="absolute inset-0" style={{ backgroundColor: `${cat!.color}20` }} />
+          )}
+        </div>
 
         {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
 
         {/* Back button */}
         <button
           onClick={() => router.back()}
-          className="absolute top-14 left-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
+          className="absolute top-14 left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
           aria-label="Retour"
         >
           <ArrowLeft className="h-5 w-5 text-gray-900" />
         </button>
 
         {/* More options */}
-        <button
-          className="absolute top-14 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
-          aria-label="Plus d'options"
-        >
-          <MoreHorizontal className="h-5 w-5 text-gray-900" />
-        </button>
-
+        <div className="absolute top-14 right-4 z-20 sm:top-5">
+          <button
+            type="button"
+            onClick={() => setShowHeroMenu((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90"
+            aria-label="Plus d'options"
+          >
+            <MoreHorizontal className="h-5 w-5 text-gray-900" />
+          </button>
+          {showHeroMenu && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setShowHeroMenu(false)} />
+              <div className="absolute right-0 top-12 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(window.location.href);
+                    toast.success(t("linkCopied"));
+                    setShowHeroMenu(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
+                >
+                  <LinkIcon className="h-4 w-4" /> {t("copyLink")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHeroMenu(false);
+                    handleOpenShare();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
+                >
+                  <Share2 className="h-4 w-4" /> {t("share")}
+                </button>
+                {isOwner && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditTitre(plan.titre);
+                        setEditVille(plan.ville);
+                        setEditDesc(plan.description);
+                        setShowHeroMenu(false);
+                        setShowEditDialog(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
+                    >
+                      <Pencil className="h-4 w-4" /> Modifier
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowHeroMenu(false);
+                        if (window.confirm("Voulez-vous vraiment supprimer ce plan ?")) {
+                          await deletePlan.mutateAsync(plan.id);
+                          router.push(`/${locale}/plans`);
+                        }
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 hover:bg-white/10"
+                    >
+                      <Trash2 className="h-4 w-4" /> Supprimer
+                    </button>
+                  </>
+                )}
+                {!isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowHeroMenu(false);
+                      if (!IS_MOCK_MODE && !isSignedIn) {
+                        toast.info("Connectez-vous pour signaler un plan.");
+                        return;
+                      }
+                      setShowReport(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 hover:bg-white/10"
+                  >
+                    <Flag className="h-4 w-4" /> Signaler ce plan
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* CONTENT CARD */}
@@ -634,7 +797,7 @@ export default function PlanDetailPage() {
 
             {/* Share */}
             <motion.button
-              onClick={() => setShowShare(true)}
+              onClick={handleOpenShare}
               whileTap={{ scale: 0.95 }}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-text-tertiary)] transition-all hover:border-[var(--color-border-strong)]"
             >
@@ -724,7 +887,14 @@ export default function PlanDetailPage() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.05 }}
                     >
-                      <CommentItem comment={comment} planId={planId} />
+                      <CommentItem
+                        comment={comment}
+                        planId={planId}
+                        currentUserId={currentUser?.id}
+                        currentUserAvatar={currentUserAvatar}
+                        currentUserName={currentUserName}
+                        isSignedIn={isSignedIn}
+                      />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -758,7 +928,7 @@ export default function PlanDetailPage() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-4 py-3 backdrop-blur-md">
         <div className="mx-auto max-w-2xl">
           <div className="flex items-center gap-3">
-            <Avatar src="https://i.pravatar.cc/150?img=68" name="Vous" size={36} />
+            <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
             <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all focus-within:border-[var(--color-primary)] focus-within:bg-[var(--color-bg-card]">
               <input
                 ref={commentInputRef}
@@ -790,6 +960,73 @@ export default function PlanDetailPage() {
       <AnimatePresence>
         {showShare && plan && <ShareSheet plan={plan} onClose={() => setShowShare(false)} t={t} />}
       </AnimatePresence>
+
+      {/* REPORT DIALOG */}
+      <ReportPlanDialog planId={planId} open={showReport} onOpenChange={setShowReport} />
+
+      {/* EDIT PLAN DIALOG */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modifier le plan</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await updatePlan.mutateAsync({
+                titre: editTitre.trim(),
+                ville: editVille.trim(),
+                description: editDesc.trim(),
+              });
+              setShowEditDialog(false);
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--color-text-tertiary)]">
+                Titre
+              </label>
+              <input
+                value={editTitre}
+                onChange={(e) => setEditTitre(e.target.value)}
+                required
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--color-text-tertiary)]">
+                Ville
+              </label>
+              <input
+                value={editVille}
+                onChange={(e) => setEditVille(e.target.value)}
+                required
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--color-text-tertiary)]">
+                Description
+              </label>
+              <textarea
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                rows={4}
+                required
+                className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setShowEditDialog(false)}>
+                Annuler
+              </Button>
+              <Button type="submit" disabled={updatePlan.isPending}>
+                Enregistrer
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Category, Locale, MediaType, Plan, PlanStatus, Theme, User, UserRole } from "@/types";
+import type { Category, Comment, Locale, MediaType, Plan, PlanStatus, Theme, User, UserRole } from "@/types";
 
 type RawRecord = Record<string, unknown>;
 
@@ -115,6 +115,41 @@ export function extractPlansArray(responseBody: unknown): Plan[] {
     const obj = inner as RawRecord;
     if (Array.isArray(obj.data)) return obj.data.map(normalizePlan);
     if (Array.isArray(obj.plans)) return obj.plans.map(normalizePlan);
+  }
+  return [];
+}
+
+/** Normalise un commentaire renvoyé par planoka-api */
+export function normalizeComment(raw: unknown): Comment {
+  const c = (raw ?? {}) as RawRecord;
+  const rawAuthor = c.user ?? c.author ?? null;
+  const author = rawAuthor ? normalizeUser(rawAuthor) : undefined;
+  const rawReplies = Array.isArray(c.replies) ? c.replies : [];
+
+  return {
+    id: String(c.id ?? ""),
+    plan_id: String(c.planId ?? c.plan_id ?? ""),
+    user_id: String(c.userId ?? c.user_id ?? author?.id ?? ""),
+    parent_id: (c.parentId ?? c.parent_id ?? null) as string | null,
+    contenu: String(c.contenu ?? ""),
+    created_at: String(c.createdAt ?? c.created_at ?? new Date().toISOString()),
+    author,
+    replies: rawReplies.length > 0 ? rawReplies.map(normalizeComment) : undefined,
+  };
+}
+
+/** Extrait et normalise une liste de commentaires */
+export function extractCommentsArray(responseBody: unknown): Comment[] {
+  const root = (responseBody ?? {}) as RawRecord;
+  const inner = (root.data ?? root) as unknown;
+
+  if (Array.isArray(inner)) {
+    return inner.map(normalizeComment);
+  }
+  if (inner && typeof inner === "object") {
+    const obj = inner as RawRecord;
+    if (Array.isArray(obj.data)) return obj.data.map(normalizeComment);
+    if (Array.isArray(obj.comments)) return obj.comments.map(normalizeComment);
   }
   return [];
 }

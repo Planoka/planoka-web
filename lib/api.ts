@@ -97,8 +97,7 @@ export const plansApi = {
 
   getById: (id: string) => apiClient.get(`/api/plans/${id}`),
 
-  create: (data: CreatePlanPayload | FormData) =>
-    apiClient.post("/api/plans", data),
+  create: (data: CreatePlanPayload) => apiClient.post("/api/plans", data),
 
   update: (id: string, data: UpdatePlanPayload) =>
     apiClient.patch(`/api/plans/${id}`, data),
@@ -151,10 +150,48 @@ export const categoriesApi = {
 };
 
 export const uploadApi = {
-  uploadMedia: (file: File) => {
+  uploadMedia: (file: File, onProgress?: (percent: number) => void) => {
     const formData = new FormData();
     formData.append("file", file);
-    return apiClient.post<UploadMediaResponse>("/api/upload", formData);
+    return apiClient.post<UploadMediaResponse>("/api/upload", formData, {
+      timeout: 300000, // 5 min pour les vidéos
+      onUploadProgress: (evt) => {
+        if (onProgress && evt.total) {
+          onProgress(Math.min(100, Math.round((evt.loaded * 100) / evt.total)));
+        }
+      },
+    });
+  },
+  uploadDirectToCloudinary: async (
+    file: File,
+    onProgress?: (percent: number) => void
+  ): Promise<UploadMediaResponse> => {
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "dd4fdhldj";
+    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "planoka_plans";
+    const resourceType = file.type.startsWith("video/") ? "video" : "image";
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", uploadPreset);
+
+    const { data } = await axios.post<{
+      secure_url: string;
+      public_id: string;
+      resource_type: string;
+    }>(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, formData, {
+      timeout: 300000,
+      onUploadProgress: (evt) => {
+        if (onProgress && evt.total) {
+          onProgress(Math.min(100, Math.round((evt.loaded * 100) / evt.total)));
+        }
+      },
+    });
+
+    return {
+      url: data.secure_url,
+      publicId: data.public_id,
+      resourceType: data.resource_type,
+    };
   },
   deleteMedia: (publicIds: string[]) =>
     apiClient.post("/api/upload/delete", { publicIds }),

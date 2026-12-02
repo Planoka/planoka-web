@@ -71,7 +71,14 @@ export function Navbar() {
             </button>
           )}
           <Link href={`/${locale}`} className="flex items-center gap-2.5">
-            <Image src="/icons/logo.png" alt="Planoka" width={90} height={90} priority />
+            <Image
+              src="/icons/logo.png"
+              alt="Planoka"
+              width={90}
+              height={32}
+              style={{ width: 90, height: "auto" }}
+              priority
+            />
           </Link>
         </div>
 

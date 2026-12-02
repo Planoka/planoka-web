@@ -19,18 +19,22 @@ export default function PlansPage() {
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  const categoryId = selectedCategory;
+  const categoryMap: Record<string, string> = {
+    restauration: "cat-1",
+    loisirs: "cat-2",
+    sorties: "cat-3",
+    shopping: "cat-4",
+    services: "cat-5",
+    sante: "cat-6",
+    education: "cat-7",
+    sport: "cat-8",
+  };
+  const categoryId = selectedCategory ? categoryMap[selectedCategory] : null;
 
   const { data: plans = [], isLoading } = usePlans(categoryId);
 
   const filteredAndSortedPlans = useMemo(() => {
     let result = [...plans];
-
-    if (selectedCategory) {
-      result = result.filter(
-        (p) => p.categorie_id === selectedCategory || p.category?.id === selectedCategory
-      );
-    }
 
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -46,7 +50,7 @@ export default function PlansPage() {
     }
 
     return result;
-  }, [plans, selectedCategory, searchQuery, sortBy]);
+  }, [plans, searchQuery, sortBy]);
 
   const visiblePlans = filteredAndSortedPlans.slice(0, visibleCount);
   const hasMore = visibleCount < filteredAndSortedPlans.length;
@@ -87,63 +91,55 @@ export default function PlansPage() {
     <div className="min-h-screen bg-[var(--color-bg-page)] pt-20 pb-24 sm:pt-24 sm:pb-0">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-8">
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div>
-              <h1 className="mb-10 text-3xl font-bold text-[var(--color-text-primary)]">
-                <span className="relative inline-block">
-                  <span className="relative">{t("latest")}</span>
-                </span>
-              </h1>
-              <p className="mt-4 text-sm text-[var(--color-text-secondary)]">
-                Découvrez des pépites autour de vous
-              </p>
-            </div>
+        <div className="mb-4">
+          <h1 className="text-3xl font-bold text-[var(--color-text-primary)]">
+            {t("latest")}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+            Découvrez des pépites autour de vous
+          </p>
+        </div>
 
-            {/* Search & Sort */}
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-2.5 transition-all focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)] sm:w-64">
-                <Search className="h-4 w-4 text-[var(--color-text-tertiary)]" />
-                <input
-                  type="text"
-                  placeholder="Rechercher un plan, une ville..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  className="w-full bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
-                />
-              </div>
-              <div className="flex overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)]">
-                <button
-                  onClick={() => handleSortChange("recent")}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-all",
-                    sortBy === "recent"
-                      ? "bg-[var(--color-primary)] text-white"
-                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
-                  )}
-                >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Récents</span>
-                </button>
-                <button
-                  onClick={() => handleSortChange("popular")}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-all",
-                    sortBy === "popular"
-                      ? "bg-[var(--color-primary)] text-white"
-                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
-                  )}
-                >
-                  <Flame className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Populaires</span>
-                </button>
-              </div>
+        {/* Sticky Search & Sort */}
+        <div className="sticky top-16 z-30 -mx-4 mb-6 border-b border-[var(--color-border)]/60 bg-[var(--color-bg-page)]/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <div className="flex w-full items-center gap-2 sm:gap-3">
+            <div className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-2.5 transition-all focus-within:border-[var(--color-border)] sm:max-w-md">
+              <Search className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" />
+              <input
+                type="text"
+                placeholder="Rechercher un plan, une ville..."
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                className="w-full bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
+              />
             </div>
-          </motion.div>
+            <div className="flex shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)]">
+              <button
+                onClick={() => handleSortChange("recent")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-all",
+                  sortBy === "recent"
+                    ? "bg-[var(--color-primary)] text-white"
+                    : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+                )}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Récents</span>
+              </button>
+              <button
+                onClick={() => handleSortChange("popular")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-all",
+                  sortBy === "popular"
+                    ? "bg-[var(--color-primary)] text-white"
+                    : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+                )}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Populaires</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Categories */}

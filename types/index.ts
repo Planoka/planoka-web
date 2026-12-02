@@ -156,9 +156,8 @@ export interface CreatePlanPayload {
   description: string;
   ville: string;
   categoryIds: string[];
-  image_url?: string | null;
-  video_url?: string | null;
-  media_type?: MediaType;
+  images?: string[];
+  videoUrl?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 }
