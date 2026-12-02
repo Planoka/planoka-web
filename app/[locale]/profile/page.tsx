@@ -190,7 +190,7 @@ export default function ProfilePage() {
     const savedPlans = myFavorites;
 
     return { posts: userPlans, liked: likedPlans, saved: savedPlans };
-  }, [publicProfile?.plans, apiUser?.id, allPlans, myFavorites]);
+  }, [publicProfile, apiUser, allPlans, myFavorites]);
 
   const currentPlans = tabPlans[activeTab];
   const postsCount = publicProfile?.plans_count ?? tabPlans.posts.length;

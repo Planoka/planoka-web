@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -22,10 +22,8 @@ export default function EditProfilePage() {
   const updateProfile = useUpdateProfile();
 
   const [avatarError, setAvatarError] = useState(false);
-  const [fullName, setFullName] = useState(
-    currentUser?.nom ?? user?.fullName ?? user?.firstName ?? ""
-  );
-  const [ville, setVille] = useState(currentUser?.ville ?? "");
+  const [fullNameInput, setFullNameInput] = useState<string | null>(null);
+  const [villeInput, setVilleInput] = useState<string | null>(null);
   const [username, setUsername] = useState(
     user?.username ?? (user?.fullName ?? "planoka_user").toLowerCase().replace(/\s+/g, "_")
   );
@@ -33,12 +31,8 @@ export default function EditProfilePage() {
     "Explorateur passionné et planificateur d'aventures au Cameroun. 🇨🇲"
   );
 
-  useEffect(() => {
-    if (currentUser) {
-      if (currentUser.nom) setFullName(currentUser.nom);
-      if (currentUser.ville) setVille(currentUser.ville);
-    }
-  }, [currentUser]);
+  const fullName = fullNameInput ?? currentUser?.nom ?? user?.fullName ?? user?.firstName ?? "";
+  const ville = villeInput ?? currentUser?.ville ?? "";
 
   const avatarUrl = currentUser?.avatar_url || user?.imageUrl || null;
   const initials = (fullName || "P")
@@ -149,7 +143,7 @@ export default function EditProfilePage() {
             <input
               type="text"
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => setFullNameInput(e.target.value)}
               className="w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3.5 text-[15px] font-medium text-[var(--color-text-primary)] transition-all outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
               placeholder={t("fullNamePlaceholder")}
             />
@@ -164,7 +158,7 @@ export default function EditProfilePage() {
               <MapPin className="h-4 w-4 text-[var(--color-text-tertiary)]" />
               <select
                 value={ville}
-                onChange={(e) => setVille(e.target.value)}
+                onChange={(e) => setVilleInput(e.target.value)}
                 className="flex-1 bg-transparent text-[15px] font-medium text-[var(--color-text-primary)] outline-none"
               >
                 <option value="">Sélectionner une ville</option>
