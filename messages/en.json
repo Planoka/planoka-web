@@ -134,8 +134,8 @@
       "replyAdded": "Reply added!",
       "commentAdded": "Comment published!",
       "boostedToast": "Plan boosted! 🚀",
-      "removedFav": "Removed from favorites",
-      "addedFav": "Added to favorites ❤️",
+      "removedFav": "Removed from likes",
+      "addedFav": "Liked ❤️",
       "notFound": "Plan not found",
       "notFoundDesc": "This plan doesn't exist or has been deleted.",
       "backToPlans": "Back to plans",
@@ -150,7 +150,7 @@
       "sharedOn": "Shared on",
       "platformDesc": "The platform for great deals in Cameroon",
       "save": "Save",
-      "favorite": "Favorite",
+      "favorite": "Like",
       "share": "Share",
       "time": {
         "justNow": "Just now",
@@ -315,6 +315,15 @@
       "editProfile": "Edit profile",
       "shareProfile": "Share profile",
       "shareTitle": "Discover {name}'s profile on Planoka",
+      "follow": "Follow",
+      "following": "Following",
+      "notFound": "Profile not found",
+      "stats": {
+        "posts": "Posts",
+        "likes": "Likes",
+        "followers": "Followers",
+        "following": "Following"
+      },
       "tabs": {
         "posts": "Posts",
         "liked": "Liked",

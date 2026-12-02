@@ -79,6 +79,9 @@ export const useStore = create<AppState>()(
       notifications: [],
       unreadNotificationsCount: 0,
       initNotifications: () => {
+        if (process.env.NEXT_PUBLIC_USE_MOCK !== "true") {
+          return;
+        }
         import("@/lib/mock-data").then(({ getNotificationsWithDetails }) => {
           const notifs = getNotificationsWithDetails();
           set({

@@ -1,4 +1,15 @@
-import type { Category, Comment, Locale, MediaType, Plan, PlanStatus, Theme, User, UserRole } from "@/types";
+import type {
+  Category,
+  Comment,
+  Locale,
+  MediaType,
+  Plan,
+  PlanStatus,
+  PublicUserProfile,
+  Theme,
+  User,
+  UserRole,
+} from "@/types";
 
 type RawRecord = Record<string, unknown>;
 
@@ -88,6 +99,7 @@ export function normalizePlan(raw: unknown): Plan {
     video_url: videoUrl,
     media_type: mediaType,
     boosts_count: Number(p.boostsCount ?? p.boosts_count ?? count.boosts ?? 0),
+    favorites_count: Number(p.favoritesCount ?? p.favorites_count ?? count.favorites ?? 0),
     comments_count: Number(p.commentsCount ?? p.comments_count ?? count.comments ?? 0),
     shares_count: Number(p.sharesCount ?? p.shares_count ?? 0),
     status: normalizePlanStatus(p.status),
@@ -152,5 +164,53 @@ export function extractCommentsArray(responseBody: unknown): Comment[] {
     if (Array.isArray(obj.comments)) return obj.comments.map(normalizeComment);
   }
   return [];
+}
+
+/** Normalise un profil public créateur renvoyé par GET /api/users/:id */
+export function normalizePublicUser(raw: unknown): PublicUserProfile {
+  const u = (raw ?? {}) as RawRecord;
+  const base = normalizeUser(u);
+  const count = (u._count ?? {}) as RawRecord;
+  const rawPlans = Array.isArray(u.plans) ? u.plans : undefined;
+
+  return {
+    ...base,
+    bio: (u.bio as string | null | undefined) ?? null,
+    followers_count: Number(u.followersCount ?? u.followers_count ?? count.followers ?? 0),
+    following_count: Number(u.followingCount ?? u.following_count ?? count.following ?? 0),
+    plans_count: Number(
+      u.plansCount ?? u.plans_count ?? count.plans ?? (rawPlans ? rawPlans.length : 0)
+    ),
+    likes_count:
+      typeof u.likesCount === "number"
+        ? u.likesCount
+        : typeof u.likes_count === "number"
+        ? u.likes_count
+        : undefined,
+    is_following: Boolean(u.isFollowing ?? u.is_following ?? false),
+    plans: rawPlans ? rawPlans.map(normalizePlan) : undefined,
+  };
+}
+
+/** Extrait les plans favoris (accepte Plan[] ou Favorite[] avec .plan imbriqué) */
+export function extractFavoritePlans(responseBody: unknown): Plan[] {
+  const root = (responseBody ?? {}) as RawRecord;
+  const inner = (root.data ?? root) as unknown;
+
+  let list: unknown[] = [];
+  if (Array.isArray(inner)) {
+    list = inner;
+  } else if (inner && typeof inner === "object") {
+    const obj = inner as RawRecord;
+    if (Array.isArray(obj.data)) list = obj.data;
+    else if (Array.isArray(obj.favorites)) list = obj.favorites;
+  }
+
+  return list.map((item) => {
+    const rec = (item ?? {}) as RawRecord;
+    const planRaw = rec.plan ?? rec;
+    const normalized = normalizePlan(planRaw);
+    return { ...normalized, is_favorited: true };
+  });
 }
 

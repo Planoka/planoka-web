@@ -40,7 +40,10 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { useStore } from "@/store/useStore";
-import { getPlansWithDetails } from "@/lib/mock-data";
+import { useMyFavorites } from "@/hooks/useUsers";
+import { useFavoritePlan } from "@/hooks/usePlans";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryLabel } from "@/lib/category-meta";
 import { CATEGORIES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Plan } from "@/types";
@@ -99,8 +102,9 @@ export default function FavoritesPage() {
   const t = useTranslations("favorites");
   const tCommon = useTranslations("common");
   const tCat = useTranslations("categories");
-  const allPlans = useMemo(() => getPlansWithDetails(), []);
-  const favorites = useStore((s) => s.favorites);
+  const { data: allFavorites = [], isLoading: favoritesLoading } = useMyFavorites();
+  const { data: categories = [] } = useCategories();
+  const favoritePlan = useFavoritePlan();
   const removeFavorite = useStore((s) => s.removeFavorite);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
 
@@ -112,8 +116,7 @@ export default function FavoritesPage() {
   const [undoToast, setUndoToast] = useState<{ plan: Plan } | null>(null);
 
   const favoritePlans = useMemo(() => {
-    const plans = allPlans.filter((p) => favorites.includes(p.id));
-    let filtered = plans;
+    let filtered = [...allFavorites];
 
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -126,14 +129,17 @@ export default function FavoritesPage() {
     }
 
     if (selectedCategory) {
-      filtered = filtered.filter((p) => p.categorie_id === selectedCategory);
+      filtered = filtered.filter(
+        (p) => p.categorie_id === selectedCategory || p.category?.slug === selectedCategory
+      );
     }
 
     return sortPlans(filtered, sort);
-  }, [allPlans, favorites, search, selectedCategory, sort]);
+  }, [allFavorites, search, selectedCategory, sort]);
 
   const removeWithUndo = (plan: Plan) => {
     removeFavorite(plan.id);
+    favoritePlan.mutate(plan.id);
     setUndoToast({ plan });
     setTimeout(() => setUndoToast(null), 5000);
   };
@@ -141,21 +147,35 @@ export default function FavoritesPage() {
   const handleUndo = () => {
     if (undoToast) {
       toggleFavorite(undoToast.plan.id);
+      favoritePlan.mutate(undoToast.plan.id);
       setUndoToast(null);
     }
   };
 
   const handleClearAll = () => {
-    favorites.forEach((id) => removeFavorite(id));
+    allFavorites.forEach((p) => {
+      removeFavorite(p.id);
+      favoritePlan.mutate(p.id);
+    });
     setClearAllOpen(false);
   };
 
   const getCategoryName = (cat: Plan["categorie_id"]) => {
+    const found = categories.find((c) => c.id === cat || c.slug === cat);
+    if (found) return getCategoryLabel(found, locale);
     const name = CATEGORY_MAP[cat];
     return name ? name[locale as "fr" | "en"] : "Plan";
   };
 
-  if (favorites.length === 0) {
+  if (favoritesLoading) {
+    return (
+      <div className="flex min-h-[calc(100vh-64px)] w-full items-center justify-center bg-[var(--color-bg-page)]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (allFavorites.length === 0) {
     return (
       <div className="flex min-h-[calc(100vh-64px)] w-full flex-col items-center justify-center overflow-hidden bg-[var(--color-bg-page)] px-4 py-8 text-center sm:py-12">
         <motion.div
@@ -223,7 +243,7 @@ export default function FavoritesPage() {
               <div className="sm:ml-auto">
                 <Badge variant="secondary" className="rounded-full px-3 py-1 text-sm">
                   <Heart className="mr-1 h-3.5 w-3.5 fill-[var(--color-primary)] text-[var(--color-primary)]" />
-                  {t("count", { count: favorites.length })}
+                  {t("count", { count: allFavorites.length })}
                 </Badge>
               </div>
             </div>
@@ -232,7 +252,7 @@ export default function FavoritesPage() {
       </section>
 
       {/* ═══ TOOLBAR ═══ */}
-      {favorites.length > 0 && (
+      {allFavorites.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -367,7 +387,7 @@ export default function FavoritesPage() {
       {/* ═══ CONTENT ═══ */}
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <AnimatePresence mode="wait">
-          {favorites.length === 0 ? (
+          {allFavorites.length === 0 ? (
             /* ═══ EMPTY STATE ═══ */
             <motion.div key="empty" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
               <EmptyStateCard

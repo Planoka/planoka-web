@@ -35,6 +35,7 @@ import {
 } from "@/hooks/usePlans";
 import { useCategories } from "@/hooks/useCategories";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
@@ -474,6 +475,8 @@ export default function PlanDetailPage() {
   const { data: plan, isLoading, isError } = usePlan(planId);
   const { data: categories = [] } = useCategories();
   const { data: comments = [], isLoading: commentsLoading } = useComments(planId);
+  const { data: publicCreator } = usePublicUser(plan?.user_id ?? null);
+  const followUser = useFollowUser(plan?.user_id ?? "");
   const boostPlan = useBoostPlan();
   const favoritePlan = useFavoritePlan();
   const sharePlan = useSharePlan();
@@ -485,8 +488,8 @@ export default function PlanDetailPage() {
   const storeFavorited = useStore((s) => s.favorites.includes(planId));
   const favorited = IS_MOCK_MODE ? storeFavorited : (plan?.is_favorited ?? storeFavorited);
 
-  const [following, setFollowing] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [showHeroMenu, setShowHeroMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -498,6 +501,25 @@ export default function PlanDetailPage() {
   const commentInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = Boolean(currentUser?.id && plan?.user_id === currentUser.id);
+  const following = publicCreator?.is_following ?? false;
+
+  const handleToggleFollow = useCallback(
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      if (!IS_MOCK_MODE && !isSignedIn) {
+        toast.info("Connectez-vous pour suivre ce créateur.");
+        return;
+      }
+      if (!plan?.user_id) return;
+      followUser.mutate(undefined, {
+        onSuccess: () => {
+          toast.success(following ? t("unfollowed") : t("followed"));
+        },
+      });
+    },
+    [followUser, following, isSignedIn, plan?.user_id, t]
+  );
+
   const boosted = plan?.is_boosted ?? false;
   const boostCount = plan?.boosts_count ?? 0;
 
@@ -515,13 +537,27 @@ export default function PlanDetailPage() {
 
   const handleFavorite = useCallback(() => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour ajouter aux favoris.");
+      toast.info("Connectez-vous pour aimer ce plan.");
       return;
     }
     toggleFavorite(planId);
     favoritePlan.mutate(planId);
     toast.success(favorited ? t("removedFav") : t("addedFav"));
   }, [toggleFavorite, favoritePlan, isSignedIn, planId, favorited, t]);
+
+  const handleDoubleTapLike = useCallback(() => {
+    setShowHeartBurst(true);
+    setTimeout(() => setShowHeartBurst(false), 750);
+    if (!favorited) {
+      if (!IS_MOCK_MODE && !isSignedIn) {
+        toast.info("Connectez-vous pour aimer ce plan.");
+        return;
+      }
+      toggleFavorite(planId);
+      favoritePlan.mutate(planId);
+      toast.success(t("addedFav"));
+    }
+  }, [favorited, favoritePlan, isSignedIn, planId, t, toggleFavorite]);
 
   const handleOpenShare = useCallback(() => {
     setShowShare(true);
@@ -599,8 +635,12 @@ export default function PlanDetailPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-page)] pb-20">
-      {/* HERO — Full-bleed backdrop + centered media */}
-      <div className="relative w-full overflow-hidden bg-neutral-950" style={{ height: "min(62vw, 520px)" }}>
+      {/* HERO — Full-bleed backdrop + centered media (double-tap to like) */}
+      <div
+        onDoubleClick={handleDoubleTapLike}
+        className="relative w-full overflow-hidden bg-neutral-950 select-none"
+        style={{ height: "min(62vw, 520px)" }}
+      >
         {plan.image_url && (
           <Image
             src={plan.image_url}
@@ -639,6 +679,21 @@ export default function PlanDetailPage() {
 
         {/* Gradient overlay */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
+
+        {/* Double-tap heart burst */}
+        <AnimatePresence>
+          {showHeartBurst && (
+            <motion.div
+              initial={{ scale: 0.3, opacity: 0 }}
+              animate={{ scale: 1.2, opacity: 1 }}
+              exit={{ scale: 1.6, opacity: 0 }}
+              transition={{ duration: 0.45 }}
+              className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+            >
+              <Heart className="h-24 w-24 fill-red-500 text-red-500 drop-shadow-2xl" />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Back button */}
         <button
@@ -808,7 +863,19 @@ export default function PlanDetailPage() {
 
           {/* Author section */}
           {plan.author && (
-            <div className="mb-6 flex items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4">
+            <div
+              onClick={() => {
+                if (isSignedIn) {
+                  router.push(`/${locale}/users/${plan.user_id}`);
+                } else {
+                  toast.info("Connectez-vous pour voir le profil du créateur.");
+                }
+              }}
+              className={cn(
+                "mb-6 flex items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4 transition-all",
+                isSignedIn && "cursor-pointer hover:border-[var(--color-primary)]/40"
+              )}
+            >
               <div className="flex items-center gap-3">
                 <Avatar src={plan.author.avatar_url} name={plan.author.nom} size={46} />
                 <div>
@@ -818,21 +885,21 @@ export default function PlanDetailPage() {
                   <p className="text-xs text-[var(--color-text-tertiary)]">{t("creator")}</p>
                 </div>
               </div>
-              <motion.button
-                onClick={() => {
-                  setFollowing((f) => !f);
-                  toast.success(following ? t("unfollowed") : t("followed"));
-                }}
-                whileTap={{ scale: 0.95 }}
-                className={cn(
-                  "rounded-full px-5 py-2 text-sm font-semibold transition-all",
-                  following
-                    ? "border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)]"
-                    : "bg-[var(--color-primary)] text-white shadow-md hover:bg-[var(--color-primary-hover)]"
-                )}
-              >
-                {following ? t("following") : t("follow")}
-              </motion.button>
+              {!isOwner && (
+                <motion.button
+                  onClick={handleToggleFollow}
+                  disabled={followUser.isPending}
+                  whileTap={{ scale: 0.95 }}
+                  className={cn(
+                    "rounded-full px-5 py-2 text-sm font-semibold transition-all disabled:opacity-50",
+                    following
+                      ? "border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)]"
+                      : "bg-[var(--color-primary)] text-white shadow-md hover:bg-[var(--color-primary-hover)]"
+                  )}
+                >
+                  {following ? t("following") : t("follow")}
+                </motion.button>
+              )}
             </div>
           )}
 

@@ -15,6 +15,7 @@ const isProtectedRoute = createRouteMatcher([
   "/:locale/plans/:id(.*)",
   "/:locale/plans/:id/edit(.*)",
   "/:locale/profile(.*)",
+  "/:locale/users(.*)",
   "/:locale/settings(.*)",
   "/:locale/onboarding(.*)",
 ]);

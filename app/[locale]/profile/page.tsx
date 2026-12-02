@@ -19,12 +19,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { usePublicUser, useMyFavorites } from "@/hooks/useUsers";
+import { usePlans } from "@/hooks/usePlans";
 import { useStore } from "@/store/useStore";
-import { getPlansWithDetails } from "@/lib/mock-data";
 import type { Plan } from "@/types";
-
-/* ─── Mock stats ─── */
-const MOCK_STATS = { posts: 24, following: 156, followers: 892 };
 
 /* ─── Category colors ─── */
 const CAT_COLORS: Record<string, string> = {
@@ -116,7 +114,15 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
         href={`/${locale}/plans/${plan.id}`}
         className="group relative flex aspect-[4/5] overflow-hidden rounded-2xl bg-[var(--color-bg-card)] transition-shadow hover:shadow-lg"
       >
-        {plan.image_url ? (
+        {plan.video_url ? (
+          <video
+            src={plan.video_url}
+            muted
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover"
+          />
+        ) : plan.image_url ? (
           <Image
             src={plan.image_url}
             alt={plan.titre}
@@ -165,21 +171,36 @@ export default function ProfilePage() {
   const { data: currentUser } = useCurrentUser();
   const storeUser = useStore((s) => s.currentUser);
   const apiUser = currentUser ?? storeUser;
-  const favorites = useStore((s) => s.favorites);
+  const { data: publicProfile } = usePublicUser(apiUser?.id ?? null);
+  const { data: allPlans = [] } = usePlans();
+  const { data: myFavorites = [] } = useMyFavorites();
   const [activeTab, setActiveTab] = useState<TabKey>("posts");
-
-  const allPlans = useMemo(() => getPlansWithDetails(), []);
 
   /* Compute plans per tab */
   const tabPlans = useMemo(() => {
-    const userPlans = allPlans.filter((p) => p.user_id === "user-1" || p.user_id === "user-2");
-    const likedPlans = allPlans.filter((_, i) => i % 3 === 0 || i % 5 === 0);
-    const savedPlans = allPlans.filter((p) => favorites.includes(p.id));
+    const userPlans =
+      publicProfile?.plans && publicProfile.plans.length > 0
+        ? publicProfile.plans
+        : apiUser?.id
+        ? allPlans.filter((p) => p.user_id === apiUser.id)
+        : [];
+    const likedPlans = allPlans.filter(
+      (p) => p.is_boosted || p.is_favorited || myFavorites.some((f) => f.id === p.id)
+    );
+    const savedPlans = myFavorites;
 
     return { posts: userPlans, liked: likedPlans, saved: savedPlans };
-  }, [allPlans, favorites]);
+  }, [publicProfile?.plans, apiUser?.id, allPlans, myFavorites]);
 
   const currentPlans = tabPlans[activeTab];
+  const postsCount = publicProfile?.plans_count ?? tabPlans.posts.length;
+  const likesCount =
+    publicProfile?.likes_count ??
+    tabPlans.posts.reduce(
+      (sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0),
+      0
+    );
+  const followersCount = publicProfile?.followers_count ?? 0;
 
   /* Profile data (Backend API user -> Clerk fallback) */
   const profileName = apiUser?.nom || user?.fullName || user?.firstName || "Amadou Diallo";
@@ -253,13 +274,13 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* ─── Stats ─── */}
+        {/* ─── Stats (TikTok-style : Publications · J'aime · Abonnés) ─── */}
         <div className="mt-6 flex items-center justify-center gap-10">
-          <StatItem value={MOCK_STATS.posts} label="Posts" />
+          <StatItem value={postsCount} label={t("stats.posts")} />
           <div className="h-8 w-px bg-[var(--color-border)]" />
-          <StatItem value={MOCK_STATS.following} label="Following" />
+          <StatItem value={likesCount} label={t("stats.likes")} />
           <div className="h-8 w-px bg-[var(--color-border)]" />
-          <StatItem value={MOCK_STATS.followers} label="Followers" />
+          <StatItem value={followersCount} label={t("stats.followers")} />
         </div>
 
         {/* ─── Action buttons ─── */}

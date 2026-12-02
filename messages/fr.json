@@ -115,7 +115,7 @@
       "boosts": "Booster",
       "verified": "Certifié",
       "follow": "Suivre",
-      "favorite": "Favori",
+      "favorite": "J'aime",
       "share": "Partager",
       "following": "Abonné",
       "description": "À propos",
@@ -136,8 +136,8 @@
       "replyAdded": "Réponse ajoutée !",
       "commentAdded": "Commentaire publié !",
       "boostedToast": "Plan boosté ! 🚀",
-      "removedFav": "Retiré des favoris",
-      "addedFav": "Ajouté aux favoris ❤️",
+      "removedFav": "Retiré des J'aime",
+      "addedFav": "Aimé ❤️",
       "notFound": "Plan introuvable",
       "notFoundDesc": "Ce bon plan n'existe pas ou a été supprimé.",
       "backToPlans": "Retour aux plans",
@@ -315,8 +315,17 @@
       "editProfile": "Modifier le profil",
       "shareProfile": "Partager le profil",
       "shareTitle": "Découvrez le profil de {name} sur Planoka",
+      "follow": "Suivre",
+      "following": "Abonné",
+      "notFound": "Profil introuvable",
+      "stats": {
+        "posts": "Publications",
+        "likes": "J'aime",
+        "followers": "Abonnés",
+        "following": "Abonnements"
+      },
       "tabs": {
-        "posts": "Posts",
+        "posts": "Publications",
         "liked": "Aimés",
         "saved": "Sauvegardés"
       },

@@ -48,6 +48,7 @@ export interface Plan {
   video_url: string | null;
   media_type: MediaType;
   boosts_count: number;
+  favorites_count?: number;
   comments_count: number;
   shares_count: number;
   status: PlanStatus;
@@ -175,6 +176,7 @@ export interface PublicUserProfile extends User {
   followers_count?: number;
   following_count?: number;
   plans_count?: number;
+  likes_count?: number;
   is_following?: boolean;
   plans?: Plan[];
 }

@@ -72,6 +72,7 @@ export function PlanCard({ plan }: PlanCardProps) {
   const [shareCount, setShareCount] = useState(plan.shares_count);
   const [showMenu, setShowMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showHeartBurst, setShowHeartBurst] = useState(false);
 
   const favorited =
     optimisticFav ?? (IS_MOCK_MODE ? storeFavorited : (plan.is_favorited ?? storeFavorited));
@@ -167,6 +168,16 @@ export function PlanCard({ plan }: PlanCardProps) {
     }
   };
 
+  const handleDoubleTapLike = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setShowHeartBurst(true);
+    setTimeout(() => setShowHeartBurst(false), 750);
+    if (!favorited) {
+      handleFavorite(e);
+    }
+  };
+
   const videoPoster = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
 
   return (
@@ -180,6 +191,7 @@ export function PlanCard({ plan }: PlanCardProps) {
     >
       <Link
         href={`/${locale}/plans/${plan.id}`}
+        onDoubleClick={handleDoubleTapLike}
         className={`group relative flex w-full overflow-hidden bg-[var(--color-bg-card)]
           h-[calc(100svh-180px)] min-h-[500px] max-h-[720px] rounded-[28px] shadow-xl
           md:h-[320px] md:min-h-0 md:max-h-none md:rounded-2xl md:shadow-sm ${heightClass}`}
@@ -209,6 +221,13 @@ export function PlanCard({ plan }: PlanCardProps) {
 
         {/* Gradient overlay */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 via-[40%] to-transparent md:from-black/65" />
+
+        {/* Double-tap heart burst */}
+        {showHeartBurst && (
+          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+            <Heart className="h-20 w-20 animate-ping fill-red-500 text-red-500 drop-shadow-2xl" />
+          </div>
+        )}
 
         {/* ═══ TOP SECTION ═══ */}
         <div className={cn("absolute top-0 left-0 right-0 p-4 sm:p-5", showMenu ? "z-30" : "z-20")}>
