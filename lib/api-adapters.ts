@@ -214,3 +214,28 @@ export function extractFavoritePlans(responseBody: unknown): Plan[] {
   });
 }
 
+export interface GlobalSearchResults {
+  users: User[];
+  plans: Plan[];
+  categories: Category[];
+  cities: string[];
+}
+
+/** Normalise la réponse de GET /api/search?q=... */
+export function normalizeSearchResults(responseBody: unknown): GlobalSearchResults {
+  const root = (responseBody ?? {}) as RawRecord;
+  const inner = (root.data ?? root) as RawRecord;
+
+  const rawUsers = Array.isArray(inner.users) ? inner.users : [];
+  const rawPlans = Array.isArray(inner.plans) ? inner.plans : [];
+  const rawCategories = Array.isArray(inner.categories) ? inner.categories : [];
+  const rawCities = Array.isArray(inner.cities) ? inner.cities : [];
+
+  return {
+    users: rawUsers.map(normalizeUser),
+    plans: rawPlans.map(normalizePlan),
+    categories: rawCategories.map(normalizeCategory),
+    cities: rawCities.map((c) => String(c)),
+  };
+}
+

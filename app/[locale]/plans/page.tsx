@@ -1,42 +1,46 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import { motion } from "motion/react";
-import { Search, Flame, Clock, Sparkles, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Search, Flame, Clock, Sparkles, Loader2, User as UserIcon } from "lucide-react";
 import { CategoryPills } from "@/components/feed/CategoryPills";
 import { PlanCard } from "@/components/plans/PlanCard";
 import { usePlans } from "@/hooks/usePlans";
+import { useGlobalSearch } from "@/hooks/useSearch";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { cn } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
 
 export default function PlansPage() {
   const t = useTranslations("feed");
+  const locale = useLocale();
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("q") ?? "";
+
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  const categoryMap: Record<string, string> = {
-    restauration: "cat-1",
-    loisirs: "cat-2",
-    sorties: "cat-3",
-    shopping: "cat-4",
-    services: "cat-5",
-    sante: "cat-6",
-    education: "cat-7",
-    sport: "cat-8",
-  };
-  const categoryId = selectedCategory ? categoryMap[selectedCategory] : null;
+  const categoryId = selectedCategory;
 
   const { data: plans = [], isLoading } = usePlans(categoryId);
+  const isSearching = searchQuery.trim().length >= 2;
+  const { data: searchResults, isFetching: isSearchingApi } = useGlobalSearch(searchQuery);
 
   const filteredAndSortedPlans = useMemo(() => {
-    let result = [...plans];
+    let result = isSearching && searchResults ? [...searchResults.plans] : [...plans];
 
-    if (searchQuery) {
+    if (selectedCategory) {
+      result = result.filter(
+        (p) => p.categorie_id === selectedCategory || p.category?.id === selectedCategory
+      );
+    }
+
+    if (searchQuery && !isSearching) {
       const query = searchQuery.toLowerCase();
       result = result.filter(
         (p) => p.titre.toLowerCase().includes(query) || p.ville.toLowerCase().includes(query)
@@ -50,7 +54,7 @@ export default function PlansPage() {
     }
 
     return result;
-  }, [plans, searchQuery, sortBy]);
+  }, [plans, isSearching, searchResults, selectedCategory, searchQuery, sortBy]);
 
   const visiblePlans = filteredAndSortedPlans.slice(0, visibleCount);
   const hasMore = visibleCount < filteredAndSortedPlans.length;
@@ -147,9 +151,34 @@ export default function PlansPage() {
           <CategoryPills selected={selectedCategory} onSelect={handleCategoryChange} />
         </div>
 
+        {/* Matching creators from /api/search */}
+        {isSearching && searchResults && searchResults.users.length > 0 && (
+          <div className="mb-6">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-tertiary)]">
+              Créateurs ({searchResults.users.length})
+            </p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {searchResults.users.map((u) => (
+                <Link
+                  key={u.id}
+                  href={`/${locale}/users/${u.id}`}
+                  className="flex shrink-0 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3.5 py-2 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)]"
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  <span>{u.nom}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Results count */}
         <div className="mb-4 flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[var(--color-primary)]" />
+          {isSearchingApi ? (
+            <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
+          ) : (
+            <Sparkles className="h-4 w-4 text-[var(--color-primary)]" />
+          )}
           <p className="text-sm font-medium text-[var(--color-text-secondary)]">
             {filteredAndSortedPlans.length} plan{filteredAndSortedPlans.length !== 1 ? "s" : ""} disponible{filteredAndSortedPlans.length !== 1 ? "s" : ""}
           </p>

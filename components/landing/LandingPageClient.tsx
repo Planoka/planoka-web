@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
   Search,
@@ -38,7 +39,9 @@ export function LandingPageClient() {
   const t = useTranslations("feed");
   const lt = useTranslations("landing");
   const locale = useLocale();
+  const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [heroSearch, setHeroSearch] = useState("");
   const { isSignedIn } = useUser();
 
   const allPlans = useMemo(() => getPlansWithDetails(), []);
@@ -111,7 +114,12 @@ export function LandingPageClient() {
                 {t("subtitle")}
               </motion.p>
 
-              <motion.div
+              <motion.form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = heroSearch.trim();
+                  router.push(q ? `/${locale}/plans?q=${encodeURIComponent(q)}` : `/${locale}/plans`);
+                }}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.3 }}
@@ -120,13 +128,15 @@ export function LandingPageClient() {
                 <Search className="h-5 w-5 text-[var(--color-text-tertiary)]" />
                 <input
                   type="text"
+                  value={heroSearch}
+                  onChange={(e) => setHeroSearch(e.target.value)}
                   placeholder={lt("heroSearchPlaceholder")}
                   className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
                 />
                 <kbd className="hidden rounded-md border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-tertiary)] sm:inline">
                   ⌘K
                 </kbd>
-              </motion.div>
+              </motion.form>
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
