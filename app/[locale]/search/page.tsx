@@ -53,8 +53,8 @@ export default function ExplorePage() {
     searchQuery.trim().length >= 2 && globalSearch && globalSearch.plans.length > 0
       ? globalSearch.plans
       : mapPlans.length > 0
-      ? mapPlans
-      : fallbackPlans;
+        ? mapPlans
+        : fallbackPlans;
   const userPosition: [number, number] | null = null;
   const [flyTo, setFlyTo] = useState<[number, number] | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
@@ -115,7 +115,7 @@ export default function ExplorePage() {
   }, []);
 
   return (
-    <div className="relative h-screen w-full overflow-hidden md:h-[calc(100vh-64px)]">
+    <div className="relative h-[calc(100dvh-154px-env(safe-area-inset-bottom))] w-full overflow-hidden md:h-[calc(100dvh-64px)]">
       {/* ═══ Category Filters ═══ */}
       <div className="absolute top-0 right-0 left-0 z-[1000]">
         <div className="flex items-center gap-2 pr-14">
@@ -145,14 +145,14 @@ export default function ExplorePage() {
             exit={{ opacity: 0, y: -20 }}
             className="absolute top-16 right-3 left-3 z-[1001]"
           >
-            <div className="flex items-center gap-2 rounded-2xl bg-[var(--color-bg-card)] px-4 py-2.5 shadow-xl border-none outline-none ring-0 focus-within:border-none focus-within:outline-none focus-within:ring-0">
+            <div className="flex items-center gap-2 rounded-2xl border-none bg-[var(--color-bg-card)] px-4 py-2.5 shadow-xl ring-0 outline-none focus-within:border-none focus-within:ring-0 focus-within:outline-none">
               <Search size={16} className="text-[var(--color-text-tertiary)]" />
               <input
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("searchPlaceholder")}
-                className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] !outline-none !ring-0 !border-none focus:!outline-none focus:!ring-0 focus:!border-none placeholder:text-[var(--color-text-tertiary)]"
+                className="flex-1 !border-none bg-transparent text-sm text-[var(--color-text-primary)] !ring-0 !outline-none placeholder:text-[var(--color-text-tertiary)] focus:!border-none focus:!ring-0 focus:!outline-none"
               />
               {searchQuery && (
                 <button

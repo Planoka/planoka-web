@@ -12,11 +12,9 @@ const intlMiddleware = createMiddleware({
 
 const isProtectedRoute = createRouteMatcher([
   "/:locale/plans/new(.*)",
-  "/:locale/plans/:id(.*)",
   "/:locale/plans/:id/edit(.*)",
   "/:locale/profile(.*)",
-  "/:locale/users(.*)",
-  "/:locale/settings(.*)",
+  "/:locale/notifications(.*)",
   "/:locale/onboarding(.*)",
 ]);
 
@@ -28,7 +26,7 @@ export default clerkMiddleware(
     if (isProtectedRoute(req) && !userId) {
       const locale = getLocaleFromPathname(req.nextUrl.pathname);
       const signInUrl = new URL(`/${locale}/sign-in`, req.url);
-      signInUrl.searchParams.set("redirect_url", req.nextUrl.pathname);
+      signInUrl.searchParams.set("redirect_url", `${req.nextUrl.pathname}${req.nextUrl.search}`);
       return NextResponse.redirect(signInUrl);
     }
 
@@ -54,7 +52,7 @@ export default clerkMiddleware(
 
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)",
     "/(api|trpc)(.*)",
     "/__clerk/:path*",
   ],

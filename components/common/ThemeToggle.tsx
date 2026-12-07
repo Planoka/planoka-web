@@ -7,18 +7,19 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "motion/react";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const t = useTranslations("theme");
+  const isDark = resolvedTheme === "dark";
 
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      aria-label={theme === "dark" ? t("light") : t("dark")}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={isDark ? t("light") : t("dark")}
     >
       <AnimatePresence mode="wait">
-        {theme === "dark" ? (
+        {isDark ? (
           <motion.span
             key="sun"
             initial={{ rotate: -90, opacity: 0, scale: 0.5 }}

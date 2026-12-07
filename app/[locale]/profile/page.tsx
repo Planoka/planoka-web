@@ -102,7 +102,7 @@ function StatItem({ value, label }: { value: number; label: string }) {
 
 /* ─── Plan Grid Card (profile-specific) ─── */
 function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; index: number }) {
-  const catColor = CAT_COLORS[plan.categorie_id] ?? "#E8610A";
+  const catColor = plan.category?.couleur || CAT_COLORS[plan.categorie_id] || "#E8610A";
 
   return (
     <motion.div
@@ -182,8 +182,8 @@ export default function ProfilePage() {
       publicProfile?.plans && publicProfile.plans.length > 0
         ? publicProfile.plans
         : apiUser?.id
-        ? allPlans.filter((p) => p.user_id === apiUser.id)
-        : [];
+          ? allPlans.filter((p) => p.user_id === apiUser.id)
+          : [];
     const likedPlans = allPlans.filter(
       (p) => p.is_boosted || p.is_favorited || myFavorites.some((f) => f.id === p.id)
     );
@@ -196,18 +196,15 @@ export default function ProfilePage() {
   const postsCount = publicProfile?.plans_count ?? tabPlans.posts.length;
   const likesCount =
     publicProfile?.likes_count ??
-    tabPlans.posts.reduce(
-      (sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0),
-      0
-    );
+    tabPlans.posts.reduce((sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0), 0);
   const followersCount = publicProfile?.followers_count ?? 0;
 
   /* Profile data (Backend API user -> Clerk fallback) */
-  const profileName = apiUser?.nom || user?.fullName || user?.firstName || "Amadou Diallo";
+  const profileName = apiUser?.nom || user?.fullName || user?.firstName || "Utilisateur";
   const profileUsername = user?.username ?? profileName.toLowerCase().replace(/\s+/g, "_");
   const profileAvatar = apiUser?.avatar_url || user?.imageUrl || null;
-  const profileBio = "Explorateur passionné et planificateur d'aventures au Cameroun. 🇨🇲";
-  const profileCity = apiUser?.ville || "Douala";
+  const profileBio = "";
+  const profileCity = apiUser?.ville || "";
 
   /* Loading skeleton */
   if (!isLoaded) {

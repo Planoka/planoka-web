@@ -210,6 +210,7 @@
     "success": "Plan publié avec succès !",
     "successMock": "Plan publié avec succès ! (Mode démo)",
     "errorPublish": "Erreur lors de la publication",
+    "formError": "Veuillez corriger les champs invalides avant de publier.",
     "charactersRemaining": "Encore {count} caractères minimum",
     "headerTitle": "Publier un bon plan",
     "headerDesc": "Décrivez votre bon plan et aidez la communauté à découvrir les meilleures adresses",
@@ -544,5 +545,21 @@
         }
       }
     }
+  },
+  "offline": {
+    "badge": "Mode Hors-Ligne",
+    "title": "Vous êtes déconnecté",
+    "description": "Vérifiez votre connexion internet pour continuer à explorer les bons plans. Vos favoris enregistrés restent accessibles.",
+    "retry": "Réessayer",
+    "viewFavorites": "Mes favoris ({count})"
+  },
+  "pwa": {
+    "installTitle": "Installer Planoka",
+    "installDesc": "Accédez à vos bons plans plus vite en plein écran et consultez vos favoris hors ligne.",
+    "installButton": "Installer",
+    "iosInstruction": "Appuyez sur Partager puis « Sur l'écran d'accueil »",
+    "dismiss": "Fermer",
+    "updateReady": "Nouvelle version disponible",
+    "updateReload": "Actualiser"
   }
 }

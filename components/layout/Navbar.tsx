@@ -54,7 +54,8 @@ export function Navbar() {
     pathname.startsWith(`/${locale}/search`) || 
     pathname.startsWith(`/${locale}/plans`) ||
     pathname === `/${locale}/profile` || 
-    pathname === `/${locale}/profile/`;
+    pathname === `/${locale}/profile/` ||
+    pathname === `/${locale}/profile/favorites`;
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/80 backdrop-blur-xl">
@@ -86,7 +87,10 @@ export function Navbar() {
         <nav className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => {
             const isActive = link.href === "/"
-              ? pathname === `/${locale}` || pathname === `/${locale}/`
+              ? pathname === `/${locale}` ||
+                pathname === `/${locale}/` ||
+                pathname === `/${locale}/plans` ||
+                pathname === `/${locale}/plans/`
               : pathname.startsWith(`/${locale}${link.href}`);
             return (
               <Link
@@ -111,8 +115,10 @@ export function Navbar() {
         {/* Right section */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Search toggle */}
-          <Button variant="ghost" size="icon" className="hidden sm:flex" aria-label="Rechercher">
-            <Search className="h-4 w-4" />
+          <Button variant="ghost" size="icon" asChild className="hidden sm:flex" aria-label="Rechercher">
+            <Link href={`/${locale}/plans`}>
+              <Search className="h-4 w-4" />
+            </Link>
           </Button>
 
           <LanguageToggle />
@@ -155,14 +161,14 @@ export function Navbar() {
           </Show>
 
           <Show when="signed-out">
-            <div className="hidden items-center gap-2 sm:flex">
-              <SignInButton mode="redirect" forceRedirectUrl={paths.afterSignIn} signUpForceRedirectUrl={paths.afterSignUp}>
-                <Button variant="ghost" size="sm">
+            <div className="flex items-center gap-2">
+              <SignInButton mode="redirect" fallbackRedirectUrl={paths.afterSignIn} signUpFallbackRedirectUrl={paths.afterSignUp}>
+                <Button variant="ghost" size="sm" className="px-2.5 text-xs sm:px-3 sm:text-sm">
                   {t("signIn")}
                 </Button>
               </SignInButton>
-              <SignUpButton mode="redirect" forceRedirectUrl={paths.afterSignUp} signInForceRedirectUrl={paths.afterSignIn}>
-                <Button size="sm" className="bg-[var(--color-primary)] text-white hover:brightness-90">
+              <SignUpButton mode="redirect" fallbackRedirectUrl={paths.afterSignUp} signInFallbackRedirectUrl={paths.afterSignIn}>
+                <Button size="sm" className="hidden bg-[var(--color-primary)] text-white hover:brightness-90 sm:inline-flex">
                   {t("signUp")}
                 </Button>
               </SignUpButton>

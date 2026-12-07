@@ -400,7 +400,7 @@ export function LandingPageClient() {
             <div className="relative">
               <div className="flex gap-4">
                 <div className="h-80 w-44 rounded-3xl border-4 border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-xl">
-                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[var(--color-primary-light]">
+                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[var(--color-primary-light)]">
                     <Image
                       src="/images/ios.png"
                       alt="Download app"

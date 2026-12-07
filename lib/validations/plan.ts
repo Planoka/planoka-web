@@ -47,37 +47,35 @@ export const addPlanSchema = z.object({
     .string()
     .min(1, "validation.descriptionRequired")
     .min(DESCRIPTION_MIN, "validation.descriptionMin")
-    .max(DESCRIPTION_MAX, "La description ne peut pas dépasser 2000 caractères"),
+    .max(DESCRIPTION_MAX, "validation.descriptionMax"),
   categorie_id: z
     .string()
     .min(1, "validation.categoryRequired"),
   ville: z
     .string()
-    .min(1, "validation.cityRequired")
-    .refine((val) => (VALID_CAMEROON_CITIES as readonly string[]).includes(val), {
-      message: "Ville invalide",
-    }),
+    .trim()
+    .min(1, "validation.cityRequired"),
   image_file: z
     .instanceof(File)
     .nullable()
     .refine(
       (file) => !file || file.size <= MAX_IMAGE_SIZE,
-      "L'image ne doit pas dépasser 10 MB",
+      "imageTooLarge",
     )
     .refine(
       (file) => !file || file.type.startsWith("image/"),
-      "Le fichier doit être une image",
+      "errorPublish",
     ),
   video_file: z
     .instanceof(File)
     .nullable()
     .refine(
       (file) => !file || file.size <= MAX_VIDEO_SIZE,
-      "La vidéo ne doit pas dépasser 100 MB",
+      "videoTooLarge",
     )
     .refine(
       (file) => !file || file.type.startsWith("video/"),
-      "Le fichier doit être une vidéo",
+      "errorPublish",
     ),
   // Location is optional - only if user is at the location
   latitude: z.number().nullable().optional(),

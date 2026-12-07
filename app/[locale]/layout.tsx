@@ -5,7 +5,9 @@ import { getMessages } from "next-intl/server";
 import { AuthSync } from "@/components/providers/AuthSync";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { LenisProvider } from "@/components/providers/LenisProvider";
+import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 import { LayoutShell } from "@/components/layout/LayoutShell";
+import { InstallPwaBanner } from "@/components/common/InstallPwaBanner";
 import { getClerkPaths } from "@/lib/clerk-paths";
 
 export default async function LocaleLayout({
@@ -30,7 +32,9 @@ export default async function LocaleLayout({
         <QueryProvider>
           <LenisProvider>
             <AuthSync />
+            <ServiceWorkerRegister />
             <LayoutShell locale={locale}>{children}</LayoutShell>
+            <InstallPwaBanner />
           </LenisProvider>
         </QueryProvider>
       </NextIntlClientProvider>

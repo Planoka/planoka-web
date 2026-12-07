@@ -10,13 +10,13 @@ export default async function SignUpPage({ params }: SignUpPageProps) {
   const paths = getClerkPaths(locale);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg-page)]">
+    <div className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-page)]">
       <SignUp
         routing="path"
         path={paths.signUp}
         signInUrl={paths.signIn}
-        forceRedirectUrl={paths.afterSignUp}
-        signInForceRedirectUrl={paths.afterSignIn}
+        fallbackRedirectUrl={paths.afterSignUp}
+        signInFallbackRedirectUrl={paths.afterSignIn}
       />
     </div>
   );

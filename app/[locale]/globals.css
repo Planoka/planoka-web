@@ -235,7 +235,9 @@ textarea:focus-visible {
 [class*="userPreview"],
 [class*="userButton-popover-userPreview"] {
   cursor: pointer !important;
-  transition: opacity 0.2s ease, background-color 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
   border-radius: 0.75rem;
 }
 .cl-userPreview:hover,

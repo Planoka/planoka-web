@@ -96,9 +96,7 @@ export default function PlansPage() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-4">
-          <h1 className="text-3xl font-bold text-[var(--color-text-primary)]">
-            {t("latest")}
-          </h1>
+          <h1 className="text-3xl font-bold text-[var(--color-text-primary)]">{t("latest")}</h1>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
             Découvrez des pépites autour de vous
           </p>
@@ -154,7 +152,7 @@ export default function PlansPage() {
         {/* Matching creators from /api/search */}
         {isSearching && searchResults && searchResults.users.length > 0 && (
           <div className="mb-6">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-tertiary)]">
+            <p className="mb-2 text-xs font-bold tracking-wider text-[var(--color-text-tertiary)] uppercase">
               Créateurs ({searchResults.users.length})
             </p>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -180,7 +178,8 @@ export default function PlansPage() {
             <Sparkles className="h-4 w-4 text-[var(--color-primary)]" />
           )}
           <p className="text-sm font-medium text-[var(--color-text-secondary)]">
-            {filteredAndSortedPlans.length} plan{filteredAndSortedPlans.length !== 1 ? "s" : ""} disponible{filteredAndSortedPlans.length !== 1 ? "s" : ""}
+            {filteredAndSortedPlans.length} plan{filteredAndSortedPlans.length !== 1 ? "s" : ""}{" "}
+            disponible{filteredAndSortedPlans.length !== 1 ? "s" : ""}
           </p>
         </div>
 
@@ -188,7 +187,10 @@ export default function PlansPage() {
         {isLoading ? (
           <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
             {Array.from({ length: FEED_PAGE_SIZE }).map((_, i) => (
-              <div key={i} className="mb-4 h-[300px] w-full animate-pulse rounded-2xl bg-[var(--color-border)]" />
+              <div
+                key={i}
+                className="mb-4 h-[300px] w-full animate-pulse rounded-2xl bg-[var(--color-border)]"
+              />
             ))}
           </div>
         ) : visiblePlans.length > 0 ? (
@@ -198,7 +200,11 @@ export default function PlansPage() {
                 <PlanCard key={plan.id} plan={plan} />
               ))}
             </div>
-            <div ref={loadMoreRef} className="flex h-16 items-center justify-center" aria-live="polite">
+            <div
+              ref={loadMoreRef}
+              className="flex h-16 items-center justify-center"
+              aria-live="polite"
+            >
               {hasMore && <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />}
             </div>
           </>

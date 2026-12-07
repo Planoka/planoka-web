@@ -210,6 +210,7 @@
     "success": "Plan published successfully!",
     "successMock": "Plan published successfully! (Demo mode)",
     "errorPublish": "Error publishing the plan",
+    "formError": "Please fix the invalid fields before publishing.",
     "charactersRemaining": "{count} more characters minimum",
     "headerTitle": "Publish a plan",
     "headerDesc": "Describe your plan and help the community discover the best spots",
@@ -544,5 +545,21 @@
         }
       }
     }
+  },
+  "offline": {
+    "badge": "Offline Mode",
+    "title": "You are offline",
+    "description": "Check your internet connection to continue discovering deals. Your saved favorites stay available.",
+    "retry": "Retry",
+    "viewFavorites": "My favorites ({count})"
+  },
+  "pwa": {
+    "installTitle": "Install Planoka",
+    "installDesc": "Open deals faster in full screen and browse your saved favorites even offline.",
+    "installButton": "Install",
+    "iosInstruction": "Tap Share then \"Add to Home Screen\"",
+    "dismiss": "Close",
+    "updateReady": "New version available",
+    "updateReload": "Refresh"
   }
 }

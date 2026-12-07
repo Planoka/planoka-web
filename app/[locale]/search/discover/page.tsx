@@ -18,9 +18,9 @@ export default function DiscoverPage() {
   }, [plans, selectedCategory]);
 
   return (
-    <div className="relative h-[calc(100vh-64px)] w-full bg-black md:h-screen">
+    <div className="relative h-dvh w-full bg-black">
       {/* Category filters overlay */}
-      <div className="absolute top-16 right-0 left-0 z-40 md:top-4">
+      <div className="absolute top-[calc(env(safe-area-inset-top)+4rem)] right-0 left-0 z-40 md:top-4 md:px-16">
         <CategoryFilter
           selected={selectedCategory}
           onSelect={setSelectedCategory}

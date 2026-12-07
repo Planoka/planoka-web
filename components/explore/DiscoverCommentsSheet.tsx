@@ -70,7 +70,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed inset-x-0 bottom-0 z-[2001] flex max-h-[85vh] min-h-[50vh] flex-col rounded-t-[32px] bg-[var(--color-bg-primary)] shadow-2xl md:left-1/2 md:w-[500px] md:-translate-x-1/2"
+            className="fixed inset-x-0 bottom-0 z-[2001] flex max-h-[85dvh] min-h-[50dvh] flex-col rounded-t-[32px] bg-[var(--color-bg-card)] shadow-2xl md:left-1/2 md:w-[500px] md:-translate-x-1/2"
             role="dialog"
             aria-modal="true"
             aria-labelledby="comments-title"
@@ -139,7 +139,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
             </div>
 
             {/* Input Footer */}
-            <div className="absolute bottom-0 left-0 right-0 border-t border-[var(--color-border)] bg-[var(--color-bg-primary)] p-4">
+            <div className="absolute bottom-0 left-0 right-0 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <form onSubmit={handleSubmit} className="flex items-center gap-2">
                 <input
                   type="text"

@@ -37,7 +37,7 @@ const quickLinks = [
   { key: "home", href: "/" },
   { key: "explore", href: "/search" },
   { key: "favorites", href: "/profile/favorites" },
-  { key: "settings", href: "/settings" },
+  { key: "settings", href: "/profile/settings" },
 ];
 
 export function Footer() {

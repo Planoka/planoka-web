@@ -125,7 +125,7 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
 
   if (plans.length === 0) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[var(--color-bg-primary)] px-6">
+      <div className="flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--color-bg-page)] px-6">
         <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--color-primary-light)]">
           <Compass size={40} className="text-[var(--color-primary)]" />
         </div>
@@ -146,18 +146,18 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   }
 
   return (
-    <div className="relative h-screen bg-black">
+    <div className="relative h-dvh bg-black">
       {/* Back button */}
       <button
         onClick={onBack}
-        className="absolute top-4 left-4 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-all hover:bg-black/60 active:scale-90"
+        className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-all hover:bg-black/60 active:scale-90"
         aria-label={t("backToMap")}
       >
         <ArrowLeft size={20} />
       </button>
 
       {/* Plan counter */}
-      <div className="absolute top-4 right-4 z-50 rounded-full bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+      <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-50 rounded-full bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
         {currentIndex + 1} / {plans.length}
       </div>
 
@@ -170,15 +170,16 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
           const cat = resolvePlanCategoryMeta(plan, categories, locale);
           const isBoosted = boostedIds.has(plan.id);
           const isFavorited = favorites.includes(plan.id);
+          const isCurrent = index === currentIndex;
           const isVisible = Math.abs(index - currentIndex) <= 1;
 
           return (
             <div
               key={plan.id}
-              className="relative h-screen w-full snap-start snap-always"
+              className="relative h-dvh w-full snap-start snap-always"
             >
-              {/* Background image or video */}
-              {isVisible && plan.video_url ? (
+              {/* Background image or video (only active slide decodes video to save battery/data) */}
+              {isCurrent && plan.video_url ? (
                 <video
                   src={plan.video_url}
                   poster={plan.image_url ?? undefined}
@@ -204,7 +205,7 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
 
               {/* ─── Right side actions (TikTok-style) ─── */}
-              <div className="absolute right-3 bottom-40 z-30 flex flex-col items-center gap-5 md:right-6">
+              <div className="absolute right-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-5 md:right-6">
                 {/* Boost */}
                 <button
                   onClick={() => handleBoost(plan.id)}
@@ -276,7 +277,7 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
               </div>
 
               {/* ─── Bottom info overlay ─── */}
-              <div className="absolute right-0 bottom-24 left-0 z-20 px-4 md:bottom-8 md:px-8">
+              <div className="absolute right-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-0 z-20 px-4 md:bottom-8 md:px-8">
                 {/* Author */}
                 {plan.author && (
                   <div className="mb-3 flex items-center gap-2">

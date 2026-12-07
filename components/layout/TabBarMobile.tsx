@@ -20,7 +20,7 @@ export function TabBarMobile() {
   const t = useTranslations("nav");
 
   return (
-    <nav className="fixed bottom-4 left-4 right-4 z-[9999] flex h-[72px] items-center justify-around rounded-2xl bg-[var(--color-bg-card)] px-2 shadow-[0_-4px_24px_rgba(0,0,0,0.08)] md:hidden">
+    <nav className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex h-[72px] items-center justify-around rounded-2xl bg-[var(--color-bg-card)] px-2 shadow-[0_-4px_24px_rgba(0,0,0,0.08)] md:hidden">
       {tabs.map((tab) => {
         let isActive = false;
 

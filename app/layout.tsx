@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProviderWrapper } from "@/components/providers/ThemeProviderWrapper";
 import "@/app/[locale]/globals.css";
@@ -10,10 +10,61 @@ const inter = Inter({
   display: "swap",
 });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://planoka-web.vercel.app";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f0e8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+};
+
 export const metadata: Metadata = {
-  title: "Planoka — Les meilleurs bons plans au Cameroun",
+  metadataBase: new URL(appUrl),
+  title: {
+    default: "Planoka — Les meilleurs bons plans au Cameroun",
+    template: "%s | Planoka",
+  },
   description:
     "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Planoka",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Planoka",
+    title: "Planoka — Les meilleurs bons plans au Cameroun",
+    description:
+      "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
+    images: [
+      {
+        url: "/icons/icon-512x512.png",
+        width: 512,
+        height: 512,
+        alt: "Planoka",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Planoka — Les meilleurs bons plans au Cameroun",
+    description:
+      "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
+    images: ["/icons/icon-512x512.png"],
+  },
 };
 
 export default function RootLayout({
@@ -29,4 +80,3 @@ export default function RootLayout({
     </html>
   );
 }
-

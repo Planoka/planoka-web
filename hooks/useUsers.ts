@@ -11,7 +11,7 @@ import { useStore } from "@/store/useStore";
 import type { Plan, PublicUserProfile } from "@/types";
 
 export function usePublicUser(userId?: string | null) {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded } = useAuth();
 
   return useQuery<PublicUserProfile>({
     queryKey: queryKeys.users.profile(userId ?? ""),
@@ -31,7 +31,7 @@ export function usePublicUser(userId?: string | null) {
       const { data } = await usersApi.getById(userId!);
       return normalizePublicUser(unwrapApiData(data));
     },
-    enabled: Boolean(userId) && (IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn))),
+    enabled: Boolean(userId) && (IS_MOCK_MODE || isLoaded),
     staleTime: 1000 * 60 * 2,
   });
 }

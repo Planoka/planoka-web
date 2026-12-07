@@ -7,15 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion } from "motion/react";
-import {
-  Share2,
-  MapPin,
-  Heart,
-  MessageCircle,
-  BadgeCheck,
-  Video,
-  Camera,
-} from "lucide-react";
+import { Share2, MapPin, Heart, MessageCircle, BadgeCheck, Video, Camera } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
@@ -168,10 +160,7 @@ export default function PublicUserProfilePage() {
   const postsCount = publicUser?.plans_count ?? userPlans.length;
   const likesCount =
     publicUser?.likes_count ??
-    userPlans.reduce(
-      (sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0),
-      0
-    );
+    userPlans.reduce((sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0), 0);
   const followersCount = publicUser?.followers_count ?? 0;
 
   const handleFollow = () => {
@@ -307,7 +296,7 @@ export default function PublicUserProfilePage() {
         {/* ─── Publications Grid (TikTok-style) ─── */}
         <div className="mt-8 border-t border-[var(--color-border)] pt-6">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+            <h2 className="text-sm font-bold tracking-wider text-[var(--color-text-secondary)] uppercase">
               {t("tabs.posts")} ({userPlans.length})
             </h2>
           </div>
@@ -331,4 +320,3 @@ export default function PublicUserProfilePage() {
     </div>
   );
 }
-

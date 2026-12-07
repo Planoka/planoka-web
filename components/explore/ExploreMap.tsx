@@ -20,7 +20,7 @@ const CAT_COLORS: Record<string, string> = {
 
 /* ─── Custom marker icon builder ─── */
 function createMarkerIcon(plan: Plan): L.DivIcon {
-  const color = CAT_COLORS[plan.categorie_id] ?? "#E8610A";
+  const color = plan.category?.couleur || CAT_COLORS[plan.categorie_id] || "#E8610A";
   const hasImage = !!plan.image_url;
 
   const html = hasImage

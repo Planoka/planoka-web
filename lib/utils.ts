@@ -26,7 +26,7 @@ export function formatAbsoluteDate(date: string, locale: Locale = "fr") {
 
 /** Générer l'URL de partage d'un plan */
 export function getPlanShareUrl(planId: string, locale: Locale = "fr") {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://planoka.cm";
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://planoka-web.vercel.app";
   return `${baseUrl}/${locale}/plans/${planId}`;
 }
 

@@ -95,7 +95,7 @@ export function OnboardingClient() {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-bg-page)]">
       {/* Progress Bar — fixed top, below navbar height */}
-      <div className="fixed top-0 left-0 right-0 z-50 bg-[var(--color-bg-page)] border-b border-[var(--color-border)]">
+      <div className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-page)] pt-[env(safe-area-inset-top)]">
         {/* Thin progress bar */}
         <div className="h-1 w-full bg-[var(--color-border)]">
           <motion.div
@@ -171,7 +171,7 @@ export function OnboardingClient() {
       </div>
 
       {/* Bottom nav — fixed, above tabbar */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3 sm:px-6 sm:py-4">
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-md items-center justify-between gap-3">
           {!isFirst ? (
             <Button

@@ -17,14 +17,6 @@ import {
   Undo2,
   Sparkles,
   Zap,
-  UtensilsCrossed,
-  Gamepad2,
-  Music,
-  ShoppingBag,
-  Briefcase,
-  BookOpen,
-  Dumbbell,
-  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,8 +35,7 @@ import { useStore } from "@/store/useStore";
 import { useMyFavorites } from "@/hooks/useUsers";
 import { useFavoritePlan } from "@/hooks/usePlans";
 import { useCategories } from "@/hooks/useCategories";
-import { getCategoryLabel } from "@/lib/category-meta";
-import { CATEGORIES } from "@/lib/constants";
+import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
 import type { Plan } from "@/types";
 
@@ -57,17 +48,6 @@ const CATEGORY_MAP: Record<string, { fr: string; en: string }> = {
   "cat-6": { fr: "Santé", en: "Health" },
   "cat-7": { fr: "Éducation", en: "Education" },
   "cat-8": { fr: "Sport", en: "Sport" },
-};
-
-const iconMap: Record<string, LucideIcon> = {
-  UtensilsCrossed,
-  Gamepad2,
-  Music,
-  ShoppingBag,
-  Briefcase,
-  Heart,
-  BookOpen,
-  Dumbbell,
 };
 
 type SortKey = "recent" | "oldest" | "alpha" | "alphaDesc" | "boosted";
@@ -101,7 +81,6 @@ export default function FavoritesPage() {
   const locale = useLocale();
   const t = useTranslations("favorites");
   const tCommon = useTranslations("common");
-  const tCat = useTranslations("categories");
   const { data: allFavorites = [], isLoading: favoritesLoading } = useMyFavorites();
   const { data: categories = [] } = useCategories();
   const favoritePlan = useFavoritePlan();
@@ -204,7 +183,7 @@ export default function FavoritesPage() {
 
           <div className="mt-6">
             <Button
-              className="rounded-full bg-[var(--color-primary)] px-8 py-2.5 text-sm font-semibold text-white shadow-md transition duration-200 hover:brightness-95 hover:scale-105 active:scale-95 cursor-pointer"
+              className="cursor-pointer rounded-full bg-[var(--color-primary)] px-8 py-2.5 text-sm font-semibold text-white shadow-md transition duration-200 hover:scale-105 hover:brightness-95 active:scale-95"
               onClick={() => router.push(`/${locale}/plans`)}
             >
               {t("exploreButton")}
@@ -292,39 +271,27 @@ export default function FavoritesPage() {
               >
                 {t("filter.all")}
               </button>
-              {CATEGORIES.map((cat) => {
-                const Icon = iconMap[cat.icon];
-                const isSelected = selectedCategory === `cat-${CATEGORIES.indexOf(cat) + 1}`;
+              {categories.map((cat) => {
+                const Icon = getCategoryIcon(cat.slug);
+                const isSelected = selectedCategory === cat.id;
                 return (
                   <button
-                    key={cat.slug}
-                    onClick={() =>
-                      setSelectedCategory(isSelected ? null : `cat-${CATEGORIES.indexOf(cat) + 1}`)
-                    }
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(isSelected ? null : cat.id)}
                     className={cn(
                       "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                       isSelected
                         ? "text-white shadow-sm"
                         : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
                     )}
-                    style={isSelected ? { backgroundColor: cat.color } : undefined}
+                    style={isSelected ? { backgroundColor: cat.couleur } : undefined}
                   >
                     <Icon
                       size={14}
                       className={isSelected ? "text-white" : ""}
-                      style={{ color: !isSelected ? cat.color : undefined }}
+                      style={{ color: !isSelected ? cat.couleur : undefined }}
                     />
-                    {tCat(
-                      cat.slug as
-                      | "restauration"
-                      | "loisirs"
-                      | "sorties"
-                      | "shopping"
-                      | "services"
-                      | "sante"
-                      | "education"
-                      | "sport"
-                    )}
+                    {getCategoryLabel(cat, locale)}
                   </button>
                 );
               })}
@@ -389,7 +356,13 @@ export default function FavoritesPage() {
         <AnimatePresence mode="wait">
           {allFavorites.length === 0 ? (
             /* ═══ EMPTY STATE ═══ */
-            <motion.div key="empty" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.35 }}
+            >
               <EmptyStateCard
                 title={t("collectionTitle")}
                 description={t("emptySavedDesc")}
@@ -522,8 +495,7 @@ function FavoriteGridCard({
   onRemove: (plan: Plan) => void;
   getCategoryName: (cat: string) => string;
 }) {
-  const catColor =
-    CATEGORIES[parseInt(plan.categorie_id.replace("cat-", "")) - 1]?.color ?? "#E8610A";
+  const catColor = plan.category?.couleur ?? "#E8610A";
 
   return (
     <motion.div
@@ -621,8 +593,7 @@ function FavoriteListCard({
   onRemove: (plan: Plan) => void;
   getCategoryName: (cat: string) => string;
 }) {
-  const catColor =
-    CATEGORIES[parseInt(plan.categorie_id.replace("cat-", "")) - 1]?.color ?? "#E8610A";
+  const catColor = plan.category?.couleur ?? "#E8610A";
 
   return (
     <motion.div

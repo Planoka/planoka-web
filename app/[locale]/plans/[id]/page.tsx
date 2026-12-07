@@ -40,7 +40,13 @@ import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComment
 import { IS_MOCK_MODE } from "@/lib/api";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/store/useStore";
 import type { Comment } from "@/types";
@@ -334,7 +340,7 @@ function CommentItem({
           <button
             onClick={handleLike}
             className={cn(
-              "flex flex-col items-center gap-0.5 pt-3 text-[10px] font-medium transition-colors shrink-0 min-w-[24px]",
+              "flex min-w-[24px] shrink-0 flex-col items-center gap-0.5 pt-3 text-[10px] font-medium transition-colors",
               liked ? "text-[var(--color-danger)]" : "text-[var(--color-text-tertiary)]"
             )}
           >
@@ -698,14 +704,14 @@ export default function PlanDetailPage() {
         {/* Back button */}
         <button
           onClick={() => router.back()}
-          className="absolute top-14 left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
+          className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
           aria-label="Retour"
         >
           <ArrowLeft className="h-5 w-5 text-gray-900" />
         </button>
 
         {/* More options */}
-        <div className="absolute top-14 right-4 z-20 sm:top-5">
+        <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-20 sm:top-5">
           <button
             type="button"
             onClick={() => setShowHeroMenu((v) => !v)}
@@ -717,7 +723,7 @@ export default function PlanDetailPage() {
           {showHeroMenu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowHeroMenu(false)} />
-              <div className="absolute right-0 top-12 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
+              <div className="absolute top-12 right-0 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -796,9 +802,9 @@ export default function PlanDetailPage() {
         className="relative z-10 -mt-6 rounded-t-3xl bg-[var(--color-bg-card)] pt-10 shadow-xl"
         style={{ minHeight: "calc(100vh - min(56vw, 520px) - 90px)" }}
       >
-        <div className="absolute left-5 top-0 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
+        <div className="absolute top-0 left-5 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
           <span
-            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-primary)] shadow-sm"
+            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold tracking-wider text-[var(--color-text-primary)] uppercase shadow-sm"
             style={{ borderColor: cat!.color, color: cat!.color }}
           >
             <CategoryIcon size={12} strokeWidth={2.5} />
@@ -806,7 +812,6 @@ export default function PlanDetailPage() {
           </span>
         </div>
         <div className="mx-auto max-w-2xl px-5 pb-16">
-
           {/* Title + location */}
           <div className="mb-6">
             <h1 className="text-2xl leading-tight font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
@@ -825,14 +830,16 @@ export default function PlanDetailPage() {
               onClick={handleBoost}
               whileTap={{ scale: 0.95 }}
               className={cn(
-                "flex flex-1 min-w-0 items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all border",
+                "flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all",
                 boosted
-                  ? "bg-[var(--color-primary)] border-[var(--color-primary)] text-white"
+                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
                   : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]"
               )}
             >
               <Zap size={12} className={cn("transition-all", boosted && "fill-white")} />
-              <span className="leading-none">{boostCount} {t("boosts")}</span>
+              <span className="leading-none">
+                {boostCount} {t("boosts")}
+              </span>
             </motion.button>
 
             {/* Favorite */}
@@ -840,7 +847,7 @@ export default function PlanDetailPage() {
               onClick={handleFavorite}
               whileTap={{ scale: 0.95 }}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition-all border",
+                "flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold transition-all",
                 favorited
                   ? "border-red-200 bg-red-50 text-red-500"
                   : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-red-200"
@@ -864,17 +871,8 @@ export default function PlanDetailPage() {
           {/* Author section */}
           {plan.author && (
             <div
-              onClick={() => {
-                if (isSignedIn) {
-                  router.push(`/${locale}/users/${plan.user_id}`);
-                } else {
-                  toast.info("Connectez-vous pour voir le profil du créateur.");
-                }
-              }}
-              className={cn(
-                "mb-6 flex items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4 transition-all",
-                isSignedIn && "cursor-pointer hover:border-[var(--color-primary)]/40"
-              )}
+              onClick={() => router.push(`/${locale}/users/${plan.user_id}`)}
+              className="mb-6 flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4 transition-all hover:border-[var(--color-primary)]/40"
             >
               <div className="flex items-center gap-3">
                 <Avatar src={plan.author.avatar_url} name={plan.author.nom} size={46} />
@@ -916,7 +914,8 @@ export default function PlanDetailPage() {
           {/* COMMENTS SECTION */}
           <section id="comments" className="mb-6">
             <h2 className="mb-4 text-lg font-bold text-[var(--color-text-primary)]">
-              {t("comments")} <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
+              {t("comments")}{" "}
+              <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
             </h2>
 
             {/* Comments list */}
@@ -992,11 +991,11 @@ export default function PlanDetailPage() {
       </div>
 
       {/* FIXED BOTTOM BAR */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-4 py-3 backdrop-blur-md">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
         <div className="mx-auto max-w-2xl">
           <div className="flex items-center gap-3">
             <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
-            <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all focus-within:border-[var(--color-primary)] focus-within:bg-[var(--color-bg-card]">
+            <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all focus-within:border-[var(--color-primary)] focus-within:bg-[var(--color-bg-card)]">
               <input
                 ref={commentInputRef}
                 value={commentText}

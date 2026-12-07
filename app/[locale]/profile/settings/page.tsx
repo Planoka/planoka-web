@@ -106,10 +106,10 @@ export default function SettingsPage() {
   const t = useTranslations("profile.settings");
   const router = useRouter();
   const { signOut } = useClerk();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
 
   const [pushEnabled, setPushEnabled] = useState(true);
-  const isDark = theme === "dark";
+  const isDark = resolvedTheme === "dark";
 
   const handleSignOut = async () => {
     try {
@@ -225,7 +225,7 @@ export default function SettingsPage() {
         <div className="mx-4 mt-8">
           <button
             onClick={handleSignOut}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-red-50 py-4 text-[15px] font-bold text-[var(--color-danger)] transition-all hover:bg-red-100 active:scale-[0.98]"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-red-50 py-4 text-[15px] font-bold text-[var(--color-danger)] transition-all hover:bg-red-100 active:scale-[0.98] dark:bg-red-950/30 dark:hover:bg-red-950/50"
           >
             <LogOut className="h-5 w-5" />
             {t("signOut")}
