@@ -47,6 +47,10 @@ export function useUpdateProfile() {
         queryClient.setQueryData(queryKeys.auth.me, updatedUser);
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
     },
   });
 }

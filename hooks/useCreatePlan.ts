@@ -16,6 +16,7 @@ export interface CreatePlanInput {
   ville: string;
   categoryIds: string[];
   imageFile?: File | null;
+  imageFiles?: File[];
   videoFile?: File | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -46,40 +47,45 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         return { id: `plan-${Date.now()}` };
       }
 
-      let uploadedPublicId: string | null = null;
+      const uploadedPublicIds: string[] = [];
       const images: string[] = [];
       let videoUrl: string | null = null;
 
-      // Étape 1 : Upload média (backend <= 4 Mo, sinon direct Cloudinary pour les vidéos / gros fichiers)
-      const mediaFile = input.imageFile ?? input.videoFile;
-      if (mediaFile) {
+      const uploadSingleFile = async (file: File): Promise<UploadMediaResponse | null> => {
+        if (file.size <= VERCEL_SAFE_UPLOAD_BYTES) {
+          try {
+            const uploadRes = await uploadApi.uploadMedia(file, setUploadProgress);
+            return unwrapApiData<UploadMediaResponse>(uploadRes.data);
+          } catch (backendUploadErr) {
+            console.warn("Bascule upload direct Cloudinary:", backendUploadErr);
+            setUploadProgress(0);
+            return await uploadApi.uploadDirectToCloudinary(file, setUploadProgress);
+          }
+        }
+        return await uploadApi.uploadDirectToCloudinary(file, setUploadProgress);
+      };
+
+      const imageQueue =
+        input.imageFiles && input.imageFiles.length > 0
+          ? input.imageFiles
+          : input.imageFile
+            ? [input.imageFile]
+            : [];
+
+      if (imageQueue.length > 0 || input.videoFile) {
         setUploadStage("uploading");
         setUploadProgress(0);
 
-        let uploaded: UploadMediaResponse | null = null;
-
-        if (mediaFile.size <= VERCEL_SAFE_UPLOAD_BYTES) {
-          try {
-            const uploadRes = await uploadApi.uploadMedia(mediaFile, setUploadProgress);
-            uploaded = unwrapApiData<UploadMediaResponse>(uploadRes.data);
-          } catch (backendUploadErr) {
-            // Si le backend refuse (ex: vidéo ou 413/400), bascule sur upload direct Cloudinary
-            console.warn("Bascule upload direct Cloudinary:", backendUploadErr);
-            setUploadProgress(0);
-            uploaded = await uploadApi.uploadDirectToCloudinary(mediaFile, setUploadProgress);
-          }
-        } else {
-          // Vidéos > 4 Mo : upload direct Cloudinary (contourne la limite 4,5 Mo de Vercel)
-          uploaded = await uploadApi.uploadDirectToCloudinary(mediaFile, setUploadProgress);
+        for (const imgFile of imageQueue) {
+          const uploaded = await uploadSingleFile(imgFile);
+          if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
+          if (uploaded?.url) images.push(uploaded.url);
         }
 
-        if (uploaded?.publicId) {
-          uploadedPublicId = uploaded.publicId;
-        }
-        if (input.imageFile && uploaded?.url) {
-          images.push(uploaded.url);
-        } else if (input.videoFile && uploaded?.url) {
-          videoUrl = uploaded.url;
+        if (input.videoFile) {
+          const uploaded = await uploadSingleFile(input.videoFile);
+          if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
+          if (uploaded?.url) videoUrl = uploaded.url;
         }
       }
 
@@ -100,22 +106,24 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         const response = await plansApi.create(payload);
         return normalizePlan(unwrapApiData(response.data));
       } catch (err) {
-        if (uploadedPublicId) {
-          uploadApi.deleteMedia([uploadedPublicId]).catch(() => {});
+        if (uploadedPublicIds.length > 0) {
+          uploadApi.deleteMedia(uploadedPublicIds).catch(() => {});
         }
         throw err;
       }
     },
     onSuccess: (data) => {
       toast.success("Plan publié avec succès !");
-      queryClient.invalidateQueries({ queryKey: ["plans", "list"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
 
       if (options?.onSuccess) {
         options.onSuccess(data);
       } else {
-        router.push(`/${locale}/plans/${data.id}`);
+        router.replace(data.id ? `/${locale}/plans/${data.id}` : `/${locale}/plans`);
         router.refresh();
       }
     },

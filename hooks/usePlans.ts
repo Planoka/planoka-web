@@ -6,7 +6,13 @@ import { IS_MOCK_MODE, plansApi, unwrapApiData } from "@/lib/api";
 import { extractPlansArray, normalizePlan } from "@/lib/api-adapters";
 import { getPlansWithDetails } from "@/lib/mock-data";
 import { queryKeys } from "@/lib/queryKeys";
+import { useStore } from "@/store/useStore";
 import type { Plan, ReportReason, UpdatePlanPayload } from "@/types";
+
+function mapPlanList(list: Plan[] | undefined, id: string, updater: (p: Plan) => Plan): Plan[] | undefined {
+  if (!Array.isArray(list)) return list;
+  return list.map((p) => (p.id === id ? updater(p) : p));
+}
 
 export function usePlans(categoryId?: string | null) {
   return useQuery<Plan[]>({
@@ -15,7 +21,9 @@ export function usePlans(categoryId?: string | null) {
       if (IS_MOCK_MODE) {
         await new Promise((resolve) => setTimeout(resolve, 400));
         if (categoryId) {
-          return getPlansWithDetails().filter((p) => p.categorie_id === categoryId);
+          return getPlansWithDetails().filter(
+            (p) => p.categorie_id === categoryId || p.categories?.some((c) => c.id === categoryId)
+          );
         }
         return getPlansWithDetails();
       }
@@ -84,29 +92,68 @@ export function useBoostPlan() {
       return unwrapApiData(data);
     },
     onMutate: async (id: string) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.plans.detail(id) });
-      const previousPlan = queryClient.getQueryData<Plan>(queryKeys.plans.detail(id));
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: queryKeys.plans.detail(id) }),
+        queryClient.cancelQueries({ queryKey: queryKeys.plans.lists }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.top }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.recommended }),
+      ]);
 
-      if (previousPlan) {
-        const nextBoosted = !previousPlan.is_boosted;
-        queryClient.setQueryData<Plan>(queryKeys.plans.detail(id), {
-          ...previousPlan,
+      const previousDetail = queryClient.getQueryData<Plan>(queryKeys.plans.detail(id));
+      const previousLists = queryClient.getQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists });
+      const previousFeedTop = queryClient.getQueryData<Plan[]>(queryKeys.feed.top);
+      const previousFeedRec = queryClient.getQueryData<Plan[]>(queryKeys.feed.recommended);
+
+      const toggleLike = (p: Plan): Plan => {
+        const nextBoosted = !p.is_boosted;
+        return {
+          ...p,
           is_boosted: nextBoosted,
-          boosts_count: Math.max(0, previousPlan.boosts_count + (nextBoosted ? 1 : -1)),
-        });
+          boosts_count: Math.max(0, p.boosts_count + (nextBoosted ? 1 : -1)),
+        };
+      };
+
+      if (previousDetail) {
+        queryClient.setQueryData<Plan>(queryKeys.plans.detail(id), toggleLike(previousDetail));
+      }
+      queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, (old) =>
+        mapPlanList(old, id, toggleLike)
+      );
+      if (previousFeedTop) {
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) =>
+          mapPlanList(old, id, toggleLike)
+        );
+      }
+      if (previousFeedRec) {
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
+          mapPlanList(old, id, toggleLike)
+        );
       }
 
-      return { previousPlan };
+      return { previousDetail, previousLists, previousFeedTop, previousFeedRec };
     },
     onError: (_err, id, context) => {
-      if (context?.previousPlan) {
-        queryClient.setQueryData(queryKeys.plans.detail(id), context.previousPlan);
+      if (context?.previousDetail) {
+        queryClient.setQueryData(queryKeys.plans.detail(id), context.previousDetail);
       }
-      toast.error("Impossible de booster ce plan.");
+      context?.previousLists?.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+      if (context?.previousFeedTop) {
+        queryClient.setQueryData(queryKeys.feed.top, context.previousFeedTop);
+      }
+      if (context?.previousFeedRec) {
+        queryClient.setQueryData(queryKeys.feed.recommended, context.previousFeedRec);
+      }
+      toast.error("Impossible d'enregistrer le j'aime sur ce plan.");
     },
     onSettled: (_data, _err, id) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(id) });
-      queryClient.invalidateQueries({ queryKey: ["plans", "list"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
     },
   });
 }
@@ -124,28 +171,103 @@ export function useFavoritePlan() {
       return unwrapApiData(data);
     },
     onMutate: async (id: string) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.plans.detail(id) });
-      const previousPlan = queryClient.getQueryData<Plan>(queryKeys.plans.detail(id));
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: queryKeys.plans.detail(id) }),
+        queryClient.cancelQueries({ queryKey: queryKeys.plans.lists }),
+        queryClient.cancelQueries({ queryKey: queryKeys.auth.favorites }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.top }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.recommended }),
+      ]);
 
-      if (previousPlan) {
-        queryClient.setQueryData<Plan>(queryKeys.plans.detail(id), {
-          ...previousPlan,
-          is_favorited: !previousPlan.is_favorited,
-        });
+      const previousDetail = queryClient.getQueryData<Plan>(queryKeys.plans.detail(id));
+      const previousLists = queryClient.getQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists });
+      const previousFavorites = queryClient.getQueryData<Plan[]>(queryKeys.auth.favorites);
+      const previousFeedTop = queryClient.getQueryData<Plan[]>(queryKeys.feed.top);
+      const previousFeedRec = queryClient.getQueryData<Plan[]>(queryKeys.feed.recommended);
+      const previousStoreFavs = [...useStore.getState().favorites];
+
+      const isCurrentlyFav =
+        previousDetail?.is_favorited ??
+        previousStoreFavs.includes(id) ??
+        Boolean(previousFavorites?.some((p) => p.id === id));
+      const nextFav = !isCurrentlyFav;
+
+      if (nextFav) {
+        useStore.getState().addFavorite(id);
+      } else {
+        useStore.getState().removeFavorite(id);
       }
 
-      return { previousPlan };
+      const toggleFav = (p: Plan): Plan => ({
+        ...p,
+        is_favorited: nextFav,
+        favorites_count:
+          p.favorites_count != null
+            ? Math.max(0, p.favorites_count + (nextFav ? 1 : -1))
+            : undefined,
+      });
+
+      if (previousDetail) {
+        queryClient.setQueryData<Plan>(queryKeys.plans.detail(id), toggleFav(previousDetail));
+      }
+      queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, (old) =>
+        mapPlanList(old, id, toggleFav)
+      );
+      if (previousFeedTop) {
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) =>
+          mapPlanList(old, id, toggleFav)
+        );
+      }
+      if (previousFeedRec) {
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
+          mapPlanList(old, id, toggleFav)
+        );
+      }
+      if (previousFavorites && !nextFav) {
+        queryClient.setQueryData<Plan[]>(
+          queryKeys.auth.favorites,
+          previousFavorites.filter((p) => p.id !== id)
+        );
+      }
+
+      return {
+        previousDetail,
+        previousLists,
+        previousFavorites,
+        previousFeedTop,
+        previousFeedRec,
+        previousStoreFavs,
+      };
     },
     onError: (_err, id, context) => {
-      if (context?.previousPlan) {
-        queryClient.setQueryData(queryKeys.plans.detail(id), context.previousPlan);
+      if (context?.previousStoreFavs) {
+        useStore.getState().setFavorites(context.previousStoreFavs);
+      }
+      if (context?.previousDetail) {
+        queryClient.setQueryData(queryKeys.plans.detail(id), context.previousDetail);
+      }
+      context?.previousLists?.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+      if (context?.previousFavorites) {
+        queryClient.setQueryData(queryKeys.auth.favorites, context.previousFavorites);
+      }
+      if (context?.previousFeedTop) {
+        queryClient.setQueryData(queryKeys.feed.top, context.previousFeedTop);
+      }
+      if (context?.previousFeedRec) {
+        queryClient.setQueryData(queryKeys.feed.recommended, context.previousFeedRec);
       }
       toast.error("Impossible de modifier les favoris.");
     },
     onSettled: (_data, _err, id) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites });
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(id) });
-      queryClient.invalidateQueries({ queryKey: ["plans", "list"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
     },
   });
 }
@@ -163,7 +285,10 @@ export function useSharePlan() {
     },
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(id) });
-      queryClient.invalidateQueries({ queryKey: ["plans", "list"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
     },
   });
 }
@@ -186,6 +311,9 @@ export function useReportPlan() {
       const { data } = await plansApi.report(id, raison, description);
       return unwrapApiData(data);
     },
+    onError: () => {
+      toast.error("Impossible d'envoyer le signalement.");
+    },
   });
 }
 
@@ -204,9 +332,12 @@ export function useUpdatePlan(id: string) {
     onSuccess: () => {
       toast.success("Plan mis à jour.");
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(id) });
-      queryClient.invalidateQueries({ queryKey: ["plans", "list"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites });
     },
     onError: () => {
       toast.error("Impossible de modifier ce plan.");
@@ -228,10 +359,14 @@ export function useDeletePlan() {
     },
     onSuccess: (_data, id) => {
       toast.success("Plan supprimé.");
+      useStore.getState().removeFavorite(id);
       queryClient.removeQueries({ queryKey: queryKeys.plans.detail(id) });
-      queryClient.invalidateQueries({ queryKey: ["plans", "list"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites });
     },
     onError: () => {
       toast.error("Impossible de supprimer ce plan.");

@@ -1,21 +1,27 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { locales, type Locale } from "@/i18n";
 import { Globe } from "lucide-react";
+import { locales, type Locale } from "@/i18n";
 import { Button } from "@/components/ui/button";
+import { IS_MOCK_MODE, usersApi } from "@/lib/api";
 
 export function LanguageToggle() {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
+  const { isSignedIn } = useAuth();
   const t = useTranslations("common");
 
   const toggleLocale = () => {
     const currentIndex = locales.indexOf(locale as Locale);
     const nextLocale = locales[(currentIndex + 1) % locales.length];
     const pathWithoutLocale = pathname.replace(new RegExp(`^/${locale}`), "") || "/";
+    if (isSignedIn && !IS_MOCK_MODE) {
+      usersApi.updateMe({ langue: nextLocale === "en" ? "EN" : "FR" }).catch(() => {});
+    }
     router.push(`/${nextLocale}${pathWithoutLocale}`);
   };
 

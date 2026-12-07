@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { escapeHtml } from "@/lib/utils";
 import type { Plan } from "@/types";
 
 /* ─── Category colors for markers ─── */
@@ -20,16 +21,18 @@ const CAT_COLORS: Record<string, string> = {
 
 /* ─── Custom marker icon builder ─── */
 function createMarkerIcon(plan: Plan): L.DivIcon {
-  const color = plan.category?.couleur || CAT_COLORS[plan.categorie_id] || "#E8610A";
-  const hasImage = !!plan.image_url;
+  const color = escapeHtml(plan.category?.couleur || CAT_COLORS[plan.categorie_id] || "#E8610A");
+  const safeImageUrl =
+    plan.image_url && /^https?:\/\//i.test(plan.image_url) ? escapeHtml(plan.image_url) : "";
+  const safeInitial = escapeHtml((plan.titre || "P").charAt(0).toUpperCase());
 
-  const html = hasImage
+  const html = safeImageUrl
     ? `<div style="
         width: 44px; height: 44px; border-radius: 50%; border: 3px solid ${color};
         overflow: hidden; background: white; box-shadow: 0 2px 12px rgba(0,0,0,0.25);
         cursor: pointer;
       ">
-        <img src="${plan.image_url}" style="width:100%;height:100%;object-fit:cover;" alt="" />
+        <img src="${safeImageUrl}" style="width:100%;height:100%;object-fit:cover;" alt="" />
       </div>
       <div style="
         width: 12px; height: 12px; background: ${color}; border-radius: 50%;
@@ -42,7 +45,7 @@ function createMarkerIcon(plan: Plan): L.DivIcon {
         box-shadow: 0 2px 12px rgba(0,0,0,0.25); cursor: pointer;
         color: white; font-weight: 700; font-size: 14px;
       ">
-        ${plan.titre.charAt(0).toUpperCase()}
+        ${safeInitial}
       </div>
       <div style="
         width: 12px; height: 12px; background: ${color}; border-radius: 50%;

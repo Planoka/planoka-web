@@ -4,9 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useClerk } from "@clerk/nextjs";
+import { useAuth, useClerk } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import { motion } from "motion/react";
+import { IS_MOCK_MODE, usersApi } from "@/lib/api";
 import {
   ArrowLeft,
   UserRoundPen,
@@ -106,6 +107,7 @@ export default function SettingsPage() {
   const t = useTranslations("profile.settings");
   const router = useRouter();
   const { signOut } = useClerk();
+  const { isSignedIn } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
 
   const [pushEnabled, setPushEnabled] = useState(true);
@@ -122,7 +124,11 @@ export default function SettingsPage() {
   };
 
   const handleDarkToggle = (checked: boolean) => {
-    setTheme(checked ? "dark" : "light");
+    const next = checked ? "dark" : "light";
+    setTheme(next);
+    if (isSignedIn && !IS_MOCK_MODE) {
+      usersApi.updateMe({ theme: checked ? "DARK" : "LIGHT" }).catch(() => {});
+    }
   };
 
   return (
@@ -188,7 +194,13 @@ export default function SettingsPage() {
           <SettingsRow
             icon={Globe}
             label={t("items.language")}
-            href={`/${locale === "fr" ? "en" : "fr"}/profile/settings`}
+            onClick={() => {
+              const nextLocale = locale === "fr" ? "en" : "fr";
+              if (isSignedIn && !IS_MOCK_MODE) {
+                usersApi.updateMe({ langue: nextLocale === "en" ? "EN" : "FR" }).catch(() => {});
+              }
+              router.push(`/${nextLocale}/profile/settings`);
+            }}
             trailing={
               <span className="mr-1 text-sm text-[var(--color-text-tertiary)]">
                 {locale === "fr" ? "Français" : "English"}

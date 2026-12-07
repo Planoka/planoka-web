@@ -41,6 +41,7 @@ export function useFollowUser(userId: string) {
 
   return useMutation({
     mutationFn: async () => {
+      if (!userId) throw new Error("Identifiant utilisateur manquant");
       if (IS_MOCK_MODE) {
         await new Promise((r) => setTimeout(r, 250));
         return { success: true };
@@ -88,7 +89,9 @@ export function useMyFavorites() {
         return getPlansWithDetails().filter((p) => storeFavoriteIds.includes(p.id));
       }
       const { data } = await usersApi.getMyFavorites();
-      return extractFavoritePlans(data);
+      const favPlans = extractFavoritePlans(data);
+      useStore.getState().setFavorites(favPlans.map((p) => p.id));
+      return favPlans;
     },
     enabled: IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn)),
     staleTime: 1000 * 60 * 2,

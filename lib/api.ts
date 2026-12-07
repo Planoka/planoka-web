@@ -116,7 +116,7 @@ export const plansApi = {
   addComment: (planId: string, contenu: string, parent_id?: string | null) =>
     apiClient.post(`/api/plans/${planId}/comments`, {
       contenu,
-      ...(parent_id ? { parent_id } : {}),
+      ...(parent_id ? { parentId: parent_id } : {}),
     }),
 
   deleteComment: (planId: string, commentId: string) =>
@@ -136,8 +136,13 @@ export const feedApi = {
 
 export const usersApi = {
   getMe: () => apiClient.get("/api/users/me"),
-  updateMe: (data: UpdateProfilePayload) =>
-    apiClient.patch("/api/users/me", data),
+  updateMe: (data: UpdateProfilePayload) => {
+    const payload = {
+      ...data,
+      ...(data.avatar_url && !data.avatarUrl ? { avatarUrl: data.avatar_url } : {}),
+    };
+    return apiClient.patch("/api/users/me", payload);
+  },
   getById: (id: string) => apiClient.get(`/api/users/${id}`),
   follow: (id: string) => apiClient.post(`/api/users/${id}/follow`),
   getMyFavorites: () => apiClient.get("/api/users/me/favorites"),

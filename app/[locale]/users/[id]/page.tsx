@@ -9,7 +9,7 @@ import { useAuth } from "@clerk/nextjs";
 import { motion } from "motion/react";
 import { Share2, MapPin, Heart, MessageCircle, BadgeCheck, Video, Camera } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePlans } from "@/hooks/usePlans";
@@ -19,10 +19,12 @@ import type { Plan } from "@/types";
 function ProfileAvatar({
   src,
   name,
+  isVerified = false,
   size = 96,
 }: {
   src?: string | null;
   name: string;
+  isVerified?: boolean;
   size?: number;
 }) {
   const [error, setError] = useState(false);
@@ -58,9 +60,11 @@ function ProfileAvatar({
           {initials}
         </div>
       )}
-      <div className="absolute right-0 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-blue-500">
-        <BadgeCheck className="h-4 w-4 text-white" />
-      </div>
+      {isVerified && (
+        <div className="absolute right-0 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-blue-500">
+          <BadgeCheck className="h-4 w-4 text-white" />
+        </div>
+      )}
     </div>
   );
 }
@@ -90,7 +94,8 @@ function CreatorPlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
       >
         {plan.video_url ? (
           <video
-            src={plan.video_url}
+            src={getCloudinaryVideoUrl(plan.video_url)}
+            poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
             muted
             playsInline
             preload="metadata"
@@ -159,9 +164,10 @@ export default function PublicUserProfilePage() {
 
   const postsCount = publicUser?.plans_count ?? userPlans.length;
   const likesCount =
-    publicUser?.likes_count ??
-    userPlans.reduce((sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0), 0);
+    publicUser?.likes_count ?? userPlans.reduce((sum, p) => sum + (p.boosts_count ?? 0), 0);
   const followersCount = publicUser?.followers_count ?? 0;
+  const followingCount = publicUser?.following_count ?? 0;
+  const isVerified = publicUser?.role === "admin" || publicUser?.role === "moderator";
 
   const handleFollow = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
@@ -217,7 +223,12 @@ export default function PublicUserProfilePage() {
         className="mx-auto max-w-2xl px-4 pt-8"
       >
         <div className="flex flex-col items-center">
-          <ProfileAvatar src={publicUser.avatar_url} name={profileName} size={96} />
+          <ProfileAvatar
+            src={publicUser.avatar_url}
+            name={profileName}
+            isVerified={isVerified}
+            size={96}
+          />
 
           <h1 className="mt-4 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">
             {profileName}
@@ -238,13 +249,15 @@ export default function PublicUserProfilePage() {
           )}
         </div>
 
-        {/* ─── Stats (TikTok-style : Publications · J'aime · Abonnés) ─── */}
-        <div className="mt-6 flex items-center justify-center gap-10">
+        {/* ─── Stats (TikTok-style : Publications · J'aime · Abonnés · Abonnements) ─── */}
+        <div className="mt-6 flex items-center justify-center gap-6 sm:gap-10">
           <StatItem value={postsCount} label={t("stats.posts")} />
           <div className="h-8 w-px bg-[var(--color-border)]" />
           <StatItem value={likesCount} label={t("stats.likes")} />
           <div className="h-8 w-px bg-[var(--color-border)]" />
           <StatItem value={followersCount} label={t("stats.followers")} />
+          <div className="h-8 w-px bg-[var(--color-border)]" />
+          <StatItem value={followingCount} label={t("stats.following")} />
         </div>
 
         {/* ─── Action buttons ─── */}
@@ -274,16 +287,26 @@ export default function PublicUserProfilePage() {
 
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               if (typeof navigator !== "undefined" && navigator.share) {
-                navigator.share({
-                  title: profileName,
-                  text: t("shareTitle", { name: profileName }),
-                  url: window.location.href,
-                });
-              } else if (typeof navigator !== "undefined") {
-                navigator.clipboard.writeText(window.location.href);
-                toast.success("Lien du profil copié !");
+                try {
+                  await navigator.share({
+                    title: profileName,
+                    text: t("shareTitle", { name: profileName }),
+                    url: window.location.href,
+                  });
+                  return;
+                } catch {
+                  return;
+                }
+              }
+              if (typeof navigator !== "undefined") {
+                try {
+                  await navigator.clipboard.writeText(window.location.href);
+                  toast.success("Lien du profil copié !");
+                } catch {
+                  toast.error("Impossible de copier le lien");
+                }
               }
             }}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] active:scale-95"

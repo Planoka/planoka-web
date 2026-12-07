@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
-import { X, MessageCircle, Send, Trash2 } from "lucide-react";
+import { X, MessageCircle, Send, Trash2, Reply } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
 import { toast } from "sonner";
@@ -30,6 +31,9 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
   const addComment = useAddComment(planId);
   const deleteComment = useDeleteComment(planId);
   const [newCommentText, setNewCommentText] = useState("");
+  const [replyingTo, setReplyingTo] = useState<{ id: string; nom: string } | null>(null);
+
+  const totalCount = comments.reduce((acc, c) => acc + 1 + (c.replies?.length ?? 0), 0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,10 +45,11 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
     }
 
     addComment.mutate(
-      { contenu: text, parent_id: null },
+      { contenu: text, parent_id: replyingTo?.id ?? null },
       {
         onSuccess: () => {
           setNewCommentText("");
+          setReplyingTo(null);
         },
       }
     );
@@ -78,7 +83,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
             {/* Header */}
             <div className="relative flex items-center justify-center border-b border-[var(--color-border)] p-4">
               <h2 id="comments-title" className="text-lg font-bold text-[var(--color-text-primary)]">
-                {comments.length} {t("comments")}
+                {totalCount} {t("comments")}
               </h2>
               <button
                 onClick={onClose}
@@ -90,7 +95,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
             </div>
 
             {/* Comments List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-20">
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-24">
               {comments.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 text-center text-[var(--color-text-tertiary)]">
                   <MessageCircle size={40} className="mb-3 opacity-20" />
@@ -98,59 +103,145 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                 </div>
               ) : (
                 comments.map((comment) => (
-                  <div key={comment.id} className="flex gap-3">
-                    {/* Avatar */}
-                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--color-bg-surface)]">
-                      {comment.author?.avatar_url ? (
-                        <Image src={comment.author.avatar_url} alt="" fill className="object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center font-bold text-[var(--color-text-secondary)]">
-                          {comment.author?.nom?.charAt(0) || "U"}
-                        </div>
-                      )}
-                    </div>
-                    {/* Content */}
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[var(--color-text-primary)]">
-                          {comment.author?.nom ?? "Anonyme"}
-                        </span>
-                        <span className="text-xs text-[var(--color-text-tertiary)]">
-                          {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true, locale: dateLocale })}
-                        </span>
-                        {currentUser?.id && comment.user_id === currentUser.id && (
+                  <div key={comment.id} className="space-y-2.5">
+                    <div className="flex gap-3">
+                      <Link
+                        href={`/${locale}/users/${comment.user_id}`}
+                        className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--color-bg-surface)]"
+                      >
+                        {comment.author?.avatar_url ? (
+                          <Image src={comment.author.avatar_url} alt="" fill className="object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center font-bold text-[var(--color-text-secondary)]">
+                            {comment.author?.nom?.charAt(0) || "U"}
+                          </div>
+                        )}
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/${locale}/users/${comment.user_id}`}
+                            className="text-sm font-bold text-[var(--color-text-primary)] hover:underline"
+                          >
+                            {comment.author?.nom ?? "Anonyme"}
+                          </Link>
+                          <span className="text-xs text-[var(--color-text-tertiary)]">
+                            {formatDistanceToNow(new Date(comment.created_at), {
+                              addSuffix: true,
+                              locale: dateLocale,
+                            })}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => deleteComment.mutate(comment.id)}
-                            className="ml-auto text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
-                            aria-label="Supprimer"
+                            onClick={() =>
+                              setReplyingTo({
+                                id: comment.id,
+                                nom: comment.author?.nom ?? "Anonyme",
+                              })
+                            }
+                            className="ml-auto text-xs font-semibold text-[var(--color-text-tertiary)] hover:text-[var(--color-primary)]"
+                            aria-label="Répondre"
                           >
-                            <Trash2 size={13} />
+                            <Reply size={13} />
                           </button>
-                        )}
+                          {currentUser?.id && comment.user_id === currentUser.id && (
+                            <button
+                              type="button"
+                              onClick={() => deleteComment.mutate(comment.id)}
+                              className="text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
+                              aria-label="Supprimer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                          {comment.contenu}
+                        </p>
                       </div>
-                      <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                        {comment.contenu}
-                      </p>
                     </div>
+
+                    {/* Nested replies */}
+                    {comment.replies && comment.replies.length > 0 && (
+                      <div className="ml-12 space-y-2 border-l-2 border-[var(--color-border)] pl-3">
+                        {comment.replies.map((reply) => (
+                          <div key={reply.id} className="flex gap-2.5">
+                            <Link
+                              href={`/${locale}/users/${reply.user_id}`}
+                              className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full bg-[var(--color-bg-surface)]"
+                            >
+                              {reply.author?.avatar_url ? (
+                                <Image
+                                  src={reply.author.avatar_url}
+                                  alt=""
+                                  fill
+                                  className="object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-xs font-bold text-[var(--color-text-secondary)]">
+                                  {reply.author?.nom?.charAt(0) || "U"}
+                                </div>
+                              )}
+                            </Link>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <Link
+                                  href={`/${locale}/users/${reply.user_id}`}
+                                  className="text-xs font-bold text-[var(--color-text-primary)] hover:underline"
+                                >
+                                  {reply.author?.nom ?? "Anonyme"}
+                                </Link>
+                                {currentUser?.id && reply.user_id === currentUser.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteComment.mutate(reply.id)}
+                                    className="ml-auto text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
+                                    aria-label="Supprimer"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-xs text-[var(--color-text-secondary)]">
+                                {reply.contenu}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))
               )}
             </div>
 
             {/* Input Footer */}
-            <div className="absolute bottom-0 left-0 right-0 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="absolute bottom-0 left-0 right-0 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              {replyingTo && (
+                <div className="mb-2 flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
+                  <span>Réponse à {replyingTo.nom}</span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    className="font-semibold text-[var(--color-primary)]"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              )}
               <form onSubmit={handleSubmit} className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="Ajouter un commentaire..."
+                  placeholder={
+                    replyingTo ? `Répondre à ${replyingTo.nom}...` : "Ajouter un commentaire..."
+                  }
                   value={newCommentText}
                   onChange={(e) => setNewCommentText(e.target.value)}
                   className="flex-1 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary)]"
                 />
                 <button
                   type="submit"
-                  disabled={!newCommentText.trim()}
+                  disabled={!newCommentText.trim() || addComment.isPending}
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white disabled:opacity-50"
                 >
                   <Send size={16} className="ml-1" />

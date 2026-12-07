@@ -25,6 +25,8 @@ interface AppState {
   toggleFavorite: (planId: string) => void;
   addFavorite: (planId: string) => void;
   removeFavorite: (planId: string) => void;
+  setFavorites: (planIds: string[]) => void;
+  clearFavorites: () => void;
   isFavorite: (planId: string) => boolean;
   /** Notifications */
   notifications: import("@/types").Notification[];
@@ -74,6 +76,8 @@ export const useStore = create<AppState>()(
         set((state) => ({
           favorites: state.favorites.filter((id) => id !== planId),
         })),
+      setFavorites: (planIds) => set({ favorites: Array.from(new Set(planIds)) }),
+      clearFavorites: () => set({ favorites: [] }),
       isFavorite: (planId) => get().favorites.includes(planId),
 
       notifications: [],

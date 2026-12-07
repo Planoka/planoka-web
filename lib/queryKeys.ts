@@ -4,6 +4,7 @@ export const queryKeys = {
     favorites: ["users", "me", "favorites"] as const,
   },
   users: {
+    all: ["users"] as const,
     profile: (id: string) => ["users", id] as const,
   },
   categories: {
@@ -14,7 +15,9 @@ export const queryKeys = {
     recommended: ["feed", "recommended"] as const,
   },
   plans: {
+    lists: ["plans", "list"] as const,
     all: (filters?: Record<string, unknown>) => ["plans", "list", filters] as const,
+    mapSearches: ["plans", "map-search"] as const,
     mapSearch: (params?: Record<string, unknown>) => ["plans", "map-search", params] as const,
     detail: (id: string) => ["plans", "detail", id] as const,
     comments: (planId: string) => ["plans", planId, "comments"] as const,

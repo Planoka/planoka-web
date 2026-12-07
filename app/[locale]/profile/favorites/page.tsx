@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  Bookmark,
   Heart,
+  MessageCircle,
   Search,
   Grid3X3,
   List,
@@ -16,7 +18,6 @@ import {
   X,
   Undo2,
   Sparkles,
-  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +37,7 @@ import { useMyFavorites } from "@/hooks/useUsers";
 import { useFavoritePlan } from "@/hooks/usePlans";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
-import { cn } from "@/lib/utils";
+import { cn, getCloudinaryVideoPoster } from "@/lib/utils";
 import type { Plan } from "@/types";
 
 const CATEGORY_MAP: Record<string, { fr: string; en: string }> = {
@@ -109,7 +110,11 @@ export default function FavoritesPage() {
 
     if (selectedCategory) {
       filtered = filtered.filter(
-        (p) => p.categorie_id === selectedCategory || p.category?.slug === selectedCategory
+        (p) =>
+          p.category?.id === selectedCategory ||
+          p.categorie_id === selectedCategory ||
+          p.category?.slug === selectedCategory ||
+          p.categories?.some((c) => c.id === selectedCategory)
       );
     }
 
@@ -509,21 +514,24 @@ function FavoriteGridCard({
         href={`/${locale}/plans/${plan.id}`}
         className="group relative flex flex-col overflow-hidden rounded-2xl bg-[var(--color-bg-card)] shadow-sm transition-all hover:shadow-lg"
       >
-        {/* Image */}
+        {/* Image / Video poster */}
         <div className="relative h-48 overflow-hidden sm:h-52">
-          {plan.image_url ? (
-            <Image
-              src={plan.image_url}
-              alt={plan.titre}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]">
-              <Sparkles className="h-10 w-10 text-[var(--color-primary)]/30" />
-            </div>
-          )}
+          {(() => {
+            const mediaImg = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+            return mediaImg ? (
+              <Image
+                src={mediaImg}
+                alt={plan.titre}
+                fill
+                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]">
+                <Sparkles className="h-10 w-10 text-[var(--color-primary)]/30" />
+              </div>
+            );
+          })()}
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
           {/* Category badge */}
@@ -534,17 +542,17 @@ function FavoriteGridCard({
             {getCategoryName(plan.categorie_id)}
           </span>
 
-          {/* Remove button */}
+          {/* Remove button (toujours visible sur tactile mobile) */}
           <button
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onRemove(plan);
             }}
-            className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[var(--color-danger)] opacity-0 backdrop-blur-sm transition-all group-hover:opacity-100 hover:scale-110 active:scale-90"
+            className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[var(--color-primary)] opacity-100 backdrop-blur-sm transition-all hover:scale-110 active:scale-90 md:opacity-0 md:group-hover:opacity-100"
             aria-label="Retirer des favoris"
           >
-            <Heart className="h-4 w-4 fill-[var(--color-danger)]" />
+            <Bookmark className="h-4 w-4 fill-[var(--color-primary)]" />
           </button>
 
           {/* Bottom info */}
@@ -562,10 +570,13 @@ function FavoriteGridCard({
         <div className="flex items-center justify-between px-3 py-2.5">
           <div className="flex items-center gap-3 text-[11px] text-[var(--color-text-tertiary)]">
             <span className="flex items-center gap-1">
-              <Zap className="h-3 w-3" />
+              <Heart className="h-3 w-3" />
               {plan.boosts_count}
             </span>
-            <span>{plan.comments_count} comments</span>
+            <span className="flex items-center gap-1">
+              <MessageCircle className="h-3 w-3" />
+              {plan.comments_count}
+            </span>
           </div>
           <span className="text-[11px] text-[var(--color-text-tertiary)]">
             {new Date(plan.created_at).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-US", {
@@ -608,19 +619,22 @@ function FavoriteListCard({
       >
         {/* Thumbnail */}
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl sm:h-28 sm:w-28">
-          {plan.image_url ? (
-            <Image
-              src={plan.image_url}
-              alt={plan.titre}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-              sizes="112px"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]">
-              <Sparkles className="h-8 w-8 text-[var(--color-primary)]/30" />
-            </div>
-          )}
+          {(() => {
+            const mediaImg = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+            return mediaImg ? (
+              <Image
+                src={mediaImg}
+                alt={plan.titre}
+                fill
+                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                sizes="112px"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]">
+                <Sparkles className="h-8 w-8 text-[var(--color-primary)]/30" />
+              </div>
+            );
+          })()}
         </div>
 
         {/* Content */}
@@ -655,21 +669,23 @@ function FavoriteListCard({
                   e.stopPropagation();
                   onRemove(plan);
                 }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-text-tertiary)] transition-all hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-primary)] transition-all hover:bg-[var(--color-primary-light)]"
                 aria-label="Retirer des favoris"
               >
-                <Heart className="h-4 w-4 fill-[var(--color-danger)]" />
+                <Bookmark className="h-4 w-4 fill-[var(--color-primary)]" />
               </button>
             </div>
           </div>
 
           <div className="flex items-center gap-3 text-[11px] text-[var(--color-text-tertiary)]">
             <span className="flex items-center gap-1">
-              <Zap className="h-3 w-3" />
+              <Heart className="h-3 w-3" />
               {plan.boosts_count}
             </span>
-            <span>{plan.comments_count} comments</span>
-            <span>{plan.shares_count} shares</span>
+            <span className="flex items-center gap-1">
+              <MessageCircle className="h-3 w-3" />
+              {plan.comments_count}
+            </span>
           </div>
         </div>
       </Link>

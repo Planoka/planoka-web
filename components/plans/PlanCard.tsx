@@ -8,24 +8,33 @@ import { useAuth } from "@clerk/nextjs";
 import {
   MapPin,
   Heart,
+  Bookmark,
   MessageCircle,
   Share2,
-  Zap,
   MoreVertical,
   Flag,
   Copy,
-  EyeOff,
+  Pencil,
+  Trash2,
+  Volume2,
+  VolumeX,
   Video as VideoIcon,
+  Images,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useCategories } from "@/hooks/useCategories";
-import { useBoostPlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useBoostPlan, useDeletePlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
-import { cn } from "@/lib/utils";
+import {
+  cn,
+  getCloudinaryVideoPoster,
+  getCloudinaryVideoUrl,
+} from "@/lib/utils";
 import type { Plan } from "@/types";
 import { toast } from "sonner";
 
@@ -33,7 +42,6 @@ type PlanCardProps = {
   plan: Plan;
 };
 
-// Hauteurs fixes pour desktop (masonry)
 const HEIGHT_CLASSES = [
   "md:h-[320px]",
   "md:h-[280px]",
@@ -43,44 +51,39 @@ const HEIGHT_CLASSES = [
   "md:h-[260px]",
 ];
 
-function getCloudinaryVideoPoster(videoUrl?: string | null): string | undefined {
-  if (!videoUrl) return undefined;
-  if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
-    return videoUrl.replace(/\.(mp4|mov|webm|mkv|avi)(\?.*)?$/i, ".jpg$2");
-  }
-  return undefined;
-}
-
 export function PlanCard({ plan }: PlanCardProps) {
   const router = useRouter();
   const locale = useLocale();
   const { isSignedIn } = useAuth();
+  const { data: currentUser } = useCurrentUser();
+  const storeUser = useStore((s) => s.currentUser);
   const { data: categories = [] } = useCategories();
   const cat = resolvePlanCategoryMeta(plan, categories, locale);
-  const toggleFavorite = useStore((s) => s.toggleFavorite);
   const storeFavorited = useStore((s) => s.favorites.includes(plan.id));
   const boostPlan = useBoostPlan();
   const favoritePlan = useFavoritePlan();
   const sharePlan = useSharePlan();
+  const deletePlan = useDeletePlan();
 
   const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const lastTapRef = useRef<number>(0);
 
-  const [optimisticFav, setOptimisticFav] = useState<boolean | null>(null);
-  const [boosted, setBoosted] = useState(plan.is_boosted ?? false);
-  const [boostCount, setBoostCount] = useState(plan.boosts_count);
-  const [shareCount, setShareCount] = useState(plan.shares_count);
+  const [muted, setMuted] = useState(true);
   const [showMenu, setShowMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
 
-  const favorited =
-    optimisticFav ?? (IS_MOCK_MODE ? storeFavorited : (plan.is_favorited ?? storeFavorited));
+  const activeUserId = currentUser?.id ?? storeUser?.id;
+  const isOwner = Boolean(activeUserId && plan.user_id === activeUserId);
+  const favorited = IS_MOCK_MODE ? storeFavorited : (plan.is_favorited ?? storeFavorited);
+  const liked = Boolean(plan.is_boosted);
+  const likeCount = plan.boosts_count ?? 0;
+  const imagesCount = plan.images?.length ?? (plan.image_url ? 1 : 0);
 
   const heightIndex = plan.id.charCodeAt(plan.id.length - 1) % HEIGHT_CLASSES.length;
   const heightClass = HEIGHT_CLASSES[heightIndex];
 
-  // Lecture vidéo style Pinterest au scroll (joue quand >= 60% visible, pause sinon)
   useEffect(() => {
     const video = videoRef.current;
     const container = cardRef.current;
@@ -105,33 +108,24 @@ export function PlanCard({ plan }: PlanCardProps) {
     e.preventDefault();
     e.stopPropagation();
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour enregistrer vos favoris.");
+      toast.info("Connectez-vous pour sauvegarder ce plan.");
       return;
     }
-    const next = !favorited;
-    setOptimisticFav(next);
-    toggleFavorite(plan.id);
-    favoritePlan.mutate(plan.id, {
-      onError: () => setOptimisticFav(!next),
-    });
+    favoritePlan.mutate(plan.id);
   };
 
-  const handleBoost = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const triggerLike = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour booster ce plan.");
+      toast.info("Connectez-vous pour aimer ce plan.");
       return;
     }
-    const next = !boosted;
-    setBoosted(next);
-    setBoostCount((c) => Math.max(0, c + (next ? 1 : -1)));
-    boostPlan.mutate(plan.id, {
-      onError: () => {
-        setBoosted(!next);
-        setBoostCount((c) => Math.max(0, c + (next ? -1 : 1)));
-      },
-    });
+    boostPlan.mutate(plan.id);
+  };
+
+  const handleLikeClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    triggerLike();
   };
 
   const handleCommentClick = (e: React.MouseEvent) => {
@@ -146,7 +140,6 @@ export function PlanCard({ plan }: PlanCardProps) {
     const shareUrl = `${window.location.origin}/${locale}/plans/${plan.id}`;
     if (isSignedIn || IS_MOCK_MODE) {
       sharePlan.mutate(plan.id);
-      setShareCount((c) => c + 1);
     }
     if (navigator.share) {
       try {
@@ -168,16 +161,27 @@ export function PlanCard({ plan }: PlanCardProps) {
     }
   };
 
-  const handleDoubleTapLike = (e: React.MouseEvent) => {
+  const handleDoubleTapLike = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setShowHeartBurst(true);
     setTimeout(() => setShowHeartBurst(false), 750);
-    if (!favorited) {
-      handleFavorite(e);
+    if (!liked) {
+      triggerLike();
     }
   };
 
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 280) {
+      handleDoubleTapLike(e);
+      lastTapRef.current = 0;
+    } else {
+      lastTapRef.current = now;
+    }
+  };
+
+  const optimizedVideoSrc = getCloudinaryVideoUrl(plan.video_url);
   const videoPoster = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
 
   return (
@@ -192,16 +196,17 @@ export function PlanCard({ plan }: PlanCardProps) {
       <Link
         href={`/${locale}/plans/${plan.id}`}
         onDoubleClick={handleDoubleTapLike}
+        onTouchEnd={handleTouchEnd}
         className={`group relative flex w-full overflow-hidden bg-[var(--color-bg-card)]
           h-[calc(100svh-180px)] min-h-[500px] max-h-[720px] rounded-[28px] shadow-xl
           md:h-[320px] md:min-h-0 md:max-h-none md:rounded-2xl md:shadow-sm ${heightClass}`}
       >
-        {plan.video_url ? (
+        {optimizedVideoSrc ? (
           <video
             ref={videoRef}
-            src={plan.video_url}
+            src={optimizedVideoSrc}
             poster={videoPoster}
-            muted
+            muted={muted}
             loop
             playsInline
             preload="metadata"
@@ -232,7 +237,7 @@ export function PlanCard({ plan }: PlanCardProps) {
         {/* ═══ TOP SECTION ═══ */}
         <div className={cn("absolute top-0 left-0 right-0 p-4 sm:p-5", showMenu ? "z-30" : "z-20")}>
           <div className="flex items-start justify-between">
-            {/* Badge Catégorie + indicateur vidéo */}
+            {/* Badge Catégorie + indicateurs média */}
             <div className="flex items-center gap-1.5">
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg"
@@ -241,8 +246,28 @@ export function PlanCard({ plan }: PlanCardProps) {
                 {cat.label}
               </span>
               {plan.video_url && (
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md">
-                  <VideoIcon className="h-3.5 w-3.5" />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setMuted((m) => !m);
+                  }}
+                  aria-label={muted ? "Activer le son" : "Couper le son"}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md transition-transform hover:scale-105"
+                >
+                  {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                </button>
+              )}
+              {!plan.video_url && imagesCount > 1 && (
+                <span className="inline-flex h-7 items-center gap-1 rounded-full bg-black/65 px-2 text-[11px] font-semibold text-white shadow-md">
+                  <Images className="h-3 w-3" />
+                  {imagesCount}
+                </span>
+              )}
+              {plan.video_url && (
+                <span className="sr-only">
+                  <VideoIcon />
                 </span>
               )}
             </div>
@@ -253,11 +278,11 @@ export function PlanCard({ plan }: PlanCardProps) {
                 type="button"
                 onClick={handleFavorite}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-lg transition-all hover:scale-110 active:scale-90"
-                aria-label={favorited ? "Retirer des favoris" : "Ajouter aux favoris"}
+                aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
               >
-                <Heart
+                <Bookmark
                   className={`h-5 w-5 transition-colors ${
-                    favorited ? "fill-red-500 text-red-500" : "text-gray-800"
+                    favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : "text-gray-800"
                   }`}
                 />
               </button>
@@ -292,7 +317,9 @@ export function PlanCard({ plan }: PlanCardProps) {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          navigator.clipboard.writeText(`${window.location.origin}/${locale}/plans/${plan.id}`);
+                          navigator.clipboard.writeText(
+                            `${window.location.origin}/${locale}/plans/${plan.id}`
+                          );
                           toast.success("Lien copié");
                           setShowMenu(false);
                         }}
@@ -300,34 +327,52 @@ export function PlanCard({ plan }: PlanCardProps) {
                       >
                         <Copy className="h-4 w-4" /> Copier le lien
                       </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          toast.info("Plan masqué");
-                          setShowMenu(false);
-                        }}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10"
-                      >
-                        <EyeOff className="h-4 w-4" /> Masquer ce plan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setShowMenu(false);
-                          if (!IS_MOCK_MODE && !isSignedIn) {
-                            toast.info("Connectez-vous pour signaler un plan.");
-                            return;
-                          }
-                          setShowReport(true);
-                        }}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10"
-                      >
-                        <Flag className="h-4 w-4" /> Signaler
-                      </button>
+
+                      {isOwner ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setShowMenu(false);
+                              router.push(`/${locale}/plans/${plan.id}?edit=1`);
+                            }}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10"
+                          >
+                            <Pencil className="h-4 w-4" /> Modifier
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setShowMenu(false);
+                              deletePlan.mutate(plan.id);
+                            }}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10"
+                          >
+                            <Trash2 className="h-4 w-4" /> Supprimer
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowMenu(false);
+                            if (!IS_MOCK_MODE && !isSignedIn) {
+                              toast.info("Connectez-vous pour signaler un plan.");
+                              return;
+                            }
+                            setShowReport(true);
+                          }}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10"
+                        >
+                          <Flag className="h-4 w-4" /> Signaler
+                        </button>
+                      )}
                     </div>
                   </>
                 )}
@@ -371,20 +416,20 @@ export function PlanCard({ plan }: PlanCardProps) {
             <span>{plan.ville}</span>
           </div>
 
-          {/* ═══ STATS ROW : Boost · Commentaires · Partage ═══ */}
+          {/* ═══ STATS ROW : J'aime · Commentaires · Partage ═══ */}
           <div className="flex items-center justify-between border-t border-white/20 pt-3">
             <button
               type="button"
-              onClick={handleBoost}
+              onClick={handleLikeClick}
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-all ${
-                boosted
-                  ? "bg-[var(--color-primary)] text-white"
+                liked
+                  ? "bg-red-500 text-white"
                   : "bg-white/20 text-white backdrop-blur-md hover:bg-white/30"
               }`}
-              aria-label="Booster"
+              aria-label="J'aime"
             >
-              <Zap className={`h-4 w-4 ${boosted ? "fill-white" : ""}`} />
-              <span>{boostCount}</span>
+              <Heart className={`h-4 w-4 ${liked ? "fill-white" : ""}`} />
+              <span>{likeCount}</span>
             </button>
 
             <button
@@ -404,7 +449,7 @@ export function PlanCard({ plan }: PlanCardProps) {
               aria-label="Partager ce plan"
             >
               <Share2 className="h-4 w-4" />
-              <span>{shareCount}</span>
+              <span>{plan.shares_count}</span>
             </button>
           </div>
         </div>

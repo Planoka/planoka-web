@@ -10,14 +10,15 @@ import {
   Settings,
   Share2,
   MapPin,
-  Zap,
+  Bookmark,
   MessageCircle,
   Heart,
   BadgeCheck,
   Camera,
-  MoreVertical,
+  Video,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { cn, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePublicUser, useMyFavorites } from "@/hooks/useUsers";
 import { usePlans } from "@/hooks/usePlans";
@@ -40,10 +41,12 @@ const CAT_COLORS: Record<string, string> = {
 function ProfileAvatar({
   src,
   name,
+  isVerified = false,
   size = 96,
 }: {
   src?: string | null;
   name: string;
+  isVerified?: boolean;
   size?: number;
 }) {
   const [error, setError] = useState(false);
@@ -79,10 +82,12 @@ function ProfileAvatar({
           {initials}
         </div>
       )}
-      {/* Verified badge */}
-      <div className="absolute right-0 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-blue-500">
-        <BadgeCheck className="h-4 w-4 text-white" />
-      </div>
+      {/* Verified badge (staff/moderator only) */}
+      {isVerified && (
+        <div className="absolute right-0 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-blue-500">
+          <BadgeCheck className="h-4 w-4 text-white" />
+        </div>
+      )}
     </div>
   );
 }
@@ -116,7 +121,8 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
       >
         {plan.video_url ? (
           <video
-            src={plan.video_url}
+            src={getCloudinaryVideoUrl(plan.video_url)}
+            poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
             muted
             playsInline
             preload="metadata"
@@ -135,6 +141,12 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
         )}
         {/* Gradient */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+
+        {plan.video_url && (
+          <span className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white">
+            <Video className="h-3.5 w-3.5" />
+          </span>
+        )}
 
         {/* Bottom info */}
         <div className="absolute right-0 bottom-0 left-0 p-3">
@@ -184,9 +196,7 @@ export default function ProfilePage() {
         : apiUser?.id
           ? allPlans.filter((p) => p.user_id === apiUser.id)
           : [];
-    const likedPlans = allPlans.filter(
-      (p) => p.is_boosted || p.is_favorited || myFavorites.some((f) => f.id === p.id)
-    );
+    const likedPlans = allPlans.filter((p) => Boolean(p.is_boosted));
     const savedPlans = myFavorites;
 
     return { posts: userPlans, liked: likedPlans, saved: savedPlans };
@@ -195,9 +205,10 @@ export default function ProfilePage() {
   const currentPlans = tabPlans[activeTab];
   const postsCount = publicProfile?.plans_count ?? tabPlans.posts.length;
   const likesCount =
-    publicProfile?.likes_count ??
-    tabPlans.posts.reduce((sum, p) => sum + (p.boosts_count ?? 0) + (p.favorites_count ?? 0), 0);
+    publicProfile?.likes_count ?? tabPlans.posts.reduce((sum, p) => sum + (p.boosts_count ?? 0), 0);
   const followersCount = publicProfile?.followers_count ?? 0;
+  const followingCount = publicProfile?.following_count ?? 0;
+  const isVerified = apiUser?.role === "admin" || apiUser?.role === "moderator";
 
   /* Profile data (Backend API user -> Clerk fallback) */
   const profileName = apiUser?.nom || user?.fullName || user?.firstName || "Utilisateur";
@@ -233,13 +244,6 @@ export default function ProfilePage() {
         >
           <Settings className="h-5 w-5 text-[var(--color-text-secondary)]" />
         </Link>
-        <Link
-          href={`/${locale}/profile/settings`}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-card)] shadow-sm transition-all hover:shadow-md active:scale-95"
-          aria-label="Plus d'options"
-        >
-          <MoreVertical className="h-5 w-5 text-[var(--color-text-secondary)]" />
-        </Link>
       </div>
 
       {/* ═══ PROFILE CARD ═══ */}
@@ -251,7 +255,7 @@ export default function ProfilePage() {
       >
         {/* Avatar */}
         <div className="flex flex-col items-center">
-          <ProfileAvatar src={profileAvatar} name={profileName} size={96} />
+          <ProfileAvatar src={profileAvatar} name={profileName} isVerified={isVerified} size={96} />
 
           {/* Name + Username */}
           <h1 className="mt-4 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">
@@ -271,13 +275,15 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* ─── Stats (TikTok-style : Publications · J'aime · Abonnés) ─── */}
-        <div className="mt-6 flex items-center justify-center gap-10">
+        {/* ─── Stats (TikTok-style : Publications · J'aime · Abonnés · Abonnements) ─── */}
+        <div className="mt-6 flex items-center justify-center gap-6 sm:gap-10">
           <StatItem value={postsCount} label={t("stats.posts")} />
           <div className="h-8 w-px bg-[var(--color-border)]" />
           <StatItem value={likesCount} label={t("stats.likes")} />
           <div className="h-8 w-px bg-[var(--color-border)]" />
           <StatItem value={followersCount} label={t("stats.followers")} />
+          <div className="h-8 w-px bg-[var(--color-border)]" />
+          <StatItem value={followingCount} label={t("stats.following")} />
         </div>
 
         {/* ─── Action buttons ─── */}
@@ -289,13 +295,27 @@ export default function ProfilePage() {
             {t("editProfile")}
           </Link>
           <button
-            onClick={() => {
+            onClick={async () => {
+              const publicUrl = apiUser?.id
+                ? `${window.location.origin}/${locale}/users/${apiUser.id}`
+                : window.location.href;
               if (typeof navigator !== "undefined" && navigator.share) {
-                navigator.share({
-                  title: profileName,
-                  text: t("shareTitle", { name: profileName }),
-                  url: window.location.href,
-                });
+                try {
+                  await navigator.share({
+                    title: profileName,
+                    text: t("shareTitle", { name: profileName }),
+                    url: publicUrl,
+                  });
+                  return;
+                } catch {
+                  return;
+                }
+              }
+              try {
+                await navigator.clipboard.writeText(publicUrl);
+                toast.success("Lien du profil copié !");
+              } catch {
+                toast.error("Impossible de copier le lien");
               }
             }}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] active:scale-95"
@@ -345,9 +365,9 @@ export default function ProfilePage() {
               >
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-bg-surface)]">
                   {activeTab === "saved" ? (
-                    <Heart className="h-7 w-7 text-[var(--color-text-tertiary)]" />
+                    <Bookmark className="h-7 w-7 text-[var(--color-text-tertiary)]" />
                   ) : activeTab === "liked" ? (
-                    <Zap className="h-7 w-7 text-[var(--color-text-tertiary)]" />
+                    <Heart className="h-7 w-7 text-[var(--color-text-tertiary)]" />
                   ) : (
                     <Camera className="h-7 w-7 text-[var(--color-text-tertiary)]" />
                   )}

@@ -7,17 +7,24 @@ import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Zap,
   Heart,
+  Bookmark,
   MessageCircle,
   Share2,
   MapPin,
   ChevronUp,
   ArrowLeft,
   Compass,
+  Volume2,
+  VolumeX,
+  Play,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import {
+  cn,
+  getCloudinaryVideoPoster,
+  getCloudinaryVideoUrl,
+} from "@/lib/utils";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { useCategories } from "@/hooks/useCategories";
 import { useBoostPlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
@@ -39,23 +46,24 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   const boostPlan = useBoostPlan();
   const favoritePlan = useFavoritePlan();
   const sharePlan = useSharePlan();
-  const toggleFavorite = useStore((s) => s.toggleFavorite);
   const favorites = useStore((s) => s.favorites);
 
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [boostedIds, setBoostedIds] = useState<Set<string>>(new Set());
+  const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [heartBurstPlanId, setHeartBurstPlanId] = useState<string | null>(null);
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeVideoRef = useRef<HTMLVideoElement>(null);
+  const lastTapRef = useRef<{ time: number; planId: string }>({ time: 0, planId: "" });
 
-  /* ── Scroll handler for snap ── */
   const handleScroll = useCallback(() => {
     const container = containerRef.current;
-    if (!container) return;
-    const scrollTop = container.scrollTop;
-    const height = container.clientHeight;
-    const newIndex = Math.round(scrollTop / height);
+    if (!container || container.clientHeight === 0) return;
+    const newIndex = Math.round(container.scrollTop / container.clientHeight);
     if (newIndex !== currentIndex && newIndex >= 0 && newIndex < plans.length) {
       setCurrentIndex(newIndex);
+      setPaused(false);
     }
   }, [currentIndex, plans.length]);
 
@@ -66,23 +74,12 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
     return () => container.removeEventListener("scroll", handleScroll);
   }, [handleScroll]);
 
-  /* ── Actions ── */
-  const handleBoost = useCallback(
+  const handleLike = useCallback(
     (planId: string) => {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info("Connectez-vous pour booster ce plan.");
+        toast.info("Connectez-vous pour aimer ce plan.");
         return;
       }
-      setBoostedIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(planId)) {
-          next.delete(planId);
-        } else {
-          next.add(planId);
-          toast.success("Boosté ! ⚡");
-        }
-        return next;
-      });
       boostPlan.mutate(planId);
     },
     [boostPlan, isSignedIn]
@@ -91,37 +88,68 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   const handleFavorite = useCallback(
     (planId: string) => {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info("Connectez-vous pour ajouter aux favoris.");
+        toast.info("Connectez-vous pour sauvegarder ce plan.");
         return;
       }
-      toggleFavorite(planId);
       favoritePlan.mutate(planId);
-      const isFav = favorites.includes(planId);
-      toast.success(isFav ? "Retiré des favoris" : "Ajouté aux favoris ❤️");
     },
-    [toggleFavorite, favoritePlan, favorites, isSignedIn]
+    [favoritePlan, isSignedIn]
   );
 
   const handleShare = useCallback(
-    (plan: Plan) => {
+    async (plan: Plan) => {
+      const shareUrl = `${window.location.origin}/${locale}/plans/${plan.id}`;
       if (isSignedIn || IS_MOCK_MODE) {
         sharePlan.mutate(plan.id);
       }
       if (navigator.share) {
-        navigator.share({
-          title: plan.titre,
-          text: plan.description,
-          url: window.location.origin + `/${locale}/plans/${plan.id}`,
-        });
-      } else {
-        navigator.clipboard.writeText(
-          window.location.origin + `/${locale}/plans/${plan.id}`
-        );
+        try {
+          await navigator.share({
+            title: plan.titre,
+            text: plan.description,
+            url: shareUrl,
+          });
+          return;
+        } catch {
+          return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
         toast.success("Lien copié !");
+      } catch {
+        toast.error("Impossible de copier le lien");
       }
     },
     [locale, isSignedIn, sharePlan]
   );
+
+  const handleSlideTap = (e: React.MouseEvent, plan: Plan) => {
+    const now = e.timeStamp;
+    const isDoubleTap =
+      now - lastTapRef.current.time < 280 && lastTapRef.current.planId === plan.id;
+
+    if (isDoubleTap) {
+      lastTapRef.current = { time: 0, planId: "" };
+      setHeartBurstPlanId(plan.id);
+      setTimeout(() => setHeartBurstPlanId((prev) => (prev === plan.id ? null : prev)), 700);
+      if (!plan.is_boosted) {
+        handleLike(plan.id);
+      }
+      return;
+    }
+
+    lastTapRef.current = { time: now, planId: plan.id };
+    if (plan.video_url && activeVideoRef.current) {
+      if (activeVideoRef.current.paused) {
+        activeVideoRef.current.play().catch(() => {});
+        setPaused(false);
+      } else {
+        activeVideoRef.current.pause();
+        setPaused(true);
+      }
+    }
+  };
 
   if (plans.length === 0) {
     return (
@@ -156,9 +184,21 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
         <ArrowLeft size={20} />
       </button>
 
-      {/* Plan counter */}
-      <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-50 rounded-full bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
-        {currentIndex + 1} / {plans.length}
+      {/* Top right: Mute + Counter */}
+      <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-50 flex items-center gap-2">
+        {plans[currentIndex]?.video_url && (
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? "Activer le son" : "Couper le son"}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-all hover:bg-black/60"
+          >
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+        )}
+        <div className="rounded-full bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+          {currentIndex + 1} / {plans.length}
+        </div>
       </div>
 
       {/* Scrollable container */}
@@ -168,31 +208,37 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
       >
         {plans.map((plan, index) => {
           const cat = resolvePlanCategoryMeta(plan, categories, locale);
-          const isBoosted = boostedIds.has(plan.id);
-          const isFavorited = favorites.includes(plan.id);
+          const isLiked = Boolean(plan.is_boosted);
+          const isFavorited = IS_MOCK_MODE
+            ? favorites.includes(plan.id)
+            : (plan.is_favorited ?? favorites.includes(plan.id));
           const isCurrent = index === currentIndex;
           const isVisible = Math.abs(index - currentIndex) <= 1;
+          const videoSrc = getCloudinaryVideoUrl(plan.video_url);
+          const posterSrc = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
 
           return (
             <div
               key={plan.id}
-              className="relative h-dvh w-full snap-start snap-always"
+              onClick={(e) => handleSlideTap(e, plan)}
+              className="relative h-dvh w-full snap-start snap-always select-none"
             >
-              {/* Background image or video (only active slide decodes video to save battery/data) */}
-              {isCurrent && plan.video_url ? (
+              {/* Background image or video (only active slide plays video) */}
+              {isCurrent && videoSrc ? (
                 <video
-                  src={plan.video_url}
-                  poster={plan.image_url ?? undefined}
+                  ref={activeVideoRef}
+                  src={videoSrc}
+                  poster={posterSrc}
                   autoPlay
-                  muted
+                  muted={muted}
                   loop
                   playsInline
                   preload="metadata"
                   className="absolute inset-0 h-full w-full object-cover"
                 />
-              ) : isVisible && plan.image_url ? (
+              ) : isVisible && posterSrc ? (
                 <Image
-                  src={plan.image_url}
+                  src={posterSrc}
                   alt={plan.titre}
                   fill
                   className="object-cover"
@@ -202,85 +248,106 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
               ) : null}
 
               {/* Gradient overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
+
+              {/* Pause indicator */}
+              {isCurrent && plan.video_url && paused && (
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md">
+                    <Play size={28} className="ml-1 fill-white" />
+                  </div>
+                </div>
+              )}
+
+              {/* Double-tap heart burst */}
+              {heartBurstPlanId === plan.id && (
+                <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                  <Heart size={88} className="animate-ping fill-red-500 text-red-500 drop-shadow-2xl" />
+                </div>
+              )}
 
               {/* ─── Right side actions (TikTok-style) ─── */}
-              <div className="absolute right-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-5 md:right-6">
-                {/* Boost */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute right-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-5 md:right-6"
+              >
+                {/* Like (Heart -> boost) */}
                 <button
-                  onClick={() => handleBoost(plan.id)}
+                  type="button"
+                  onClick={() => handleLike(plan.id)}
                   className="flex flex-col items-center gap-1"
+                  aria-label="J'aime"
                 >
                   <div
                     className={cn(
                       "flex h-12 w-12 items-center justify-center rounded-full transition-all",
-                      isBoosted
-                        ? "bg-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/40"
+                      isLiked
+                        ? "bg-red-500 text-white shadow-lg shadow-red-500/40"
                         : "bg-white/15 text-white backdrop-blur-sm hover:bg-white/25"
                     )}
                   >
-                    <Zap
-                      size={22}
-                      className={cn(isBoosted && "fill-white")}
-                    />
+                    <Heart size={22} className={cn(isLiked && "fill-white")} />
                   </div>
-                  <span className="text-xs font-semibold text-white">
-                    {plan.boosts_count + (isBoosted ? 1 : 0)}
-                  </span>
+                  <span className="text-xs font-semibold text-white">{plan.boosts_count ?? 0}</span>
                 </button>
 
-                {/* Favorite */}
+                {/* Comment */}
                 <button
+                  type="button"
+                  onClick={() => setCommentsPlan(plan)}
+                  className="flex flex-col items-center gap-1"
+                  aria-label="Commentaires"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-all hover:bg-white/25 active:scale-95">
+                    <MessageCircle size={22} />
+                  </div>
+                  <span className="text-xs font-semibold text-white">{plan.comments_count ?? 0}</span>
+                </button>
+
+                {/* Save (Bookmark -> favorite) */}
+                <button
+                  type="button"
                   onClick={() => handleFavorite(plan.id)}
                   className="flex flex-col items-center gap-1"
+                  aria-label="Sauvegarder"
                 >
                   <div
                     className={cn(
                       "flex h-12 w-12 items-center justify-center rounded-full transition-all",
                       isFavorited
-                        ? "bg-red-500 text-white shadow-lg shadow-red-500/40"
+                        ? "bg-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/40"
                         : "bg-white/15 text-white backdrop-blur-sm hover:bg-white/25"
                     )}
                   >
-                    <Heart
-                      size={22}
-                      className={cn(isFavorited && "fill-white")}
-                    />
+                    <Bookmark size={22} className={cn(isFavorited && "fill-white")} />
                   </div>
-                  <span className="text-xs font-semibold text-white">
-                    {isFavorited ? "❤️" : ""}
-                  </span>
-                </button>
-
-                {/* Comment */}
-                <button
-                  onClick={() => setCommentsPlan(plan)}
-                  className="flex flex-col items-center gap-1"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-all hover:bg-white/25 active:scale-95">
-                    <MessageCircle size={22} />
-                  </div>
-                  <span className="text-xs font-semibold text-white">
-                    {plan.comments_count}
-                  </span>
                 </button>
 
                 {/* Share */}
                 <button
+                  type="button"
                   onClick={() => handleShare(plan)}
                   className="flex flex-col items-center gap-1"
+                  aria-label="Partager"
                 >
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25">
                     <Share2 size={22} />
                   </div>
+                  <span className="text-xs font-semibold text-white">{plan.shares_count ?? 0}</span>
                 </button>
               </div>
 
               {/* ─── Bottom info overlay ─── */}
-              <div className="absolute right-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-0 z-20 px-4 md:bottom-8 md:px-8">
-                {/* Author */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute right-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-0 z-20 px-4 md:bottom-8 md:px-8"
+              >
+                {/* Author clickable -> public profile */}
                 {plan.author && (
-                  <div className="mb-3 flex items-center gap-2">
+                  <Link
+                    href={`/${locale}/users/${plan.user_id}`}
+                    className="mb-3 inline-flex items-center gap-2 hover:opacity-85"
+                  >
                     <div className="relative h-9 w-9 overflow-hidden rounded-full border-2 border-white/50">
                       {plan.author.avatar_url ? (
                         <Image
@@ -299,37 +366,30 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
                     <span className="text-sm font-semibold text-white drop-shadow-md">
                       {plan.author.nom}
                     </span>
-                  </div>
+                  </Link>
                 )}
 
-                {/* Title */}
                 <h2 className="mb-2 text-xl font-bold leading-tight text-white drop-shadow-lg md:text-2xl">
                   {plan.titre}
                 </h2>
 
-                {/* Location + category */}
                 <div className="mb-5 flex items-center gap-3">
                   <span className="flex items-center gap-1 text-xs text-white/80">
                     <MapPin size={12} />
                     {plan.ville}
                   </span>
                   <span
-                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                    style={{
-                      backgroundColor: `${cat.color}40`,
-                      color: "white",
-                    }}
+                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                    style={{ backgroundColor: `${cat.color}99` }}
                   >
-                    {plan.category?.nom_fr ?? ""}
+                    {cat.label}
                   </span>
                 </div>
 
-                {/* Description */}
-                <p className="line-clamp-2 text-sm leading-relaxed text-white/70">
+                <p className="line-clamp-2 text-sm leading-relaxed text-white/75">
                   {plan.description}
                 </p>
 
-                {/* View details link */}
                 <Link
                   href={`/${locale}/plans/${plan.id}`}
                   className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] transition-all hover:gap-2.5"
@@ -350,12 +410,10 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
                       delay: 1,
                     }}
                     exit={{ opacity: 0 }}
-                    className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1"
+                    className="pointer-events-none absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1"
                   >
                     <ChevronUp size={20} className="text-white/60" />
-                    <span className="text-[10px] font-medium text-white/50">
-                      {t("swipeUp")}
-                    </span>
+                    <span className="text-[10px] font-medium text-white/50">{t("swipeUp")}</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -363,11 +421,9 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
           );
         })}
       </div>
+
       {/* ═══ Comments Bottom Sheet ═══ */}
-      <DiscoverCommentsSheet
-        plan={commentsPlan}
-        onClose={() => setCommentsPlan(null)}
-      />
+      <DiscoverCommentsSheet plan={commentsPlan} onClose={() => setCommentsPlan(null)} />
     </div>
   );
 }

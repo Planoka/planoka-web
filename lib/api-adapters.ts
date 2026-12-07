@@ -71,14 +71,40 @@ function normalizePlanStatus(val: unknown): PlanStatus {
 export function normalizePlan(raw: unknown): Plan {
   const p = (raw ?? {}) as RawRecord;
   const rawCategories = Array.isArray(p.categories) ? p.categories : [];
-  const primaryCategoryRaw = p.category ?? rawCategories[0] ?? null;
-  const category = primaryCategoryRaw ? normalizeCategory(primaryCategoryRaw) : undefined;
+  const normalizedCategories: Category[] = rawCategories
+    .map((item) => {
+      if (item && typeof item === "object" && "category" in item) {
+        return normalizeCategory((item as RawRecord).category);
+      }
+      return normalizeCategory(item);
+    })
+    .filter((c) => Boolean(c.id || c.slug || c.nom_fr));
+
+  const primaryCategoryRaw = p.category ?? null;
+  const category = primaryCategoryRaw
+    ? normalizeCategory(primaryCategoryRaw)
+    : normalizedCategories[0];
+  const categories =
+    normalizedCategories.length > 0 ? normalizedCategories : category ? [category] : undefined;
 
   const rawAuthor = p.user ?? p.author ?? null;
   const author = rawAuthor ? normalizeUser(rawAuthor) : undefined;
 
-  const images = Array.isArray(p.images) ? (p.images as string[]) : [];
-  const imageUrl = (images[0] ?? p.imageUrl ?? p.image_url ?? null) as string | null;
+  const rawImages = Array.isArray(p.images) ? p.images : [];
+  const parsedImages = rawImages
+    .map((img) => {
+      if (typeof img === "string") return img;
+      if (img && typeof img === "object" && "url" in img) {
+        return String((img as RawRecord).url ?? "");
+      }
+      return "";
+    })
+    .filter(Boolean);
+
+  const fallbackImage = (p.imageUrl ?? p.image_url ?? null) as string | null;
+  const images =
+    parsedImages.length > 0 ? parsedImages : fallbackImage ? [fallbackImage] : undefined;
+  const imageUrl = (images?.[0] ?? null) as string | null;
   const videoUrl = (p.videoUrl ?? p.video_url ?? null) as string | null;
 
   let mediaType: MediaType = "none";
@@ -87,15 +113,24 @@ export function normalizePlan(raw: unknown): Plan {
   else if (p.mediaType === "image" || p.mediaType === "video") mediaType = p.mediaType;
 
   const count = (p._count ?? {}) as RawRecord;
+  const parsedLat =
+    p.latitude != null && p.latitude !== "" && Number.isFinite(Number(p.latitude))
+      ? Number(p.latitude)
+      : null;
+  const parsedLng =
+    p.longitude != null && p.longitude !== "" && Number.isFinite(Number(p.longitude))
+      ? Number(p.longitude)
+      : null;
 
   return {
     id: String(p.id ?? ""),
     user_id: String(p.userId ?? p.user_id ?? author?.id ?? ""),
-    categorie_id: String(category?.id ?? p.categorieId ?? p.categorie_id ?? ""),
+    categorie_id: String(category?.id ?? p.categoryId ?? p.categorieId ?? p.categorie_id ?? ""),
     titre: String(p.titre ?? ""),
     description: String(p.description ?? ""),
     ville: String(p.ville ?? ""),
     image_url: imageUrl,
+    images,
     video_url: videoUrl,
     media_type: mediaType,
     boosts_count: Number(p.boostsCount ?? p.boosts_count ?? count.boosts ?? 0),
@@ -106,10 +141,11 @@ export function normalizePlan(raw: unknown): Plan {
     is_featured: Boolean(p.isFeatured ?? p.is_featured ?? false),
     created_at: String(p.createdAt ?? p.created_at ?? new Date().toISOString()),
     updated_at: String(p.updatedAt ?? p.updated_at ?? new Date().toISOString()),
-    latitude: typeof p.latitude === "number" ? p.latitude : null,
-    longitude: typeof p.longitude === "number" ? p.longitude : null,
+    latitude: parsedLat,
+    longitude: parsedLng,
     author,
     category,
+    categories,
     is_boosted: typeof p.isBoosted === "boolean" ? p.isBoosted : (p.is_boosted as boolean | undefined),
     is_favorited: typeof p.isFavorited === "boolean" ? p.isFavorited : (p.is_favorited as boolean | undefined),
   };
@@ -150,20 +186,40 @@ export function normalizeComment(raw: unknown): Comment {
   };
 }
 
-/** Extrait et normalise une liste de commentaires */
+/** Extrait et normalise une liste de commentaires, en reconstruisant l'arbre replies si plat */
 export function extractCommentsArray(responseBody: unknown): Comment[] {
   const root = (responseBody ?? {}) as RawRecord;
   const inner = (root.data ?? root) as unknown;
 
+  let rawList: unknown[] = [];
   if (Array.isArray(inner)) {
-    return inner.map(normalizeComment);
-  }
-  if (inner && typeof inner === "object") {
+    rawList = inner;
+  } else if (inner && typeof inner === "object") {
     const obj = inner as RawRecord;
-    if (Array.isArray(obj.data)) return obj.data.map(normalizeComment);
-    if (Array.isArray(obj.comments)) return obj.comments.map(normalizeComment);
+    if (Array.isArray(obj.data)) rawList = obj.data;
+    else if (Array.isArray(obj.comments)) rawList = obj.comments;
   }
-  return [];
+
+  const normalized = rawList.map(normalizeComment);
+  const alreadyNested = normalized.some((c) => c.replies && c.replies.length > 0);
+  if (alreadyNested) {
+    return normalized.filter((c) => !c.parent_id);
+  }
+
+  const byId = new Map<string, Comment>();
+  for (const comment of normalized) {
+    byId.set(comment.id, { ...comment, replies: [] });
+  }
+
+  const roots: Comment[] = [];
+  for (const comment of byId.values()) {
+    if (comment.parent_id && byId.has(comment.parent_id)) {
+      byId.get(comment.parent_id)!.replies!.push(comment);
+    } else {
+      roots.push(comment);
+    }
+  }
+  return roots;
 }
 
 /** Normalise un profil public créateur renvoyé par GET /api/users/:id */

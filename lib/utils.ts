@@ -51,3 +51,37 @@ export function formatVideoDuration(seconds: number): string {
   const s = seconds % 60;
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
+
+/** Optimise une URL vidéo Cloudinary pour le mobile (streaming léger, codec/qualité auto, max 720p) */
+export function getCloudinaryVideoUrl(videoUrl?: string | null): string | undefined {
+  if (!videoUrl) return undefined;
+  if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
+    if (videoUrl.includes("/video/upload/f_auto")) return videoUrl;
+    return videoUrl.replace(
+      "/video/upload/",
+      "/video/upload/f_auto,q_auto,vc_auto,w_720,c_limit/"
+    );
+  }
+  return videoUrl;
+}
+
+/** Extrait automatiquement une miniature JPG de la 1ère frame d'une vidéo Cloudinary */
+export function getCloudinaryVideoPoster(videoUrl?: string | null): string | undefined {
+  if (!videoUrl) return undefined;
+  if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
+    return videoUrl
+      .replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto,w_720,c_limit/")
+      .replace(/\.(mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".jpg$2");
+  }
+  return undefined;
+}
+
+/** Échappe les caractères HTML pour prévenir les injections XSS (ex. marqueurs Leaflet) */
+export function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}

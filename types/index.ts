@@ -45,6 +45,7 @@ export interface Plan {
   description: string;
   ville: string;
   image_url: string | null;
+  images?: string[];
   video_url: string | null;
   media_type: MediaType;
   boosts_count: number;
@@ -64,6 +65,7 @@ export interface Plan {
     /** Relations */
     author?: User;
     category?: Category;
+    categories?: Category[];
     is_boosted?: boolean; /** si l'utilisateur courant a booster */
     is_favorited?: boolean; /** si l'utilisateur courant a mis en favoris */
 }
@@ -150,6 +152,9 @@ export interface UpdateProfilePayload {
   ville?: string | null;
   bio?: string;
   avatar_url?: string;
+  avatarUrl?: string;
+  langue?: "FR" | "EN";
+  theme?: "SYSTEM" | "LIGHT" | "DARK";
 }
 
 export interface CreatePlanPayload {

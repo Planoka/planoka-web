@@ -64,6 +64,9 @@ export function useAddComment(planId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.comments(planId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(planId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
     },
     onError: () => {
       toast.error("Impossible d'ajouter le commentaire.");
@@ -87,6 +90,9 @@ export function useDeleteComment(planId: string) {
       toast.success("Commentaire supprimé.");
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.comments(planId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(planId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
     },
     onError: () => {
       toast.error("Impossible de supprimer le commentaire.");

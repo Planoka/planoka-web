@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth, useUser } from "@clerk/nextjs";
@@ -10,21 +11,24 @@ import {
   ArrowLeft,
   MoreHorizontal,
   MapPin,
-  Zap,
   Heart,
+  Bookmark,
   Share2,
   MessageCircle,
   Send,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Flag,
   Link as LinkIcon,
   Check,
   Trash2,
   Pencil,
+  Navigation,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
 import {
   usePlan,
   useBoostPlan,
@@ -38,15 +42,10 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
 import { IS_MOCK_MODE } from "@/lib/api";
-import { resolvePlanCategoryMeta } from "@/lib/category-meta";
+import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
+import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/validations/plan";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/store/useStore";
 import type { Comment } from "@/types";
@@ -248,18 +247,11 @@ function ShareSheet({
   );
 }
 
-function stringToHash(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return Math.abs(hash);
-}
-
 /* ─── Comment Item ─── */
 function CommentItem({
   comment,
   planId,
+  locale,
   depth = 0,
   currentUserId,
   currentUserAvatar,
@@ -268,6 +260,7 @@ function CommentItem({
 }: {
   comment: Comment;
   planId: string;
+  locale: string;
   depth?: number;
   currentUserId?: string;
   currentUserAvatar?: string;
@@ -276,10 +269,6 @@ function CommentItem({
 }) {
   const t = useTranslations("plan.detail");
   const timeT = useTranslations("plan.detail.time");
-  const [liked, setLiked] = useState(false);
-  const [likeDisplayCount, setLikeDisplayCount] = useState(
-    () => (stringToHash(comment.id) % 15) + 1
-  );
 
   const [showReplyInput, setShowReplyInput] = useState(false);
   const [replyText, setReplyText] = useState("");
@@ -288,11 +277,6 @@ function CommentItem({
   const deleteComment = useDeleteComment(planId);
 
   const canDelete = Boolean(currentUserId && comment.user_id === currentUserId);
-
-  const handleLike = () => {
-    setLiked((prev) => !prev);
-    setLikeDisplayCount((c) => (liked ? c - 1 : c + 1));
-  };
 
   const handleReply = () => {
     if (!replyText.trim()) return;
@@ -316,37 +300,26 @@ function CommentItem({
 
   return (
     <div className={cn("flex gap-3", depth > 0 && "mt-3 ml-10")}>
-      <Avatar
-        src={comment.author?.avatar_url}
-        name={comment.author?.nom ?? "?"}
-        size={depth > 0 ? 32 : 38}
-      />
+      <Link href={`/${locale}/users/${comment.user_id}`} className="shrink-0">
+        <Avatar
+          src={comment.author?.avatar_url}
+          name={comment.author?.nom ?? "?"}
+          size={depth > 0 ? 32 : 38}
+        />
+      </Link>
       <div className="min-w-0 flex-1">
-        {/* Main Layout Row: Bubble content + Like Button side by side */}
-        <div className="flex items-start gap-2">
-          {/* Bubble */}
-          <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-[var(--color-bg-surface)] px-4 py-3">
-            <div className="mb-1 flex items-baseline gap-2">
-              <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                {comment.author?.nom ?? "Anonyme"}
-              </span>
-            </div>
-            <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              {comment.contenu}
-            </p>
+        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-[var(--color-bg-surface)] px-4 py-3">
+          <div className="mb-1 flex items-baseline gap-2">
+            <Link
+              href={`/${locale}/users/${comment.user_id}`}
+              className="text-sm font-semibold text-[var(--color-text-primary)] hover:underline"
+            >
+              {comment.author?.nom ?? "Anonyme"}
+            </Link>
           </div>
-
-          {/* Social Media Style Side Like Button */}
-          <button
-            onClick={handleLike}
-            className={cn(
-              "flex min-w-[24px] shrink-0 flex-col items-center gap-0.5 pt-3 text-[10px] font-medium transition-colors",
-              liked ? "text-[var(--color-danger)]" : "text-[var(--color-text-tertiary)]"
-            )}
-          >
-            <Heart size={14} className={cn("transition-all", liked && "scale-110 fill-current")} />
-            <span>{likeDisplayCount}</span>
-          </button>
+          <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
+            {comment.contenu}
+          </p>
         </div>
 
         {/* Actions metadata bar below bubble */}
@@ -373,16 +346,6 @@ function CommentItem({
               <Trash2 size={13} />
             </button>
           )}
-          <button
-            type="button"
-            className={cn(
-              "transition-colors hover:text-[var(--color-danger)]",
-              !canDelete && "ml-auto"
-            )}
-            aria-label="Signaler ce commentaire"
-          >
-            <Flag size={12} />
-          </button>
         </div>
 
         {/* Reply input */}
@@ -450,6 +413,7 @@ function CommentItem({
                   key={reply.id}
                   comment={reply}
                   planId={planId}
+                  locale={locale}
                   depth={1}
                   currentUserId={currentUserId}
                   currentUserAvatar={currentUserAvatar}
@@ -490,7 +454,6 @@ export default function PlanDetailPage() {
   const deletePlan = useDeletePlan();
   const addComment = useAddComment(planId);
 
-  const toggleFavorite = useStore((s) => s.toggleFavorite);
   const storeFavorited = useStore((s) => s.favorites.includes(planId));
   const favorited = IS_MOCK_MODE ? storeFavorited : (plan?.is_favorited ?? storeFavorited);
 
@@ -499,8 +462,11 @@ export default function PlanDetailPage() {
   const [showHeroMenu, setShowHeroMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
   const [editTitre, setEditTitre] = useState("");
   const [editVille, setEditVille] = useState("");
+  const [editCategoryId, setEditCategoryId] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [commentText, setCommentText] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
@@ -526,44 +492,50 @@ export default function PlanDetailPage() {
     [followUser, following, isSignedIn, plan?.user_id, t]
   );
 
-  const boosted = plan?.is_boosted ?? false;
-  const boostCount = plan?.boosts_count ?? 0;
+  const liked = plan?.is_boosted ?? false;
+  const likesCount = plan?.boosts_count ?? 0;
 
   const cat = plan ? resolvePlanCategoryMeta(plan, categories, locale) : null;
 
-  const handleBoost = useCallback(() => {
-    if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour booster ce plan.");
-      return;
-    }
-    const next = !boosted;
-    boostPlan.mutate(planId);
-    if (next) toast.success(t("boostedToast"));
-  }, [boosted, boostPlan, isSignedIn, planId, t]);
-
-  const handleFavorite = useCallback(() => {
+  const handleLike = useCallback(() => {
     if (!IS_MOCK_MODE && !isSignedIn) {
       toast.info("Connectez-vous pour aimer ce plan.");
       return;
     }
-    toggleFavorite(planId);
-    favoritePlan.mutate(planId);
-    toast.success(favorited ? t("removedFav") : t("addedFav"));
-  }, [toggleFavorite, favoritePlan, isSignedIn, planId, favorited, t]);
+    const next = !liked;
+    boostPlan.mutate(planId, {
+      onSuccess: () => {
+        if (next) toast.success(t("addedFav"));
+      },
+    });
+  }, [liked, boostPlan, isSignedIn, planId, t]);
+
+  const handleFavorite = useCallback(() => {
+    if (!IS_MOCK_MODE && !isSignedIn) {
+      toast.info("Connectez-vous pour sauvegarder ce plan.");
+      return;
+    }
+    const next = !favorited;
+    favoritePlan.mutate(planId, {
+      onSuccess: () => {
+        toast.success(next ? "Ajouté aux favoris" : "Retiré des favoris");
+      },
+    });
+  }, [favoritePlan, isSignedIn, planId, favorited]);
 
   const handleDoubleTapLike = useCallback(() => {
     setShowHeartBurst(true);
     setTimeout(() => setShowHeartBurst(false), 750);
-    if (!favorited) {
+    if (!liked) {
       if (!IS_MOCK_MODE && !isSignedIn) {
         toast.info("Connectez-vous pour aimer ce plan.");
         return;
       }
-      toggleFavorite(planId);
-      favoritePlan.mutate(planId);
-      toast.success(t("addedFav"));
+      boostPlan.mutate(planId, {
+        onSuccess: () => toast.success(t("addedFav")),
+      });
     }
-  }, [favorited, favoritePlan, isSignedIn, planId, t, toggleFavorite]);
+  }, [liked, boostPlan, isSignedIn, planId, t]);
 
   const handleOpenShare = useCallback(() => {
     setShowShare(true);
@@ -660,8 +632,8 @@ export default function PlanDetailPage() {
         <div className="relative z-10 mx-auto flex h-full w-full max-w-4xl items-center justify-center">
           {plan.video_url ? (
             <video
-              src={plan.video_url}
-              poster={plan.image_url ?? undefined}
+              src={getCloudinaryVideoUrl(plan.video_url)}
+              poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
               controls
               playsInline
               autoPlay
@@ -669,17 +641,79 @@ export default function PlanDetailPage() {
               preload="metadata"
               className="h-full w-full object-contain object-center"
             />
-          ) : plan.image_url ? (
-            <Image
-              src={plan.image_url}
-              alt={plan.titre}
-              fill
-              priority
-              className="object-contain object-center"
-              sizes="(max-width: 896px) 100vw, 896px"
-            />
           ) : (
-            <div className="absolute inset-0" style={{ backgroundColor: `${cat!.color}20` }} />
+            (() => {
+              const gallery =
+                plan.images && plan.images.length > 0
+                  ? plan.images
+                  : plan.image_url
+                    ? [plan.image_url]
+                    : [];
+              if (gallery.length === 0) {
+                return (
+                  <div
+                    className="absolute inset-0"
+                    style={{ backgroundColor: `${cat!.color}20` }}
+                  />
+                );
+              }
+              const safeIdx = Math.min(slideIndex, gallery.length - 1);
+              return (
+                <>
+                  <Image
+                    src={gallery[safeIdx]}
+                    alt={`${plan.titre} (${safeIdx + 1}/${gallery.length})`}
+                    fill
+                    priority
+                    className="object-contain object-center"
+                    sizes="(max-width: 896px) 100vw, 896px"
+                  />
+                  {gallery.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSlideIndex((i) => (i - 1 + gallery.length) % gallery.length);
+                        }}
+                        className="absolute top-1/2 left-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70"
+                        aria-label="Image précédente"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSlideIndex((i) => (i + 1) % gallery.length);
+                        }}
+                        className="absolute top-1/2 right-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70"
+                        aria-label="Image suivante"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                      <div className="absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-md">
+                        {gallery.map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSlideIndex(idx);
+                            }}
+                            className={cn(
+                              "h-1.5 rounded-full transition-all",
+                              idx === safeIdx ? "w-4 bg-white" : "w-1.5 bg-white/50"
+                            )}
+                            aria-label={`Image ${idx + 1}`}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              );
+            })()
           )}
         </div>
 
@@ -723,7 +757,7 @@ export default function PlanDetailPage() {
           {showHeroMenu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowHeroMenu(false)} />
-              <div className="absolute top-12 right-0 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
+              <div className="absolute right-0 top-12 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -752,6 +786,7 @@ export default function PlanDetailPage() {
                       onClick={() => {
                         setEditTitre(plan.titre);
                         setEditVille(plan.ville);
+                        setEditCategoryId(plan.categorie_id || plan.category?.id || "");
                         setEditDesc(plan.description);
                         setShowHeroMenu(false);
                         setShowEditDialog(true);
@@ -762,12 +797,9 @@ export default function PlanDetailPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
+                      onClick={() => {
                         setShowHeroMenu(false);
-                        if (window.confirm("Voulez-vous vraiment supprimer ce plan ?")) {
-                          await deletePlan.mutateAsync(plan.id);
-                          router.push(`/${locale}/plans`);
-                        }
+                        setShowDeleteDialog(true);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 hover:bg-white/10"
                     >
@@ -802,9 +834,9 @@ export default function PlanDetailPage() {
         className="relative z-10 -mt-6 rounded-t-3xl bg-[var(--color-bg-card)] pt-10 shadow-xl"
         style={{ minHeight: "calc(100vh - min(56vw, 520px) - 90px)" }}
       >
-        <div className="absolute top-0 left-5 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
+        <div className="absolute left-5 top-0 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
           <span
-            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold tracking-wider text-[var(--color-text-primary)] uppercase shadow-sm"
+            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-primary)] shadow-sm"
             style={{ borderColor: cat!.color, color: cat!.color }}
           >
             <CategoryIcon size={12} strokeWidth={2.5} />
@@ -812,49 +844,63 @@ export default function PlanDetailPage() {
           </span>
         </div>
         <div className="mx-auto max-w-2xl px-5 pb-16">
+
           {/* Title + location */}
           <div className="mb-6">
             <h1 className="text-2xl leading-tight font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
               {plan.titre}
             </h1>
-            <div className="mt-2 flex items-center gap-1.5 text-sm text-[var(--color-text-tertiary)]">
-              <MapPin size={14} className="text-[var(--color-primary)]" />
-              <span className="font-medium">{plan.ville}</span>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-[var(--color-text-tertiary)]">
+              <span className="flex items-center gap-1.5">
+                <MapPin size={14} className="text-[var(--color-primary)]" />
+                <span className="font-medium">{plan.ville}</span>
+              </span>
+              {plan.latitude != null && plan.longitude != null && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${plan.latitude},${plan.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-light)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary)] transition-opacity hover:opacity-80"
+                >
+                  <Navigation size={11} />
+                  {t("getDirections")}
+                </a>
+              )}
             </div>
           </div>
 
           {/* Action pills row */}
           <div className="mb-6 flex items-center gap-2">
-            {/* Boost */}
+            {/* Like (Heart -> boost) */}
             <motion.button
-              onClick={handleBoost}
+              onClick={handleLike}
               whileTap={{ scale: 0.95 }}
               className={cn(
-                "flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all",
-                boosted
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]"
+                "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold whitespace-nowrap transition-all",
+                liked
+                  ? "border-red-200 bg-red-50 text-red-500 dark:border-red-900 dark:bg-red-950/30"
+                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-red-200"
               )}
             >
-              <Zap size={12} className={cn("transition-all", boosted && "fill-white")} />
+              <Heart size={14} className={cn("transition-all", liked && "fill-red-500")} />
               <span className="leading-none">
-                {boostCount} {t("boosts")}
+                {likesCount} {t("favorite")}
               </span>
             </motion.button>
 
-            {/* Favorite */}
+            {/* Save (Bookmark -> favorite) */}
             <motion.button
               onClick={handleFavorite}
               whileTap={{ scale: 0.95 }}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold transition-all",
+                "flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition-all border",
                 favorited
-                  ? "border-red-200 bg-red-50 text-red-500"
-                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-red-200"
+                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
+                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]"
               )}
             >
-              <Heart size={14} className={cn("transition-all", favorited && "fill-red-500")} />
-              <span>{favorited ? t("addedFav").split(" ")[0] : t("favorite")}</span>
+              <Bookmark size={14} className={cn("transition-all", favorited && "fill-white")} />
+              <span>{t("save")}</span>
             </motion.button>
 
             {/* Share */}
@@ -914,8 +960,7 @@ export default function PlanDetailPage() {
           {/* COMMENTS SECTION */}
           <section id="comments" className="mb-6">
             <h2 className="mb-4 text-lg font-bold text-[var(--color-text-primary)]">
-              {t("comments")}{" "}
-              <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
+              {t("comments")} <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
             </h2>
 
             {/* Comments list */}
@@ -956,6 +1001,7 @@ export default function PlanDetailPage() {
                       <CommentItem
                         comment={comment}
                         planId={planId}
+                        locale={locale}
                         currentUserId={currentUser?.id}
                         currentUserAvatar={currentUserAvatar}
                         currentUserName={currentUserName}
@@ -1039,12 +1085,25 @@ export default function PlanDetailPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await updatePlan.mutateAsync({
-                titre: editTitre.trim(),
-                ville: editVille.trim(),
-                description: editDesc.trim(),
-              });
-              setShowEditDialog(false);
+              if (editTitre.trim().length < TITLE_MIN) {
+                toast.error(`Le titre doit contenir au moins ${TITLE_MIN} caractères.`);
+                return;
+              }
+              if (editDesc.trim().length < DESCRIPTION_MIN) {
+                toast.error(`La description doit contenir au moins ${DESCRIPTION_MIN} caractères.`);
+                return;
+              }
+              try {
+                await updatePlan.mutateAsync({
+                  titre: editTitre.trim(),
+                  ville: editVille.trim(),
+                  description: editDesc.trim(),
+                  ...(editCategoryId ? { categoryIds: [editCategoryId] } : {}),
+                });
+                setShowEditDialog(false);
+              } catch {
+                // Toast déjà géré par useUpdatePlan.onError
+              }
             }}
             className="space-y-4"
           >
@@ -1059,6 +1118,24 @@ export default function PlanDetailPage() {
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
               />
             </div>
+            {categories.length > 0 && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-text-tertiary)]">
+                  Catégorie
+                </label>
+                <select
+                  value={editCategoryId}
+                  onChange={(e) => setEditCategoryId(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {getCategoryLabel(c, locale)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-semibold text-[var(--color-text-tertiary)]">
                 Ville
@@ -1087,10 +1164,44 @@ export default function PlanDetailPage() {
                 Annuler
               </Button>
               <Button type="submit" disabled={updatePlan.isPending}>
-                Enregistrer
+                {updatePlan.isPending ? "Enregistrement..." : "Enregistrer"}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* DELETE CONFIRMATION DIALOG */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Supprimer ce plan ?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            Cette action est irréversible. Le plan et ses commentaires seront définitivement
+            supprimés.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setShowDeleteDialog(false)}>
+              Annuler
+            </Button>
+            <Button
+              type="button"
+              disabled={deletePlan.isPending}
+              onClick={async () => {
+                try {
+                  await deletePlan.mutateAsync(plan.id);
+                  setShowDeleteDialog(false);
+                  router.replace(`/${locale}/plans`);
+                } catch {
+                  // Toast déjà géré par useDeletePlan.onError
+                }
+              }}
+              className="bg-[var(--color-danger)] text-white hover:brightness-90"
+            >
+              {deletePlan.isPending ? "Suppression..." : "Supprimer"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

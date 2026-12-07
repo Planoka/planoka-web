@@ -1,40 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useUser } from "@clerk/nextjs";
 import { motion } from "motion/react";
-import { X, Camera, MapPin } from "lucide-react";
+import { X, Camera, MapPin, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { IS_MOCK_MODE, unwrapApiData, uploadApi } from "@/lib/api";
 import { useCurrentUser, useUpdateProfile } from "@/hooks/useCurrentUser";
 import { CAMEROON_CITIES } from "@/lib/constants";
+import type { UploadMediaResponse } from "@/types";
 
-/* ═══════════════════════════════════════
-   EDIT PROFILE PAGE
-═══════════════════════════════════════ */
 export default function EditProfilePage() {
   const router = useRouter();
   const t = useTranslations("profile.edit");
   const { user, isLoaded } = useUser();
   const { data: currentUser } = useCurrentUser();
   const updateProfile = useUpdateProfile();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [avatarError, setAvatarError] = useState(false);
+  const [uploadedAvatarUrl, setUploadedAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [fullNameInput, setFullNameInput] = useState<string | null>(null);
   const [villeInput, setVilleInput] = useState<string | null>(null);
-  const [username, setUsername] = useState(
-    user?.username ?? (user?.fullName ?? "planoka_user").toLowerCase().replace(/\s+/g, "_")
-  );
-  const [bio, setBio] = useState(
-    "Explorateur passionné et planificateur d'aventures au Cameroun. 🇨🇲"
-  );
 
   const fullName = fullNameInput ?? currentUser?.nom ?? user?.fullName ?? user?.firstName ?? "";
   const ville = villeInput ?? currentUser?.ville ?? "";
 
-  const avatarUrl = currentUser?.avatar_url || user?.imageUrl || null;
+  const avatarUrl = uploadedAvatarUrl ?? (currentUser?.avatar_url || user?.imageUrl || null);
   const initials = (fullName || "P")
     .split(" ")
     .filter(Boolean)
@@ -42,6 +38,47 @@ export default function EditProfilePage() {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Veuillez sélectionner une image.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("L'image ne doit pas dépasser 10 Mo.");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      let url: string | null = null;
+      if (IS_MOCK_MODE) {
+        url = URL.createObjectURL(file);
+      } else {
+        try {
+          const res = await uploadApi.uploadMedia(file);
+          url = unwrapApiData<UploadMediaResponse>(res.data)?.url ?? null;
+        } catch {
+          const direct = await uploadApi.uploadDirectToCloudinary(file);
+          url = direct?.url ?? null;
+        }
+        await user?.setProfileImage({ file }).catch(() => {});
+      }
+
+      if (url) {
+        setAvatarError(false);
+        setUploadedAvatarUrl(url);
+        toast.success("Photo prête, n'oubliez pas d'enregistrer !");
+      }
+    } catch {
+      toast.error("Impossible d'envoyer la photo.");
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = "";
+    }
+  };
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -52,6 +89,7 @@ export default function EditProfilePage() {
       await updateProfile.mutateAsync({
         nom: fullName.trim(),
         ville: ville.trim() || null,
+        ...(uploadedAvatarUrl ? { avatarUrl: uploadedAvatarUrl } : {}),
       });
       toast.success(t("success"));
       router.back();
@@ -59,7 +97,13 @@ export default function EditProfilePage() {
       toast.error("Impossible de mettre à jour le profil.");
     }
   };
-  const saving = updateProfile.isPending;
+  const saving = updateProfile.isPending || uploadingAvatar;
+
+  const cityOptions = Array.from(
+    new Set(
+      ville && !CAMEROON_CITIES.includes(ville) ? [ville, ...CAMEROON_CITIES] : CAMEROON_CITIES
+    )
+  );
 
   if (!isLoaded) {
     return (
@@ -75,6 +119,7 @@ export default function EditProfilePage() {
       <div className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
           <button
+            type="button"
             onClick={() => router.back()}
             className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--color-bg-surface)] active:scale-95"
             aria-label="Fermer"
@@ -83,11 +128,12 @@ export default function EditProfilePage() {
           </button>
           <h2 className="text-base font-bold text-[var(--color-text-primary)]">{t("title")}</h2>
           <button
+            type="button"
             onClick={handleSave}
             disabled={saving}
             className="text-sm font-bold text-[var(--color-primary)] transition-opacity disabled:opacity-50"
           >
-            {saving ? t("saving") : t("save")}
+            {updateProfile.isPending ? t("saving") : t("save")}
           </button>
         </div>
       </div>
@@ -97,8 +143,16 @@ export default function EditProfilePage() {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mx-auto max-w-2xl px-5 pt-8"
+        className="mx-auto max-w-2xl px-5 pt-8 pb-12"
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleAvatarSelect}
+          className="hidden"
+        />
+
         {/* ── Avatar ── */}
         <div className="flex flex-col items-center">
           <div className="relative">
@@ -120,15 +174,26 @@ export default function EditProfilePage() {
                 {initials}
               </div>
             )}
-            {/* Camera badge */}
             <button
-              className="absolute -right-1 -bottom-1 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary)] shadow-md transition-all hover:bg-[var(--color-primary-hover)] active:scale-90"
+              type="button"
+              disabled={uploadingAvatar}
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute -right-1 -bottom-1 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary)] shadow-md transition-all hover:bg-[var(--color-primary-hover)] active:scale-90 disabled:opacity-60"
               aria-label="Modifier la photo"
             >
-              <Camera className="h-4 w-4 text-white" />
+              {uploadingAvatar ? (
+                <Loader2 className="h-4 w-4 animate-spin text-white" />
+              ) : (
+                <Camera className="h-4 w-4 text-white" />
+              )}
             </button>
           </div>
-          <button className="mt-3 text-sm font-semibold text-[var(--color-primary)]">
+          <button
+            type="button"
+            disabled={uploadingAvatar}
+            onClick={() => fileInputRef.current?.click()}
+            className="mt-3 text-sm font-semibold text-[var(--color-primary)] disabled:opacity-60"
+          >
             {t("changePhoto")}
           </button>
         </div>
@@ -162,50 +227,13 @@ export default function EditProfilePage() {
                 className="flex-1 bg-transparent text-[15px] font-medium text-[var(--color-text-primary)] outline-none"
               >
                 <option value="">Sélectionner une ville</option>
-                {CAMEROON_CITIES.map((city) => (
+                {cityOptions.map((city) => (
                   <option key={city} value={city}>
                     {city}
                   </option>
                 ))}
               </select>
             </div>
-          </div>
-
-          {/* Username */}
-          <div>
-            <label className="mb-2 block text-[11px] font-bold tracking-[0.1em] text-[var(--color-text-tertiary)] uppercase">
-              {t("username")}
-            </label>
-            <div className="flex items-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3.5 transition-all focus-within:border-[var(--color-primary)] focus-within:ring-2 focus-within:ring-[var(--color-primary)]/20">
-              <span className="mr-1 text-[15px] text-[var(--color-text-tertiary)]">@</span>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) =>
-                  setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))
-                }
-                className="flex-1 bg-transparent text-[15px] font-medium text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
-                placeholder={t("usernamePlaceholder")}
-              />
-            </div>
-          </div>
-
-          {/* Bio */}
-          <div>
-            <label className="mb-2 block text-[11px] font-bold tracking-[0.1em] text-[var(--color-text-tertiary)] uppercase">
-              {t("bio")}
-            </label>
-            <textarea
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              rows={4}
-              maxLength={160}
-              className="w-full resize-none rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3.5 text-[15px] leading-relaxed font-medium text-[var(--color-text-primary)] transition-all outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
-              placeholder={t("bioPlaceholder")}
-            />
-            <p className="mt-1 text-right text-xs text-[var(--color-text-tertiary)]">
-              {bio.length}/160
-            </p>
           </div>
         </div>
       </motion.div>

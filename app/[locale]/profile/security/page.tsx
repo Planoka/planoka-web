@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useClerk, useUser } from "@clerk/nextjs";
 import { motion } from "motion/react";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
-/* ─── Password Input ─── */
 function PasswordField({
   label,
   value,
@@ -47,36 +47,51 @@ function PasswordField({
   );
 }
 
-/* ═══════════════════════════════════════
-   SECURITY & PASSWORD PAGE
-═══════════════════════════════════════ */
 export default function SecurityPage() {
   const router = useRouter();
   const t = useTranslations("profile.security");
+  const { user, isLoaded } = useUser();
+  const { openUserProfile } = useClerk();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const hasPassword = Boolean(user?.passwordEnabled);
   const canSubmit =
-    currentPassword.length >= 6 && newPassword.length >= 6 && newPassword === confirmPassword;
+    (!hasPassword || currentPassword.length >= 6) &&
+    newPassword.length >= 8 &&
+    newPassword === confirmPassword;
 
   const handleSubmit = async () => {
-    if (!canSubmit) return;
+    if (!user || !canSubmit) return;
     if (newPassword !== confirmPassword) {
       toast.error(t("errorMismatch"));
       return;
     }
+
     setSaving(true);
-    // Mock update
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setSaving(false);
-    toast.success(t("success"));
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    router.back();
+    try {
+      await user.updatePassword({
+        ...(hasPassword ? { currentPassword } : {}),
+        newPassword,
+      });
+      toast.success(t("success"));
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      router.back();
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: { longMessage?: string; message?: string }[] };
+      const msg =
+        clerkErr?.errors?.[0]?.longMessage ||
+        clerkErr?.errors?.[0]?.message ||
+        "Impossible de mettre à jour le mot de passe.";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -94,7 +109,7 @@ export default function SecurityPage() {
           <h2 className="flex-1 text-center text-base font-bold text-[var(--color-text-primary)]">
             {t("title")}
           </h2>
-          <div className="w-9" /> {/* Spacer for centering */}
+          <div className="w-9" />
         </div>
       </div>
 
@@ -103,16 +118,38 @@ export default function SecurityPage() {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mx-auto max-w-2xl px-4 pt-6"
+        className="mx-auto max-w-2xl px-4 pt-6 pb-12"
       >
+        {isLoaded && !hasPassword && (
+          <div className="mb-4 flex items-start gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-4">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-primary)]" />
+            <div className="space-y-2 text-sm text-[var(--color-text-secondary)]">
+              <p>
+                Votre compte est connecté via un fournisseur externe (OAuth) sans mot de passe
+                local. Vous pouvez définir un mot de passe ci-dessous ou gérer vos connexions
+                avancées.
+              </p>
+              <button
+                type="button"
+                onClick={() => openUserProfile()}
+                className="font-semibold text-[var(--color-primary)] hover:underline"
+              >
+                Gérer la sécurité du compte
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-5 py-6">
           <div className="space-y-5">
-            <PasswordField
-              label={t("currentPassword")}
-              value={currentPassword}
-              onChange={setCurrentPassword}
-              placeholder="••••••••"
-            />
+            {hasPassword && (
+              <PasswordField
+                label={t("currentPassword")}
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                placeholder="••••••••"
+              />
+            )}
             <PasswordField
               label={t("newPassword")}
               value={newPassword}
@@ -126,8 +163,7 @@ export default function SecurityPage() {
               placeholder="••••••••"
             />
 
-            {/* Validation hints */}
-            {newPassword.length > 0 && newPassword.length < 6 && (
+            {newPassword.length > 0 && newPassword.length < 8 && (
               <p className="text-xs text-[var(--color-danger)]">{t("errorMinLength")}</p>
             )}
             {confirmPassword.length > 0 && newPassword !== confirmPassword && (
@@ -135,10 +171,10 @@ export default function SecurityPage() {
             )}
           </div>
 
-          {/* Submit */}
           <button
+            type="button"
             onClick={handleSubmit}
-            disabled={!canSubmit || saving}
+            disabled={!canSubmit || saving || !isLoaded}
             className="mt-8 w-full rounded-2xl bg-[var(--color-primary)] py-4 text-[15px] font-bold text-white shadow-[var(--color-primary)]/25 shadow-md transition-all hover:bg-[var(--color-primary-hover)] active:scale-[0.98] disabled:opacity-50 disabled:shadow-none"
           >
             {saving ? (
