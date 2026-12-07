@@ -48,7 +48,7 @@ export function useGlobalSearch(query: string) {
       return normalizeSearchResults(data);
     },
     enabled: debounced.length >= 2,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30,
   });
 }
 

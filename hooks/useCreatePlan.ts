@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { IS_MOCK_MODE, plansApi, unwrapApiData, uploadApi } from "@/lib/api";
 import { normalizePlan } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
-import type { CreatePlanPayload, UploadMediaResponse } from "@/types";
+import { useStore } from "@/store/useStore";
+import type { CreatePlanPayload, Plan, PublicUserProfile, UploadMediaResponse } from "@/types";
 
 export interface CreatePlanInput {
   titre: string;
@@ -114,11 +115,42 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
     },
     onSuccess: (data) => {
       toast.success("Plan publié avec succès !");
-      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
-      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      const plan = data as Plan;
+      if (plan && plan.id && "titre" in plan) {
+        const currentUser = useStore.getState().currentUser;
+        const enrichedPlan: Plan =
+          !plan.author && currentUser ? { ...plan, author: currentUser } : plan;
+
+        queryClient.setQueryData<Plan>(queryKeys.plans.detail(enrichedPlan.id), enrichedPlan);
+        queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, (old) =>
+          Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
+        );
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) =>
+          Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
+        );
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
+          Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
+        );
+        if (enrichedPlan.user_id) {
+          queryClient.setQueryData<PublicUserProfile>(
+            queryKeys.users.profile(enrichedPlan.user_id),
+            (old) => {
+              if (!old) return old;
+              const existing = old.plans ?? [];
+              return {
+                ...old,
+                plans_count: (old.plans_count ?? existing.length) + 1,
+                plans: [enrichedPlan, ...existing.filter((p) => p.id !== enrichedPlan.id)],
+              };
+            }
+          );
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
 
       if (options?.onSuccess) {
         options.onSuccess(data);

@@ -99,14 +99,14 @@ if (typeof workbox !== "undefined") {
     })
   );
 
-  /* 5. Navigation & Pages HTML -> NetworkFirst avec repli vers /offline */
+  /* 5. Navigation & Pages HTML -> NetworkFirst silencieux (jamais d'API/RSC en cache) */
   const networkFirstPages = new workbox.strategies.NetworkFirst({
     cacheName: CACHE_NAMES.pages,
-    networkTimeoutSeconds: 4,
+    networkTimeoutSeconds: 3,
     plugins: [
       new workbox.expiration.ExpirationPlugin({
         maxEntries: 30,
-        maxAgeSeconds: 7 * 24 * 60 * 60,
+        maxAgeSeconds: 24 * 60 * 60,
       }),
     ],
   });
@@ -115,7 +115,8 @@ if (typeof workbox !== "undefined") {
     ({ request, url }) =>
       request.mode === "navigate" &&
       !url.pathname.startsWith("/__clerk") &&
-      !url.pathname.startsWith("/api/"),
+      !url.pathname.startsWith("/api/") &&
+      !url.searchParams.has("_rsc"),
     async (params) => {
       try {
         const response = await networkFirstPages.handle(params);

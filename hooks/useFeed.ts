@@ -23,6 +23,8 @@ export function useFeed() {
       return extractPlansArray(data);
     },
     enabled: IS_MOCK_MODE || isLoaded,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 15,
+    refetchInterval: IS_MOCK_MODE ? false : 1000 * 30,
+    refetchIntervalInBackground: false,
   });
 }

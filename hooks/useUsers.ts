@@ -32,7 +32,7 @@ export function usePublicUser(userId?: string | null) {
       return normalizePublicUser(unwrapApiData(data));
     },
     enabled: Boolean(userId) && (IS_MOCK_MODE || isLoaded),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 30,
   });
 }
 
@@ -53,6 +53,11 @@ export function useFollowUser(userId: string) {
       if (!userId) return;
       await queryClient.cancelQueries({ queryKey: queryKeys.users.profile(userId) });
       const prev = queryClient.getQueryData<PublicUserProfile>(queryKeys.users.profile(userId));
+      const meId = useStore.getState().currentUser?.id;
+      const prevMe = meId
+        ? queryClient.getQueryData<PublicUserProfile>(queryKeys.users.profile(meId))
+        : undefined;
+
       if (prev) {
         const nextFollow = !prev.is_following;
         queryClient.setQueryData<PublicUserProfile>(queryKeys.users.profile(userId), {
@@ -60,20 +65,33 @@ export function useFollowUser(userId: string) {
           is_following: nextFollow,
           followers_count: Math.max(0, (prev.followers_count ?? 0) + (nextFollow ? 1 : -1)),
         });
+        if (prevMe && meId) {
+          queryClient.setQueryData<PublicUserProfile>(queryKeys.users.profile(meId), {
+            ...prevMe,
+            following_count: Math.max(0, (prevMe.following_count ?? 0) + (nextFollow ? 1 : -1)),
+          });
+        }
       }
-      return { prev };
+      return { prev, prevMe, meId };
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.prev && userId) {
         queryClient.setQueryData(queryKeys.users.profile(userId), ctx.prev);
       }
+      if (ctx?.prevMe && ctx.meId) {
+        queryClient.setQueryData(queryKeys.users.profile(ctx.meId), ctx.prevMe);
+      }
       toast.error("Impossible de modifier l'abonnement.");
     },
     onSettled: () => {
       if (userId) {
-        queryClient.invalidateQueries({ queryKey: queryKeys.users.profile(userId) });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.users.profile(userId),
+          refetchType: "all",
+        });
       }
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "all" });
     },
   });
 }
@@ -94,7 +112,6 @@ export function useMyFavorites() {
       return favPlans;
     },
     enabled: IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn)),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 30,
   });
 }
-

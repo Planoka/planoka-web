@@ -1,13 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 
-/** Enregistre le Service Worker /sw.js en production et gère la détection de mises à jour. */
+/** Enregistre le Service Worker /sw.js en production et met à jour silencieusement en arrière-plan. */
 export function ServiceWorkerRegister() {
-  const t = useTranslations("pwa");
-
   useEffect(() => {
     if (
       typeof window === "undefined" ||
@@ -17,41 +13,37 @@ export function ServiceWorkerRegister() {
       return;
     }
 
+    let registrationRef: ServiceWorkerRegistration | null = null;
+
     const registerSw = () => {
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/" })
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((registration) => {
-          registration.onupdatefound = () => {
-            const installingWorker = registration.installing;
-            if (!installingWorker) return;
-            installingWorker.onstatechange = () => {
-              if (
-                installingWorker.state === "installed" &&
-                navigator.serviceWorker.controller
-              ) {
-                toast.info(t("updateReady"), {
-                  action: {
-                    label: t("updateReload"),
-                    onClick: () => window.location.reload(),
-                  },
-                });
-              }
-            };
-          };
+          registrationRef = registration;
         })
         .catch((error) => {
           console.error("[PWA] Service Worker registration error:", error);
         });
     };
 
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        registrationRef?.update().catch(() => {});
+      }
+    };
+
     if (document.readyState === "complete") {
       registerSw();
     } else {
       window.addEventListener("load", registerSw, { once: true });
-      return () => window.removeEventListener("load", registerSw);
     }
-  }, [t]);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.removeEventListener("load", registerSw);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
 
   return null;
 }
-

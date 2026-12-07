@@ -6,7 +6,7 @@ import { IS_MOCK_MODE, unwrapApiData, usersApi } from "@/lib/api";
 import { normalizeUser } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
-import type { UpdateProfilePayload, User } from "@/types";
+import type { Plan, PublicUserProfile, UpdateProfilePayload, User } from "@/types";
 
 export function useCurrentUser() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -24,7 +24,7 @@ export function useCurrentUser() {
       return user;
     },
     enabled: isLoaded && Boolean(isSignedIn),
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30,
   });
 }
 
@@ -42,15 +42,26 @@ export function useUpdateProfile() {
       return normalizeUser(unwrapApiData(data));
     },
     onSuccess: (updatedUser) => {
-      if (updatedUser) {
+      if (updatedUser && updatedUser.id) {
         setCurrentUser(updatedUser);
         queryClient.setQueryData(queryKeys.auth.me, updatedUser);
+        queryClient.setQueryData<PublicUserProfile>(
+          queryKeys.users.profile(updatedUser.id),
+          (old) => (old ? { ...old, ...updatedUser } : old)
+        );
+        const patchAuthor = (list: Plan[] | undefined) =>
+          Array.isArray(list)
+            ? list.map((p) => (p.user_id === updatedUser.id ? { ...p, author: updatedUser } : p))
+            : list;
+        queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, patchAuthor);
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.top, patchAuthor);
+        queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, patchAuthor);
       }
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
     },
   });
 }
@@ -68,9 +79,8 @@ export function useUpdateInterests() {
       return unwrapApiData(data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
     },
   });
 }
-

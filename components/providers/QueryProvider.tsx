@@ -10,14 +10,21 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 1000 * 60 * 5,
+            staleTime: 1000 * 15,
             gcTime: 1000 * 60 * 30,
-            refetchOnWindowFocus: false,
-            refetchOnReconnect: false,
-            retry: 1,
+            refetchOnMount: true,
+            refetchOnWindowFocus: true,
+            refetchOnReconnect: true,
+            retry: (failureCount, error: unknown) => {
+              const status = (error as { response?: { status?: number } })?.response?.status;
+              if (status && status >= 400 && status < 500 && status !== 429) {
+                return false;
+              }
+              return failureCount < 1;
+            },
           },
         },
-      }),
+      })
   );
 
   return (
