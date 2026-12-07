@@ -2,19 +2,25 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { DiscoverFeed } from "@/components/explore/DiscoverFeed";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
 import { usePlans } from "@/hooks/usePlans";
 
 export default function DiscoverPage() {
   const router = useRouter();
-  const { data: plans = [] } = usePlans();
+  const { data: plans = [], isLoading } = usePlans();
   const [selectedCategory, setSelectedCategory] = useState("all");
 
   const filteredPlans = useMemo(() => {
     const withMedia = plans.filter((p) => p.image_url || p.video_url);
     if (selectedCategory === "all") return withMedia;
-    return withMedia.filter((p) => p.categorie_id === selectedCategory);
+    return withMedia.filter(
+      (p) =>
+        p.categorie_id === selectedCategory ||
+        p.category?.id === selectedCategory ||
+        p.categories?.some((c) => c.id === selectedCategory)
+    );
   }, [plans, selectedCategory]);
 
   return (
@@ -28,7 +34,13 @@ export default function DiscoverPage() {
         />
       </div>
 
-      <DiscoverFeed plans={filteredPlans} onBack={() => router.back()} />
+      {isLoading && filteredPlans.length === 0 ? (
+        <div className="flex h-full w-full items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
+        </div>
+      ) : (
+        <DiscoverFeed plans={filteredPlans} onBack={() => router.back()} />
+      )}
     </div>
   );
 }

@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
-import { MapPin, Zap, MessageCircle, X, ArrowRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { MapPin, Heart, MessageCircle, X, ArrowRight } from "lucide-react";
+import { cn, getCloudinaryVideoPoster } from "@/lib/utils";
 import { useCategories } from "@/hooks/useCategories";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import type { Plan } from "@/types";
@@ -53,27 +53,27 @@ export function PlanBottomSheet({
           </button>
 
           <div className="flex gap-4 p-4">
-            {/* Image */}
+            {/* Image / Video poster */}
             <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl">
-              {plan.image_url ? (
-                <Image
-                  src={plan.image_url}
-                  alt={plan.titre}
-                  fill
-                  className="object-cover"
-                  sizes="96px"
-                />
-              ) : (
-                <div
-                  className="flex h-full w-full items-center justify-center"
-                  style={{ backgroundColor: `${cat?.color ?? "#E8610A"}20` }}
-                >
-                  <MapPin
-                    size={28}
-                    style={{ color: cat?.color ?? "#E8610A" }}
+              {(() => {
+                const thumbUrl = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+                return thumbUrl ? (
+                  <Image
+                    src={thumbUrl}
+                    alt={plan.titre}
+                    fill
+                    className="object-cover"
+                    sizes="96px"
                   />
-                </div>
-              )}
+                ) : (
+                  <div
+                    className="flex h-full w-full items-center justify-center"
+                    style={{ backgroundColor: `${cat?.color ?? "#E8610A"}20` }}
+                  >
+                    <MapPin size={28} style={{ color: cat?.color ?? "#E8610A" }} />
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Info */}
@@ -87,7 +87,7 @@ export function PlanBottomSheet({
               </div>
               <div className="mt-2 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
                 <span className="flex items-center gap-1">
-                  <Zap size={12} className="text-[var(--color-primary)]" />
+                  <Heart size={12} className="text-red-500" />
                   {plan.boosts_count} {boostsLabel}
                 </span>
                 <span className="flex items-center gap-1">

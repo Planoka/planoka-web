@@ -45,7 +45,13 @@ import { IS_MOCK_MODE } from "@/lib/api";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/validations/plan";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/store/useStore";
 import type { Comment } from "@/types";
@@ -757,7 +763,7 @@ export default function PlanDetailPage() {
           {showHeroMenu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowHeroMenu(false)} />
-              <div className="absolute right-0 top-12 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
+              <div className="absolute top-12 right-0 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -834,9 +840,9 @@ export default function PlanDetailPage() {
         className="relative z-10 -mt-6 rounded-t-3xl bg-[var(--color-bg-card)] pt-10 shadow-xl"
         style={{ minHeight: "calc(100vh - min(56vw, 520px) - 90px)" }}
       >
-        <div className="absolute left-5 top-0 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
+        <div className="absolute top-0 left-5 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
           <span
-            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-primary)] shadow-sm"
+            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold tracking-wider text-[var(--color-text-primary)] uppercase shadow-sm"
             style={{ borderColor: cat!.color, color: cat!.color }}
           >
             <CategoryIcon size={12} strokeWidth={2.5} />
@@ -844,7 +850,6 @@ export default function PlanDetailPage() {
           </span>
         </div>
         <div className="mx-auto max-w-2xl px-5 pb-16">
-
           {/* Title + location */}
           <div className="mb-6">
             <h1 className="text-2xl leading-tight font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
@@ -893,7 +898,7 @@ export default function PlanDetailPage() {
               onClick={handleFavorite}
               whileTap={{ scale: 0.95 }}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition-all border",
+                "flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold transition-all",
                 favorited
                   ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
                   : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]"
@@ -960,7 +965,8 @@ export default function PlanDetailPage() {
           {/* COMMENTS SECTION */}
           <section id="comments" className="mb-6">
             <h2 className="mb-4 text-lg font-bold text-[var(--color-text-primary)]">
-              {t("comments")} <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
+              {t("comments")}{" "}
+              <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
             </h2>
 
             {/* Comments list */}

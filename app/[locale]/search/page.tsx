@@ -2,9 +2,11 @@
 
 import { useState, useCallback, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, X, Loader2 } from "lucide-react";
+import { Search, X, Loader2, Crosshair, Flame } from "lucide-react";
+import { toast } from "sonner";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
 import { PlanBottomSheet } from "@/components/explore/PlanBottomSheet";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
@@ -18,7 +20,7 @@ const ExploreMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[var(--color-bg-primary)]">
+      <div className="flex h-full w-full items-center justify-center bg-[var(--color-bg-page)]">
         <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
       </div>
     ),
@@ -27,6 +29,7 @@ const ExploreMap = dynamic(
 
 export default function ExplorePage() {
   const t = useTranslations("explore");
+  const locale = useLocale();
 
   /* ── State ── */
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -55,18 +58,45 @@ export default function ExplorePage() {
       : mapPlans.length > 0
         ? mapPlans
         : fallbackPlans;
-  const userPosition: [number, number] | null = null;
+  const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
+  const [locating, setLocating] = useState(false);
   const [flyTo, setFlyTo] = useState<[number, number] | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof window === "undefined" ? true : window.navigator.onLine
   );
+
+  const handleLocateMe = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error("La géolocalisation n'est pas supportée.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        setUserPosition(coords);
+        setFlyTo(coords);
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        toast.error("Impossible d'obtenir votre position.");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }, []);
 
   /* ── Filtered plans ── */
   const filteredPlans = useMemo(() => {
     let plans = allPlans.filter((p) => p.latitude != null && p.longitude != null);
 
     if (selectedCategory !== "all") {
-      plans = plans.filter((p) => p.categorie_id === selectedCategory);
+      plans = plans.filter(
+        (p) =>
+          p.categorie_id === selectedCategory ||
+          p.category?.id === selectedCategory ||
+          p.categories?.some((c) => c.id === selectedCategory)
+      );
     }
 
     if (searchQuery.trim()) {
@@ -222,16 +252,26 @@ export default function ExplorePage() {
         </div>
       )}
 
-      {/* ═══ Discover Button (commenté temporairement) ═══ */}
-      {/* 
-      <Link
-        href={`/${locale}/search/discover`}
-        className="absolute bottom-28 left-4 z-[1100] flex items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 py-3 text-sm font-bold text-white shadow-xl transition-all hover:brightness-110 active:scale-95 md:bottom-8"
-      >
-        <Flame size={18} className="fill-white" />
-        {t("discover")}
-      </Link>
-      */}
+      {/* ═══ Discover TikTok Feed + My Location Buttons ═══ */}
+      <div className="pointer-events-none absolute right-4 bottom-6 left-4 z-[999] flex items-center justify-between">
+        <Link
+          href={`/${locale}/search/discover`}
+          className="pointer-events-auto flex items-center gap-2 rounded-full bg-[var(--color-primary)] px-4 py-2.5 text-sm font-bold text-white shadow-xl transition-all hover:brightness-110 active:scale-95"
+        >
+          <Flame size={16} className="fill-white" />
+          {t("discover")}
+        </Link>
+
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          disabled={locating}
+          aria-label={t("myLocation")}
+          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-bg-card)] text-[var(--color-primary)] shadow-xl transition-all hover:scale-105 active:scale-95 disabled:opacity-60"
+        >
+          {locating ? <Loader2 size={18} className="animate-spin" /> : <Crosshair size={18} />}
+        </button>
+      </div>
 
       {/* ═══ Plan Bottom Sheet ═══ */}
       <PlanBottomSheet

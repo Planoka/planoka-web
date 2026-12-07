@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLocale } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import { Cookie, Settings, X, Check, Shield, BarChart3, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,33 +15,50 @@ type CookiePrefs = {
 };
 
 const COOKIE_CATEGORIES = [
-  {
-    key: "essential" as const,
-    icon: Shield,
-    required: true,
-    color: "#059669",
-  },
-  {
-    key: "analytics" as const,
-    icon: BarChart3,
-    required: false,
-    color: "#2563EB",
-  },
-  {
-    key: "marketing" as const,
-    icon: Target,
-    required: false,
-    color: "#DC2626",
-  },
-  {
-    key: "personalization" as const,
-    icon: Settings,
-    required: false,
-    color: "#7C3AED",
-  },
+  { key: "essential" as const, icon: Shield, required: true, color: "#059669" },
+  { key: "analytics" as const, icon: BarChart3, required: false, color: "#2563EB" },
+  { key: "marketing" as const, icon: Target, required: false, color: "#DC2626" },
+  { key: "personalization" as const, icon: Settings, required: false, color: "#7C3AED" },
 ] as const;
 
+const COPY = {
+  fr: {
+    title: "Préférences de cookies",
+    desc: "Nous utilisons des cookies pour améliorer votre expérience.",
+    required: "REQUIS",
+    customize: "Personnaliser",
+    hide: "Masquer",
+    save: "Enregistrer",
+    acceptAll: "Tout accepter",
+    rejectOptional: "Refuser les optionnels",
+    cats: {
+      essential: { label: "Essentiels", desc: "Nécessaires au fonctionnement" },
+      analytics: { label: "Analytiques", desc: "Mesure d'audience anonyme" },
+      marketing: { label: "Marketing", desc: "Publicités personnalisées" },
+      personalization: { label: "Personnalisation", desc: "Contenus adaptés à vos goûts" },
+    },
+  },
+  en: {
+    title: "Cookie preferences",
+    desc: "We use cookies to improve your experience on Planoka.",
+    required: "REQUIRED",
+    customize: "Customize",
+    hide: "Hide",
+    save: "Save",
+    acceptAll: "Accept all",
+    rejectOptional: "Reject optional",
+    cats: {
+      essential: { label: "Essential", desc: "Necessary for core functionality" },
+      analytics: { label: "Analytics", desc: "Anonymous usage measurement" },
+      marketing: { label: "Marketing", desc: "Personalized promotions" },
+      personalization: { label: "Personalization", desc: "Content tailored to your interests" },
+    },
+  },
+};
+
 export function CookieConsent() {
+  const locale = useLocale();
+  const copy = locale === "en" ? COPY.en : COPY.fr;
   const [showBanner, setShowBanner] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [prefs, setPrefs] = useState<CookiePrefs>({
@@ -53,13 +71,15 @@ export function CookieConsent() {
   useEffect(() => {
     const saved = localStorage.getItem("planoka-cookies");
     if (!saved) {
-      setTimeout(() => setShowBanner(true), 1500);
+      const timer = setTimeout(() => setShowBanner(true), 1500);
+      return () => clearTimeout(timer);
     }
   }, []);
 
   const handleAcceptAll = () => {
-    setPrefs({ essential: true, analytics: true, marketing: true, personalization: true });
-    localStorage.setItem("planoka-cookies", JSON.stringify({ essential: true, analytics: true, marketing: true, personalization: true }));
+    const next = { essential: true, analytics: true, marketing: true, personalization: true };
+    setPrefs(next);
+    localStorage.setItem("planoka-cookies", JSON.stringify(next));
     setShowBanner(false);
     setShowDetails(false);
   };
@@ -71,8 +91,9 @@ export function CookieConsent() {
   };
 
   const handleRejectOptional = () => {
-    setPrefs({ essential: true, analytics: false, marketing: false, personalization: false });
-    localStorage.setItem("planoka-cookies", JSON.stringify({ essential: true, analytics: false, marketing: false, personalization: false }));
+    const next = { essential: true, analytics: false, marketing: false, personalization: false };
+    setPrefs(next);
+    localStorage.setItem("planoka-cookies", JSON.stringify(next));
     setShowBanner(false);
     setShowDetails(false);
   };
@@ -81,7 +102,6 @@ export function CookieConsent() {
     <AnimatePresence>
       {showBanner && (
         <>
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -90,27 +110,23 @@ export function CookieConsent() {
             onClick={handleRejectOptional}
           />
 
-          {/* Banner */}
           <motion.div
             initial={{ opacity: 0, y: 100, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 100, scale: 0.95 }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="fixed bottom-4 left-4 right-4 z-[101] mx-auto max-w-lg sm:left-4 sm:right-auto sm:bottom-4"
+            className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-[101] mx-auto max-w-lg sm:right-auto sm:bottom-4 sm:left-4"
           >
             <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5 shadow-2xl">
-              {/* Header */}
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-primary-hover)]">
                   <Cookie className="h-5 w-5 text-white" />
                 </div>
                 <div className="flex-1">
                   <h3 className="text-base font-bold text-[var(--color-text-primary)]">
-                    Préférences de cookies
+                    {copy.title}
                   </h3>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                    Nous utilisons des cookies pour améliorer votre expérience.
-                  </p>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{copy.desc}</p>
                 </div>
                 <Button
                   variant="ghost"
@@ -122,7 +138,6 @@ export function CookieConsent() {
                 </Button>
               </div>
 
-              {/* Details Panel */}
               <AnimatePresence>
                 {showDetails && (
                   <motion.div
@@ -147,25 +162,20 @@ export function CookieConsent() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                                {cat.key === "essential" && "Essentiels"}
-                                {cat.key === "analytics" && "Analytiques"}
-                                {cat.key === "marketing" && "Marketing"}
-                                {cat.key === "personalization" && "Personnalisation"}
+                                {copy.cats[cat.key].label}
                               </span>
                               {cat.required && (
                                 <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--color-success)]">
-                                  REQUIS
+                                  {copy.required}
                                 </span>
                               )}
                             </div>
                             <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)]">
-                              {cat.key === "essential" && "Nécessaires au fonctionnement"}
-                              {cat.key === "analytics" && "Mesure d'audience anonyme"}
-                              {cat.key === "marketing" && "Publicités personnalisées"}
-                              {cat.key === "personalization" && "Contenus adaptés à vos goûts"}
+                              {copy.cats[cat.key].desc}
                             </p>
                           </div>
                           <button
+                            type="button"
                             disabled={cat.required}
                             onClick={() => {
                               if (!cat.required) {
@@ -177,7 +187,7 @@ export function CookieConsent() {
                               prefs[cat.key]
                                 ? "bg-[var(--color-primary)]"
                                 : "bg-[var(--color-bg-surface)]",
-                              cat.required && "opacity-60 cursor-not-allowed"
+                              cat.required && "cursor-not-allowed opacity-60"
                             )}
                           >
                             <motion.div
@@ -193,7 +203,6 @@ export function CookieConsent() {
                 )}
               </AnimatePresence>
 
-              {/* Actions */}
               <div className="mt-4 flex flex-col gap-2">
                 <div className="flex gap-2">
                   <Button
@@ -203,7 +212,7 @@ export function CookieConsent() {
                     onClick={() => setShowDetails(!showDetails)}
                   >
                     <Settings className="mr-1.5 h-3.5 w-3.5" />
-                    {showDetails ? "Masquer" : "Personnaliser"}
+                    {showDetails ? copy.hide : copy.customize}
                   </Button>
                   <Button
                     size="sm"
@@ -211,7 +220,7 @@ export function CookieConsent() {
                     onClick={showDetails ? handleSavePrefs : handleAcceptAll}
                   >
                     <Check className="mr-1.5 h-3.5 w-3.5" />
-                    {showDetails ? "Enregistrer" : "Tout accepter"}
+                    {showDetails ? copy.save : copy.acceptAll}
                   </Button>
                 </div>
                 {!showDetails && (
@@ -221,7 +230,7 @@ export function CookieConsent() {
                     className="text-xs text-[var(--color-text-tertiary)]"
                     onClick={handleRejectOptional}
                   >
-                    Refuser les optionnels
+                    {copy.rejectOptional}
                   </Button>
                 )}
               </div>

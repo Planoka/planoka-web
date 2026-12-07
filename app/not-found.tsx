@@ -8,18 +8,17 @@ import { Footer } from "@/components/layout/Footer";
 export default async function NotFound() {
   const locale = await getLocale();
   const t = await getTranslations("notFound");
+  const tNav = await getTranslations("nav");
   const messages = await getMessages();
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4 text-center">
-        {/* Decorative blobs */}
         <div className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -top-40 -left-40 h-80 w-80 rounded-full bg-[var(--color-primary)]/5 blur-3xl" />
           <div className="absolute -right-40 -bottom-40 h-80 w-80 rounded-full bg-[var(--color-primary)]/5 blur-3xl" />
         </div>
 
-        {/* 404 Number */}
         <div className="relative">
           <h1 className="text-[120px] leading-none font-black text-[var(--color-primary)]/10 sm:text-[180px]">
             404
@@ -36,7 +35,6 @@ export default async function NotFound() {
           </div>
         </div>
 
-        {/* Text */}
         <div className="z-10 mt-4">
           <h2 className="text-2xl font-bold text-[var(--color-text-primary)] sm:text-3xl">
             {t("title")}
@@ -46,23 +44,23 @@ export default async function NotFound() {
           </p>
         </div>
 
-        {/* Action buttons */}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Link href={`/${locale}`}>
-            <button className="flex items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-8 py-3.5 text-sm font-semibold text-white shadow-[var(--color-primary)]/25 shadow-lg transition-all hover:brightness-90 active:scale-95">
-              <Home className="h-4 w-4" />
-              {t("backHome")}
-            </button>
+          <Link
+            href={`/${locale}`}
+            className="flex items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-8 py-3.5 text-sm font-semibold text-white shadow-[var(--color-primary)]/25 shadow-lg transition-all hover:brightness-90 active:scale-95"
+          >
+            <Home className="h-4 w-4" />
+            {t("backHome")}
           </Link>
-          <Link href={`/${locale}/plans`}>
-            <button className="flex items-center justify-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-8 py-3.5 text-sm font-semibold text-[var(--color-text-primary)] transition-all hover:border-[var(--color-primary)]/30 hover:shadow-md active:scale-95">
-              <Search className="h-4 w-4" />
-              Explorer les plans
-            </button>
+          <Link
+            href={`/${locale}/plans`}
+            className="flex items-center justify-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-8 py-3.5 text-sm font-semibold text-[var(--color-text-primary)] transition-all hover:border-[var(--color-primary)]/30 hover:shadow-md active:scale-95"
+          >
+            <Search className="h-4 w-4" />
+            {tNav("explore")}
           </Link>
         </div>
 
-        {/* Floating decorative elements */}
         <div className="pointer-events-none absolute bottom-10 left-10 hidden sm:block">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-primary-light)] shadow-sm">
             <Sparkles className="h-6 w-6 text-[var(--color-primary)]" />

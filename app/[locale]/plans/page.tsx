@@ -9,6 +9,7 @@ import { CategoryPills } from "@/components/feed/CategoryPills";
 import { PlanCard } from "@/components/plans/PlanCard";
 import { usePlans } from "@/hooks/usePlans";
 import { useGlobalSearch } from "@/hooks/useSearch";
+import { useDebounce } from "@/hooks/useDebounce";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { cn } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
@@ -27,8 +28,9 @@ export default function PlansPage() {
 
   const categoryId = selectedCategory;
 
-  const { data: plans = [], isLoading } = usePlans(categoryId);
-  const isSearching = searchQuery.trim().length >= 2;
+  const { data: plans = [], isLoading, isError, refetch } = usePlans(categoryId);
+  const debouncedQuery = useDebounce(searchQuery.trim(), 350);
+  const isSearching = debouncedQuery.length >= 2;
   const { data: searchResults, isFetching: isSearchingApi } = useGlobalSearch(searchQuery);
 
   const filteredAndSortedPlans = useMemo(() => {
@@ -36,7 +38,10 @@ export default function PlansPage() {
 
     if (selectedCategory) {
       result = result.filter(
-        (p) => p.categorie_id === selectedCategory || p.category?.id === selectedCategory
+        (p) =>
+          p.categorie_id === selectedCategory ||
+          p.category?.id === selectedCategory ||
+          p.categories?.some((c) => c.id === selectedCategory)
       );
     }
 
@@ -92,7 +97,7 @@ export default function PlansPage() {
   }, [hasMore, visibleCount]);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-page)] pt-20 pb-24 sm:pt-24 sm:pb-0">
+    <div className="min-h-screen bg-[var(--color-bg-page)] pt-6 pb-8 sm:pt-8 sm:pb-0">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-4">
@@ -193,6 +198,19 @@ export default function PlansPage() {
               />
             ))}
           </div>
+        ) : isError && !isSearching ? (
+          <EmptyStateCard
+            title={locale === "en" ? "Unable to load plans" : "Impossible de charger les plans"}
+            description={
+              locale === "en"
+                ? "Please check your connection and try again."
+                : "Vérifiez votre connexion et réessayez."
+            }
+            imageSrc="/images/mascot-offline.png"
+            imageAlt="Mascotte Planoka"
+            actionLabel={locale === "en" ? "Retry" : "Réessayer"}
+            onAction={() => refetch()}
+          />
         ) : visiblePlans.length > 0 ? (
           <>
             <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">

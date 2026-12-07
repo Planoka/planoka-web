@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,7 +43,19 @@ export function LandingPageClient() {
   const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [heroSearch, setHeroSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const { isSignedIn } = useUser();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const { data: allPlans = [] } = usePlans();
   const { data: feedPlans = [] } = useFeed();
@@ -60,7 +72,8 @@ export function LandingPageClient() {
       (p) =>
         p.categorie_id === selectedCategory ||
         p.category?.id === selectedCategory ||
-        p.category?.slug === selectedCategory
+        p.category?.slug === selectedCategory ||
+        p.categories?.some((c) => c.id === selectedCategory)
     );
   }, [selectedCategory, allPlans]);
 
@@ -129,6 +142,7 @@ export function LandingPageClient() {
               >
                 <Search className="h-5 w-5 text-[var(--color-text-tertiary)]" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={heroSearch}
                   onChange={(e) => setHeroSearch(e.target.value)}
