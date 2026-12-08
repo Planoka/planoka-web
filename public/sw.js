@@ -16,19 +16,28 @@ const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Planoka — Hors ligne</title>
   <style>
-    body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#f5f0e8;color:#0f0f0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px;text-align:center}
-    .card{max-width:360px}
-    h1{font-size:1.35rem;margin:0 0 8px}
-    p{font-size:.95rem;color:#3d3d3d;margin:0 0 20px}
-    button{background:#e8610a;color:#fff;border:0;border-radius:9999px;padding:12px 24px;font-weight:600;cursor:pointer}
+    body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:#f5f0e8;color:#0f0f0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    header{height:64px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid #e8e8e8;background:rgba(255,255,255,.9)}
+    main{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+    .card{max-width:380px}
+    .mascot{width:150px;height:150px;object-fit:contain;margin:0 auto 12px;display:block}
+    h1{font-size:1.4rem;margin:0 0 8px}
+    p{font-size:.95rem;color:#3d3d3d;margin:0 0 22px;line-height:1.5}
+    button{background:#e8610a;color:#fff;border:0;border-radius:9999px;padding:12px 26px;font-weight:600;cursor:pointer}
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Vous êtes hors ligne</h1>
-    <p>Vérifiez votre connexion internet pour explorer les derniers bons plans sur Planoka.</p>
-    <button onclick="window.location.reload()">Réessayer</button>
-  </div>
+  <header>
+    <img src="/icons/logo.png" alt="Planoka" style="height:28px;width:auto" />
+  </header>
+  <main>
+    <div class="card">
+      <img src="/images/mascot-offline.png" alt="Planoka" class="mascot" />
+      <h1>Vous êtes hors ligne</h1>
+      <p>Vérifiez votre connexion internet pour explorer les derniers bons plans sur Planoka.</p>
+      <button onclick="window.location.reload()">Réessayer</button>
+    </div>
+  </main>
 </body>
 </html>`;
 
@@ -38,26 +47,43 @@ if (typeof workbox !== "undefined") {
   workbox.core.clientsClaim();
 
   const CACHE_NAMES = {
-    static: "planoka-static-v1",
-    images: "planoka-images-v1",
-    tiles: "planoka-map-tiles-v1",
-    pages: "planoka-pages-v1",
+    static: "planoka-static-v2",
+    images: "planoka-images-v2",
+    tiles: "planoka-map-tiles-v2",
   };
+
+  /* Purge les anciens caches (ex: planoka-pages-v1, planoka-static-v1) pour éviter les ChunkLoadError */
+  self.addEventListener("activate", (event) => {
+    const validCaches = Object.values(CACHE_NAMES);
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("planoka-") && !validCaches.includes(key))
+            .map((key) => caches.delete(key))
+        )
+      )
+    );
+  });
 
   /* 1. Pré-cache des assets critiques hors-ligne (sans HTML SSR dynamique figé) */
   workbox.precaching.precacheAndRoute([
-    { url: "/images/mascot-offline.png", revision: "1.0.1" },
-    { url: "/icons/icon-192x192.png", revision: "1.0.1" },
+    { url: "/images/mascot-offline.png", revision: "1.0.2" },
+    { url: "/icons/icon-192x192.png", revision: "1.0.2" },
+    { url: "/icons/logo.png", revision: "1.0.2" },
   ]);
 
-  /* 2. Assets statiques Next.js (/_next/static/...) -> StaleWhileRevalidate */
+  /* 2. Assets statiques Next.js (/_next/static/...) -> CacheFirst (noms déjà hashés de façon unique) */
   workbox.routing.registerRoute(
     ({ url }) => url.pathname.startsWith("/_next/static/"),
-    new workbox.strategies.StaleWhileRevalidate({
+    new workbox.strategies.CacheFirst({
       cacheName: CACHE_NAMES.static,
       plugins: [
+        new workbox.cacheableResponse.CacheableResponsePlugin({
+          statuses: [0, 200],
+        }),
         new workbox.expiration.ExpirationPlugin({
-          maxEntries: 120,
+          maxEntries: 150,
           maxAgeSeconds: 30 * 24 * 60 * 60,
         }),
       ],
@@ -101,43 +127,22 @@ if (typeof workbox !== "undefined") {
     })
   );
 
-  /* 5. Navigation & Pages HTML -> NetworkFirst silencieux sans timeout agressif 3G/4G */
-  const networkFirstPages = new workbox.strategies.NetworkFirst({
-    cacheName: CACHE_NAMES.pages,
-    plugins: [
-      new workbox.expiration.ExpirationPlugin({
-        maxEntries: 30,
-        maxAgeSeconds: 24 * 60 * 60,
-      }),
-    ],
-  });
-
+  /* 5. Navigation & Pages HTML -> Réseau direct (évite de servir un ancien HTML avec chunks 404) + Repli hors-ligne */
   workbox.routing.registerRoute(
     ({ request, url }) =>
       request.mode === "navigate" &&
       !url.pathname.startsWith("/__clerk") &&
       !url.pathname.startsWith("/api/") &&
       !url.searchParams.has("_rsc"),
-    async (params) => {
+    async ({ request }) => {
       try {
-        const response = await networkFirstPages.handle(params);
-        if (response) return response;
+        return await fetch(request);
       } catch {
-        // Repli offline ci-dessous
+        return new Response(OFFLINE_FALLBACK_HTML, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
       }
-
-      const reqUrl = new URL(params.request.url);
-      const offlineUrl = reqUrl.pathname.startsWith("/en") ? "/en/offline" : "/fr/offline";
-      const cachedOffline =
-        (await workbox.precaching.matchPrecache(offlineUrl)) ||
-        (await caches.match(offlineUrl));
-
-      if (cachedOffline) return cachedOffline;
-
-      return new Response(OFFLINE_FALLBACK_HTML, {
-        status: 200,
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      });
     }
   );
 } else {
