@@ -36,7 +36,7 @@ export default function DiscoverPage() {
   return (
     <div className="relative h-dvh w-full bg-black">
       {/* Category filters overlay */}
-      <div className="absolute top-[calc(env(safe-area-inset-top)+4rem)] right-0 left-0 z-40 md:top-4 md:px-16">
+      <div className="absolute top-[calc(env(safe-area-inset-top)+4rem)] right-0 left-0 z-40 md:top-6 md:right-auto md:left-1/2 md:w-full md:max-w-[440px] md:-translate-x-1/2 md:px-2">
         <CategoryFilter
           selected={selectedCategory}
           onSelect={setSelectedCategory}

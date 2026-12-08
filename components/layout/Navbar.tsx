@@ -4,15 +4,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, Search, ArrowLeft, Bell, User } from "lucide-react";
+import { Plus, ArrowLeft, Bell, User } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
-import { LanguageToggle } from "@/components/common/LanguageToggle";
 import { Button } from "@/components/ui/button";
 import { getClerkPaths } from "@/lib/clerk-paths";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store/useStore";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const navLinks = [
   { key: "home", href: "/" },
@@ -30,6 +28,9 @@ export function Navbar() {
   const homeDestination = isSignedIn ? `/${locale}/plans` : `/${locale}`;
   const unreadCount = useStore((s) => s.unreadNotificationsCount);
   const initNotifications = useStore((s) => s.initNotifications);
+  const [pendingNav, setPendingNav] = useState<{ from: string; href: string } | null>(null);
+  const activePendingHref =
+    pendingNav && pendingNav.from === pathname ? pendingNav.href : null;
 
   useEffect(() => {
     initNotifications();
@@ -94,27 +95,36 @@ export function Navbar() {
         {/* Desktop nav */}
         <nav className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => {
-            const isActive = link.href === "/"
+            const href = link.href === "/" ? homeDestination : `/${locale}${link.href}`;
+            const isCurrentPath = link.href === "/"
               ? pathname === `/${locale}` ||
                 pathname === `/${locale}/` ||
                 pathname === `/${locale}/plans` ||
                 pathname === `/${locale}/plans/`
               : pathname.startsWith(`/${locale}${link.href}`);
-            const href = link.href === "/" ? homeDestination : `/${locale}${link.href}`;
+            const isActive = activePendingHref
+              ? activePendingHref === href
+              : isCurrentPath;
             return (
               <Link
                 key={link.key}
                 href={href}
+                prefetch={true}
+                onClick={() => {
+                  if (!isCurrentPath) {
+                    setPendingNav({ from: pathname, href });
+                  }
+                }}
                 className={cn(
-                  "relative rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                  "relative rounded-full px-4 py-2 text-sm font-medium transition-all active:scale-95",
                   isActive
-                    ? "text-[var(--color-primary)]"
+                    ? "text-[var(--color-primary)] font-semibold"
                     : "text-[var(--color-text-secondary)] hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]",
                 )}
               >
                 {t(link.key)}
                 {isActive && (
-                  <span className="absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-[var(--color-primary)]" />
+                  <span className="absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-[var(--color-primary)] transition-all" />
                 )}
               </Link>
             );
@@ -123,20 +133,17 @@ export function Navbar() {
 
         {/* Right section */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Search toggle */}
-          <Button variant="ghost" size="icon" asChild className="hidden sm:flex" aria-label="Rechercher">
-            <Link href={`/${locale}/plans`}>
-              <Search className="h-4 w-4" />
-            </Link>
-          </Button>
-
-          <LanguageToggle />
-          <ThemeToggle />
-
           <Show when="signed-in">
             <Link
               href={`/${locale}/notifications`}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]"
+              prefetch={true}
+              onClick={() => setPendingNav({ from: pathname, href: `/${locale}/notifications` })}
+              className={cn(
+                "relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-all hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] active:scale-90",
+                (activePendingHref === `/${locale}/notifications` ||
+                  pathname.startsWith(`/${locale}/notifications`)) &&
+                  "bg-[var(--color-primary-light)] text-[var(--color-primary)]"
+              )}
               aria-label="Notifications"
             >
               <Bell className="h-5 w-5" />
@@ -146,6 +153,8 @@ export function Navbar() {
             </Link>
             <Link
               href={`/${locale}/plans/new`}
+              prefetch={true}
+              onClick={() => setPendingNav({ from: pathname, href: `/${locale}/plans/new` })}
               className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition-all hover:brightness-90 active:scale-95"
             >
               <Plus className="h-4 w-4" />

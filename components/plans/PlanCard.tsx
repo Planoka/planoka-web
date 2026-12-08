@@ -20,6 +20,7 @@ import {
   VolumeX,
   Video as VideoIcon,
   Images,
+  Loader2,
 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
@@ -371,15 +372,21 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                           </button>
                           <button
                             type="button"
+                            disabled={deletePlan.isPending}
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
                               setShowMenu(false);
                               deletePlan.mutate(plan.id);
                             }}
-                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10"
+                            className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10 disabled:opacity-50"
                           >
-                            <Trash2 className="h-4 w-4" /> Supprimer
+                            {deletePlan.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}{" "}
+                            Supprimer
                           </button>
                         </>
                       ) : (

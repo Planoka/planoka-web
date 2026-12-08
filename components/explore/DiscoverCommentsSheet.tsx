@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
-import { X, MessageCircle, Send, Trash2, Reply } from "lucide-react";
+import { X, MessageCircle, Send, Trash2, Reply, Loader2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
 import { toast } from "sonner";
@@ -264,9 +264,13 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                 <button
                   type="submit"
                   disabled={!newCommentText.trim() || addComment.isPending}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white disabled:opacity-50"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--color-primary)] text-white transition-transform active:scale-90 disabled:opacity-50"
                 >
-                  <Send size={16} className="ml-1" />
+                  {addComment.isPending ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Send size={16} className="ml-0.5" />
+                  )}
                 </button>
               </form>
             </div>

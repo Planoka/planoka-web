@@ -1,10 +1,12 @@
 "use client";
 
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
+import { NavigationProgressBar } from "@/components/common/NavigationProgressBar";
 
 const HIDE_NAV_PATHS = ["/onboarding"];
 const HIDE_ALL_PATHS = ["/sign-in", "/sign-up", "/profile/settings", "/profile/edit", "/profile/security", "/search/discover"];
@@ -30,11 +32,21 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
   const isHome = pathname === `/${locale}` || pathname === `/${locale}/`;
 
   if (hideAll) {
-    return <main className="flex-1">{children}</main>;
+    return (
+      <>
+        <Suspense fallback={null}>
+          <NavigationProgressBar />
+        </Suspense>
+        <main className="flex-1">{children}</main>
+      </>
+    );
   }
 
   return (
     <>
+      <Suspense fallback={null}>
+        <NavigationProgressBar />
+      </Suspense>
       <Navbar />
       <main
         className={`flex-1 ${

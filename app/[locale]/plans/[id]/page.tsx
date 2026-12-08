@@ -26,6 +26,7 @@ import {
   Trash2,
   Pencil,
   Navigation,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -640,8 +641,8 @@ function PlanDetailContent() {
       {/* HERO — Full-bleed backdrop + centered media (double-tap to like) */}
       <div
         onDoubleClick={handleDoubleTapLike}
-        className="relative w-full overflow-hidden bg-neutral-950 select-none"
-        style={{ height: "min(62vw, 520px)" }}
+        className="relative min-h-[300px] w-full overflow-hidden bg-neutral-950 select-none sm:min-h-[380px]"
+        style={{ height: "min(70vw, 520px)" }}
       >
         {plan.image_url && (
           <Image
@@ -958,12 +959,13 @@ function PlanDetailContent() {
                   disabled={followUser.isPending}
                   whileTap={{ scale: 0.95 }}
                   className={cn(
-                    "rounded-full px-5 py-2 text-sm font-semibold transition-all disabled:opacity-50",
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-all disabled:opacity-60",
                     following
                       ? "border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)]"
                       : "bg-[var(--color-primary)] text-white shadow-md hover:bg-[var(--color-primary-hover)]"
                   )}
                 >
+                  {followUser.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {following ? t("following") : t("follow")}
                 </motion.button>
               )}
@@ -1079,13 +1081,17 @@ function PlanDetailContent() {
                 disabled={!commentText.trim() || addComment.isPending}
                 whileTap={{ scale: 0.9 }}
                 className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all",
+                  "flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all",
                   commentText.trim()
                     ? "text-[var(--color-primary)]"
                     : "text-[var(--color-text-tertiary)]"
                 )}
               >
-                <Send size={16} className={commentText.trim() ? "" : "opacity-50"} />
+                {addComment.isPending ? (
+                  <Loader2 size={16} className="animate-spin text-[var(--color-primary)]" />
+                ) : (
+                  <Send size={16} className={commentText.trim() ? "" : "opacity-50"} />
+                )}
               </motion.button>
             </div>
           </div>

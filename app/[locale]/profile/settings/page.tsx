@@ -20,6 +20,7 @@ import {
   FileText,
   ChevronRight,
   LogOut,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -111,15 +112,19 @@ export default function SettingsPage() {
   const { resolvedTheme, setTheme } = useTheme();
 
   const [pushEnabled, setPushEnabled] = useState(true);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const isDark = resolvedTheme === "dark";
 
   const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
     try {
       await signOut();
       toast.success(t("signOutSuccess"));
       router.push(`/${locale}`);
     } catch {
       toast.error(t("signOutError"));
+      setIsSigningOut(false);
     }
   };
 
@@ -137,8 +142,14 @@ export default function SettingsPage() {
       <div className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
           <button
-            onClick={() => router.back()}
-            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--color-bg-surface)] active:scale-95"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push(`/${locale}/profile`);
+              }
+            }}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--color-bg-surface)] active:scale-95"
             aria-label="Retour"
           >
             <ArrowLeft className="h-5 w-5 text-[var(--color-text-primary)]" />
@@ -237,9 +248,14 @@ export default function SettingsPage() {
         <div className="mx-4 mt-8">
           <button
             onClick={handleSignOut}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-red-50 py-4 text-[15px] font-bold text-[var(--color-danger)] transition-all hover:bg-red-100 active:scale-[0.98] dark:bg-red-950/30 dark:hover:bg-red-950/50"
+            disabled={isSigningOut}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-red-50 py-4 text-[15px] font-bold text-[var(--color-danger)] transition-all hover:bg-red-100 active:scale-[0.98] disabled:opacity-60 dark:bg-red-950/30 dark:hover:bg-red-950/50"
           >
-            <LogOut className="h-5 w-5" />
+            {isSigningOut ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <LogOut className="h-5 w-5" />
+            )}
             {t("signOut")}
           </button>
         </div>

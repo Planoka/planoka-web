@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion } from "motion/react";
-import { Share2, MapPin, Heart, MessageCircle, BadgeCheck, Video, Camera } from "lucide-react";
+import { Share2, MapPin, Heart, MessageCircle, BadgeCheck, Video, Camera, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
@@ -277,12 +277,13 @@ export default function PublicUserProfilePage() {
               onClick={handleFollow}
               disabled={followUser.isPending}
               className={cn(
-                "flex flex-1 items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50",
+                "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-60",
                 following
                   ? "border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
                   : "bg-[var(--color-primary)] text-white shadow-[var(--color-primary)]/25 shadow-md hover:bg-[var(--color-primary-hover)]"
               )}
             >
+              {followUser.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               {following ? t("following") : t("follow")}
             </button>
           )}
