@@ -44,6 +44,8 @@ export default function GlobalError({
   const copy = COPY[locale];
 
   useEffect(() => {
+    console.error("[Planoka GlobalError]", error);
+
     // Synchronise le thème actif
     try {
       const theme = localStorage.getItem("theme") || "system";

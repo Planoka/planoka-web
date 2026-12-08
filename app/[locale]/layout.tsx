@@ -22,11 +22,11 @@ export default async function LocaleLayout({
 
   return (
     <ClerkProvider
+      dynamic
       appearance={{ theme: shadcn }}
       signInUrl={clerkPaths.signIn}
       signUpUrl={clerkPaths.signUp}
-      telemetry={false}
-      prefetchUI={false}
+      telemetry={{ disabled: true }}
     >
       <NextIntlClientProvider locale={locale} messages={messages}>
         <QueryProvider>
