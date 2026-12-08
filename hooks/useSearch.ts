@@ -1,12 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { IS_MOCK_MODE, searchApi } from "@/lib/api";
+import { searchApi } from "@/lib/api";
 import {
   normalizeSearchResults,
   type GlobalSearchResults,
 } from "@/lib/api-adapters";
-import { getPlansWithDetails, mockCategories, mockUsers } from "@/lib/mock-data";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebounce } from "@/hooks/useDebounce";
 
@@ -25,7 +24,10 @@ export function useGlobalSearch(query: string) {
     queryFn: async () => {
       if (debounced.length < 2) return EMPTY_RESULTS;
 
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+        const { getPlansWithDetails, mockCategories, mockUsers } = await import(
+          "@/lib/mock-data"
+        );
         const q = debounced.toLowerCase();
         return {
           users: mockUsers.filter((u) => u.nom.toLowerCase().includes(q)),
@@ -48,7 +50,7 @@ export function useGlobalSearch(query: string) {
       return normalizeSearchResults(data);
     },
     enabled: debounced.length >= 2,
-    staleTime: 1000 * 30,
+    staleTime: 1000 * 60,
   });
 }
 

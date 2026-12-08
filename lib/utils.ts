@@ -52,6 +52,24 @@ export function formatVideoDuration(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/** Optimise une URL image Cloudinary (format/qualité auto, largeur ciblée) */
+export function getCloudinaryImageUrl(
+  imageUrl?: string | null,
+  width = 800,
+  crop: "limit" | "fill" = "limit"
+): string | undefined {
+  if (!imageUrl) return undefined;
+  if (imageUrl.includes("res.cloudinary.com") && imageUrl.includes("/image/upload/")) {
+    if (/\/image\/upload\/[^/]*(f_auto|q_auto|w_\d+)/.test(imageUrl)) return imageUrl;
+    const transform =
+      crop === "fill"
+        ? `f_auto,q_auto,w_${width},h_${width},c_fill,g_auto`
+        : `f_auto,q_auto,w_${width},c_limit`;
+    return imageUrl.replace("/image/upload/", `/image/upload/${transform}/`);
+  }
+  return imageUrl;
+}
+
 /** Optimise une URL vidéo Cloudinary pour le mobile (streaming léger, codec/qualité auto, max 720p) */
 export function getCloudinaryVideoUrl(videoUrl?: string | null): string | undefined {
   if (!videoUrl) return undefined;

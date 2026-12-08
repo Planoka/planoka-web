@@ -5,8 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { toast } from "sonner";
-import { IS_MOCK_MODE, plansApi, unwrapApiData, uploadApi } from "@/lib/api";
+import { plansApi, unwrapApiData, uploadApi } from "@/lib/api";
 import { normalizePlan } from "@/lib/api-adapters";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 import type { CreatePlanPayload, Plan, PublicUserProfile, UploadMediaResponse } from "@/types";
@@ -38,7 +39,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
 
   const mutation = useMutation({
     mutationFn: async (input: CreatePlanInput) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         setUploadStage("uploading");
         setUploadProgress(60);
         await new Promise((resolve) => setTimeout(resolve, 600));
@@ -52,18 +53,20 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       const images: string[] = [];
       let videoUrl: string | null = null;
 
-      const uploadSingleFile = async (file: File): Promise<UploadMediaResponse | null> => {
+      const uploadSingleFile = async (
+        file: File,
+        onProgress?: (percent: number) => void
+      ): Promise<UploadMediaResponse | null> => {
         if (file.size <= VERCEL_SAFE_UPLOAD_BYTES) {
           try {
-            const uploadRes = await uploadApi.uploadMedia(file, setUploadProgress);
+            const uploadRes = await uploadApi.uploadMedia(file, onProgress);
             return unwrapApiData<UploadMediaResponse>(uploadRes.data);
           } catch (backendUploadErr) {
             console.warn("Bascule upload direct Cloudinary:", backendUploadErr);
-            setUploadProgress(0);
-            return await uploadApi.uploadDirectToCloudinary(file, setUploadProgress);
+            return await uploadApi.uploadDirectToCloudinary(file, onProgress);
           }
         }
-        return await uploadApi.uploadDirectToCloudinary(file, setUploadProgress);
+        return await uploadApi.uploadDirectToCloudinary(file, onProgress);
       };
 
       const imageQueue =
@@ -77,14 +80,33 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         setUploadStage("uploading");
         setUploadProgress(0);
 
-        for (const imgFile of imageQueue) {
-          const uploaded = await uploadSingleFile(imgFile);
-          if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
-          if (uploaded?.url) images.push(uploaded.url);
+        if (imageQueue.length > 0) {
+          const compressedImages = await Promise.all(
+            imageQueue.map((img) => compressImageForUpload(img, 1600, 0.82))
+          );
+          const progresses = new Array<number>(compressedImages.length).fill(0);
+          const updateAggregateProgress = () => {
+            const sum = progresses.reduce((a, b) => a + b, 0);
+            setUploadProgress(Math.round(sum / compressedImages.length));
+          };
+
+          const results = await Promise.all(
+            compressedImages.map((imgFile, idx) =>
+              uploadSingleFile(imgFile, (pct) => {
+                progresses[idx] = pct;
+                updateAggregateProgress();
+              })
+            )
+          );
+
+          for (const uploaded of results) {
+            if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
+            if (uploaded?.url) images.push(uploaded.url);
+          }
         }
 
         if (input.videoFile) {
-          const uploaded = await uploadSingleFile(input.videoFile);
+          const uploaded = await uploadSingleFile(input.videoFile, setUploadProgress);
           if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
           if (uploaded?.url) videoUrl = uploaded.url;
         }
@@ -146,11 +168,11 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           );
         }
       }
-      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
 
       if (options?.onSuccess) {
         options.onSuccess(data);

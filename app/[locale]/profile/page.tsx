@@ -18,7 +18,7 @@ import {
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
+import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePublicUser, useMyFavorites } from "@/hooks/useUsers";
 import { usePlans } from "@/hooks/usePlans";
@@ -119,26 +119,22 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
         href={`/${locale}/plans/${plan.id}`}
         className="group relative flex aspect-[4/5] overflow-hidden rounded-2xl bg-[var(--color-bg-card)] transition-shadow hover:shadow-lg"
       >
-        {plan.video_url ? (
-          <video
-            src={getCloudinaryVideoUrl(plan.video_url)}
-            poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
-            muted
-            playsInline
-            preload="metadata"
-            className="h-full w-full object-cover"
-          />
-        ) : plan.image_url ? (
-          <Image
-            src={plan.image_url}
-            alt={plan.titre}
-            fill
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-            sizes="(max-width: 640px) 50vw, 33vw"
-          />
-        ) : (
-          <div className="absolute inset-0" style={{ backgroundColor: `${catColor}15` }} />
-        )}
+        {(() => {
+          const thumbSrc =
+            getCloudinaryImageUrl(plan.image_url, 600) ??
+            getCloudinaryVideoPoster(plan.video_url);
+          return thumbSrc ? (
+            <Image
+              src={thumbSrc}
+              alt={plan.titre}
+              fill
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+              sizes="(max-width: 640px) 50vw, 33vw"
+            />
+          ) : (
+            <div className="absolute inset-0" style={{ backgroundColor: `${catColor}15` }} />
+          );
+        })()}
         {/* Gradient */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
 

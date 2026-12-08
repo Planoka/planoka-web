@@ -14,7 +14,7 @@ export function getClerkPaths(locale: string): ClerkPaths {
   return {
     signIn: `/${safeLocale}/sign-in`,
     signUp: `/${safeLocale}/sign-up`,
-    afterSignIn: `/${safeLocale}`,
+    afterSignIn: `/${safeLocale}/plans`,
     afterSignUp: `/${safeLocale}/onboarding`,
   };
 }

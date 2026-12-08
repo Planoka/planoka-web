@@ -10,10 +10,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 1000 * 15,
+            staleTime: 1000 * 60,
             gcTime: 1000 * 60 * 30,
             refetchOnMount: true,
-            refetchOnWindowFocus: true,
+            refetchOnWindowFocus: false,
             refetchOnReconnect: true,
             retry: (failureCount, error: unknown) => {
               const status = (error as { response?: { status?: number } })?.response?.status;

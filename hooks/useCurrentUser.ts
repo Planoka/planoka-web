@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { IS_MOCK_MODE, unwrapApiData, usersApi } from "@/lib/api";
+import { unwrapApiData, usersApi } from "@/lib/api";
 import { normalizeUser } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
@@ -15,7 +15,7 @@ export function useCurrentUser() {
   return useQuery<User | null>({
     queryKey: queryKeys.auth.me,
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         return useStore.getState().currentUser;
       }
       const { data } = await usersApi.getMe();
@@ -24,7 +24,7 @@ export function useCurrentUser() {
       return user;
     },
     enabled: isLoaded && Boolean(isSignedIn),
-    staleTime: 1000 * 30,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -34,7 +34,7 @@ export function useUpdateProfile() {
 
   return useMutation({
     mutationFn: async (payload: UpdateProfilePayload) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((r) => setTimeout(r, 400));
         return null;
       }
@@ -56,12 +56,12 @@ export function useUpdateProfile() {
         queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, patchAuthor);
         queryClient.setQueryData<Plan[]>(queryKeys.feed.top, patchAuthor);
         queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, patchAuthor);
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.users.profile(updatedUser.id),
+          refetchType: "none",
+        });
       }
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.top, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "none" });
     },
   });
 }
@@ -71,7 +71,7 @@ export function useUpdateInterests() {
 
   return useMutation({
     mutationFn: async (categoryIds: string[]) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((r) => setTimeout(r, 400));
         return { success: true };
       }
@@ -79,8 +79,8 @@ export function useUpdateInterests() {
       return unwrapApiData(data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "none" });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
     },
   });
 }

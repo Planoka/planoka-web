@@ -33,11 +33,19 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "i.pravatar.cc",
       },
+      {
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
+      },
+      {
+        protocol: "https",
+        hostname: "images.clerk.dev",
+      },
     ],
   },
 
   experimental: {
-    optimizePackageImports: ["lucide-react", "date-fns", "motion"],
+    optimizePackageImports: ["lucide-react", "date-fns", "motion", "radix-ui"],
     serverActions: {
       allowedOrigins: Array.from(
         new Set(["localhost:3000", "planoka-web.vercel.app", ...(appHost ? [appHost] : [])])

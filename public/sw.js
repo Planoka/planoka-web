@@ -3,7 +3,11 @@
    Orchestration Workbox & Cache Hors-Ligne
    ==================================================================== */
 
-importScripts("https://storage.googleapis.com/workbox-cdn/releases/7.0.0/workbox-sw.js");
+try {
+  importScripts("https://storage.googleapis.com/workbox-cdn/releases/7.0.0/workbox-sw.js");
+} catch (err) {
+  console.warn("[PWA] Échec chargement Workbox CDN:", err);
+}
 
 const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
 <html lang="fr">
@@ -40,12 +44,10 @@ if (typeof workbox !== "undefined") {
     pages: "planoka-pages-v1",
   };
 
-  /* 1. Pré-cache de la page de secours hors-ligne et des assets critiques */
+  /* 1. Pré-cache des assets critiques hors-ligne (sans HTML SSR dynamique figé) */
   workbox.precaching.precacheAndRoute([
-    { url: "/fr/offline", revision: "1.0.0" },
-    { url: "/en/offline", revision: "1.0.0" },
-    { url: "/images/mascot-offline.png", revision: "1.0.0" },
-    { url: "/icons/icon-192x192.png", revision: "1.0.0" },
+    { url: "/images/mascot-offline.png", revision: "1.0.1" },
+    { url: "/icons/icon-192x192.png", revision: "1.0.1" },
   ]);
 
   /* 2. Assets statiques Next.js (/_next/static/...) -> StaleWhileRevalidate */
@@ -99,10 +101,9 @@ if (typeof workbox !== "undefined") {
     })
   );
 
-  /* 5. Navigation & Pages HTML -> NetworkFirst silencieux (jamais d'API/RSC en cache) */
+  /* 5. Navigation & Pages HTML -> NetworkFirst silencieux sans timeout agressif 3G/4G */
   const networkFirstPages = new workbox.strategies.NetworkFirst({
     cacheName: CACHE_NAMES.pages,
-    networkTimeoutSeconds: 3,
     plugins: [
       new workbox.expiration.ExpirationPlugin({
         maxEntries: 30,

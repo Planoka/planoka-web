@@ -36,7 +36,13 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
   return (
     <>
       <Navbar />
-      <main className="flex-1 pb-[calc(90px+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
+      <main
+        className={`flex-1 ${
+          !hideTabBar ? "pb-[calc(90px+env(safe-area-inset-bottom))] md:pb-0" : ""
+        }`}
+      >
+        {children}
+      </main>
       {!hideFooter && (isHome ? <Footer /> : <FooterMinimal />)}
       {!hideTabBar && <TabBarMobile />}
     </>

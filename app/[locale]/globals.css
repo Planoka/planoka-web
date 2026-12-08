@@ -213,21 +213,16 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
-/* Focus visible — Accessibilité WCAG (exclut les champs de saisie pour un design épuré) */
+/* Focus visible — Accessibilité WCAG sans bordure sur clic souris */
 *:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-input,
-textarea,
-select,
-input:focus,
-input:focus-visible,
-textarea:focus,
-textarea:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+select:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* Header infos utilisateur Clerk cliquable vers le profil */

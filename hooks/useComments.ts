@@ -2,9 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { IS_MOCK_MODE, plansApi, unwrapApiData } from "@/lib/api";
+import { plansApi, unwrapApiData } from "@/lib/api";
 import { extractCommentsArray, normalizeComment } from "@/lib/api-adapters";
-import { getCommentsByPlanId } from "@/lib/mock-data";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 import type { Comment, Plan, PublicUserProfile } from "@/types";
@@ -42,28 +41,28 @@ function bumpPlanCommentCount(
 }
 
 function invalidateCommentCaches(queryClient: ReturnType<typeof useQueryClient>, planId: string) {
-  queryClient.invalidateQueries({ queryKey: queryKeys.plans.comments(planId), refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(planId), refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.feed.top, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
+  queryClient.invalidateQueries({ queryKey: queryKeys.plans.comments(planId) });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.plans.detail(planId),
+    refetchType: "none",
+  });
 }
 
 export function useComments(planId: string) {
   return useQuery<Comment[]>({
     queryKey: queryKeys.plans.comments(planId),
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 300));
+        const { getCommentsByPlanId } = await import("@/lib/mock-data");
         return getCommentsByPlanId(planId);
       }
       const { data } = await plansApi.getComments(planId);
       return extractCommentsArray(data);
     },
     enabled: !!planId,
-    staleTime: 1000 * 10,
-    refetchInterval: IS_MOCK_MODE ? false : 1000 * 15,
+    staleTime: 1000 * 30,
+    refetchInterval: process.env.NEXT_PUBLIC_USE_MOCK === "true" ? false : 1000 * 45,
     refetchIntervalInBackground: false,
   });
 }
@@ -79,7 +78,7 @@ export function useAddComment(planId: string) {
       contenu: string;
       parent_id?: string | null;
     }): Promise<Comment> => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 400));
         return {
           id: `cmt-${Date.now()}`,
@@ -154,7 +153,7 @@ export function useDeleteComment(planId: string) {
 
   return useMutation({
     mutationFn: async (commentId: string) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 250));
         return { success: true };
       }

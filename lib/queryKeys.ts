@@ -1,7 +1,7 @@
 export const queryKeys = {
   auth: {
-    me: ["users", "me"] as const,
-    favorites: ["users", "me", "favorites"] as const,
+    me: ["auth", "me"] as const,
+    favorites: ["auth", "favorites"] as const,
   },
   users: {
     all: ["users"] as const,

@@ -23,11 +23,41 @@ export const apiClient = axios.create({
 
 /** Passerelle alimentée par AuthSync (useAuth().getToken) pour disposer du JWT avant window.Clerk */
 let clerkTokenGetter: (() => Promise<string | null>) | null = null;
+let clerkSignedOutKnown = false;
+let inFlightTokenPromise: Promise<string | null> | null = null;
+
+const PUBLIC_NO_AUTH_PATHS = new Set(["/api/categories", "/api/feed/top"]);
 
 export function setClerkTokenGetter(
   getter: (() => Promise<string | null>) | null
 ) {
   clerkTokenGetter = getter;
+  inFlightTokenPromise = null;
+}
+
+export function setClerkAuthState(isLoaded: boolean, isSignedIn: boolean) {
+  clerkSignedOutKnown = isLoaded && !isSignedIn;
+  if (clerkSignedOutKnown) {
+    inFlightTokenPromise = null;
+  }
+}
+
+async function resolveClerkToken(): Promise<string | null> {
+  if (clerkSignedOutKnown) return null;
+
+  if (!inFlightTokenPromise) {
+    const fetcher = clerkTokenGetter
+      ? () => clerkTokenGetter!()
+      : () => window.Clerk?.session?.getToken() ?? Promise.resolve(null);
+
+    inFlightTokenPromise = Promise.resolve(fetcher())
+      .catch(() => null)
+      .finally(() => {
+        inFlightTokenPromise = null;
+      });
+  }
+
+  return inFlightTokenPromise;
 }
 
 /** Intercepteur pour ajouter le token Clerk automatiquement et gérer FormData */
@@ -38,15 +68,16 @@ apiClient.interceptors.request.use(
     }
 
     if (typeof window !== "undefined") {
-      try {
-        const token = clerkTokenGetter
-          ? await clerkTokenGetter()
-          : await window.Clerk?.session?.getToken();
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
+      const urlPath = config.url?.split("?")[0] ?? "";
+      if (!PUBLIC_NO_AUTH_PATHS.has(urlPath)) {
+        try {
+          const token = await resolveClerkToken();
+          if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+          }
+        } catch (err) {
+          console.warn("Erreur lors de la récupération du token Clerk:", err);
         }
-      } catch (err) {
-        console.warn("Erreur lors de la récupération du token Clerk:", err);
       }
     }
     return config;

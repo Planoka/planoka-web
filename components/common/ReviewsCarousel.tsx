@@ -425,6 +425,8 @@ export function ReviewsCarousel() {
   const [showWriteModal, setShowWriteModal] = useState(false);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
@@ -446,13 +448,25 @@ export function ReviewsCarousel() {
     return () => el.removeEventListener("scroll", checkScroll);
   }, [checkScroll]);
 
-  // Auto-scroll
   useEffect(() => {
-    if (!isAutoPlaying) return;
+    const section = sectionRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { threshold: 0.1 }
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  // Auto-scroll uniquement quand la section est visible à l'écran et l'onglet actif
+  useEffect(() => {
+    if (!isAutoPlaying || !isVisible) return;
     const el = scrollRef.current;
     if (!el) return;
 
     const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
       if (el.scrollLeft >= el.scrollWidth - el.clientWidth - 10) {
         el.scrollTo({ left: 0, behavior: "smooth" });
       } else {
@@ -461,7 +475,7 @@ export function ReviewsCarousel() {
     }, 3500);
 
     return () => clearInterval(interval);
-  }, [isAutoPlaying]);
+  }, [isAutoPlaying, isVisible]);
 
   const scroll = (direction: "left" | "right") => {
     setIsAutoPlaying(false);
@@ -472,7 +486,7 @@ export function ReviewsCarousel() {
 
   return (
     <>
-      <section className="py-16 overflow-hidden">
+      <section ref={sectionRef} className="py-16 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {/* Header */}
           <div className="mb-10 flex flex-col items-center text-center">

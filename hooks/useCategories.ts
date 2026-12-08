@@ -1,9 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { categoriesApi, IS_MOCK_MODE, unwrapApiData } from "@/lib/api";
+import { categoriesApi, unwrapApiData } from "@/lib/api";
 import { normalizeCategory } from "@/lib/api-adapters";
-import { mockCategories } from "@/lib/mock-data/categories";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Category } from "@/types";
 
@@ -11,7 +10,8 @@ export function useCategories() {
   return useQuery<Category[]>({
     queryKey: queryKeys.categories.all,
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+        const { mockCategories } = await import("@/lib/mock-data/categories");
         return mockCategories;
       }
       const { data } = await categoriesApi.getAll();

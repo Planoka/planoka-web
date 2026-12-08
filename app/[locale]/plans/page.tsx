@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,7 +14,7 @@ import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { cn } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
 
-export default function PlansPage() {
+function PlansPageContent() {
   const t = useTranslations("feed");
   const locale = useLocale();
   const searchParams = useSearchParams();
@@ -34,7 +34,8 @@ export default function PlansPage() {
   const { data: searchResults, isFetching: isSearchingApi } = useGlobalSearch(searchQuery);
 
   const filteredAndSortedPlans = useMemo(() => {
-    let result = isSearching && searchResults ? [...searchResults.plans] : [...plans];
+    const hasRemoteSearch = isSearching && searchResults !== undefined;
+    let result = hasRemoteSearch ? [...searchResults.plans] : [...plans];
 
     if (selectedCategory) {
       result = result.filter(
@@ -45,10 +46,13 @@ export default function PlansPage() {
       );
     }
 
-    if (searchQuery && !isSearching) {
-      const query = searchQuery.toLowerCase();
+    if (searchQuery.trim() && !hasRemoteSearch) {
+      const query = searchQuery.trim().toLowerCase();
       result = result.filter(
-        (p) => p.titre.toLowerCase().includes(query) || p.ville.toLowerCase().includes(query)
+        (p) =>
+          p.titre.toLowerCase().includes(query) ||
+          p.ville.toLowerCase().includes(query) ||
+          p.description.toLowerCase().includes(query)
       );
     }
 
@@ -94,7 +98,7 @@ export default function PlansPage() {
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, visibleCount]);
+  }, [hasMore]);
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-page)] pt-6 pb-8 sm:pt-8 sm:pb-0">
@@ -108,7 +112,7 @@ export default function PlansPage() {
         </div>
 
         {/* Sticky Search & Sort */}
-        <div className="sticky top-16 z-30 -mx-4 mb-6 border-b border-[var(--color-border)]/60 bg-[var(--color-bg-page)]/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="sticky top-16 z-30 -mx-4 mb-6 border-b border-[var(--color-border)]/60 bg-[var(--color-bg-page)]/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex w-full items-center gap-2 sm:gap-3">
             <div className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-2.5 transition-all focus-within:border-[var(--color-border)] sm:max-w-md">
               <Search className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" />
@@ -188,17 +192,17 @@ export default function PlansPage() {
           </p>
         </div>
 
-        {/* Masonry Grid */}
-        {isLoading ? (
-          <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+        {/* Plans Grid */}
+        {isLoading && plans.length === 0 ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: FEED_PAGE_SIZE }).map((_, i) => (
               <div
                 key={i}
-                className="mb-4 h-[300px] w-full animate-pulse rounded-2xl bg-[var(--color-border)]"
+                className="h-[340px] w-full animate-pulse rounded-2xl bg-[var(--color-border)]"
               />
             ))}
           </div>
-        ) : isError && !isSearching ? (
+        ) : isError && !isSearching && plans.length === 0 ? (
           <EmptyStateCard
             title={locale === "en" ? "Unable to load plans" : "Impossible de charger les plans"}
             description={
@@ -213,7 +217,7 @@ export default function PlansPage() {
           />
         ) : visiblePlans.length > 0 ? (
           <>
-            <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {visiblePlans.map((plan) => (
                 <PlanCard key={plan.id} plan={plan} />
               ))}
@@ -242,5 +246,26 @@ export default function PlansPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function PlansPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: FEED_PAGE_SIZE }).map((_, i) => (
+              <div
+                key={i}
+                className="h-[340px] w-full animate-pulse rounded-2xl bg-[var(--color-border)]"
+              />
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <PlansPageContent />
+    </Suspense>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { escapeHtml } from "@/lib/utils";
+import { escapeHtml, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import type { Plan } from "@/types";
 
 /* ─── Category colors for markers ─── */
@@ -22,8 +22,11 @@ const CAT_COLORS: Record<string, string> = {
 /* ─── Custom marker icon builder ─── */
 function createMarkerIcon(plan: Plan): L.DivIcon {
   const color = escapeHtml(plan.category?.couleur || CAT_COLORS[plan.categorie_id] || "#E8610A");
+  const rawThumb =
+    getCloudinaryImageUrl(plan.image_url, 120, "fill") ??
+    getCloudinaryVideoPoster(plan.video_url);
   const safeImageUrl =
-    plan.image_url && /^https?:\/\//i.test(plan.image_url) ? escapeHtml(plan.image_url) : "";
+    rawThumb && /^https?:\/\//i.test(rawThumb) ? escapeHtml(rawThumb) : "";
   const safeInitial = escapeHtml((plan.titre || "P").charAt(0).toUpperCase());
 
   const html = safeImageUrl

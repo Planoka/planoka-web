@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { Suspense, useState, useRef, useCallback, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
@@ -28,7 +28,12 @@ import {
   Navigation,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
+import {
+  cn,
+  getCloudinaryImageUrl,
+  getCloudinaryVideoPoster,
+  getCloudinaryVideoUrl,
+} from "@/lib/utils";
 import {
   usePlan,
   useBoostPlan,
@@ -43,7 +48,7 @@ import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
-import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/validations/plan";
+import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/constants";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   Dialog,
@@ -436,9 +441,10 @@ function CommentItem({
 }
 
 /* ─── Main Page ─── */
-export default function PlanDetailPage() {
+function PlanDetailContent() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const locale = useLocale();
   const t = useTranslations("plan.detail");
   const planId = params.id as string;
@@ -468,6 +474,7 @@ export default function PlanDetailPage() {
   const [showHeroMenu, setShowHeroMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [dismissedQueryEdit, setDismissedQueryEdit] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
   const [editTitre, setEditTitre] = useState("");
@@ -480,6 +487,24 @@ export default function PlanDetailPage() {
 
   const isOwner = Boolean(currentUser?.id && plan?.user_id === currentUser.id);
   const following = publicCreator?.is_following ?? false;
+  const wantsQueryEdit = searchParams.get("edit") === "1" && !dismissedQueryEdit;
+  const effectiveEditOpen = showEditDialog || (Boolean(isOwner && plan) && wantsQueryEdit);
+
+  useEffect(() => {
+    if (!plan || typeof window === "undefined") return;
+    if (window.location.hash === "#comments") {
+      const target = document.getElementById("comments");
+      target?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [plan]);
+
+  const handleBackNavigation = useCallback(() => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(`/${locale}/plans`);
+    }
+  }, [locale, router]);
 
   const handleToggleFollow = useCallback(
     (e?: React.MouseEvent) => {
@@ -508,13 +533,8 @@ export default function PlanDetailPage() {
       toast.info("Connectez-vous pour aimer ce plan.");
       return;
     }
-    const next = !liked;
-    boostPlan.mutate(planId, {
-      onSuccess: () => {
-        if (next) toast.success(t("addedFav"));
-      },
-    });
-  }, [liked, boostPlan, isSignedIn, planId, t]);
+    boostPlan.mutate(planId);
+  }, [boostPlan, isSignedIn, planId]);
 
   const handleFavorite = useCallback(() => {
     if (!IS_MOCK_MODE && !isSignedIn) {
@@ -537,11 +557,9 @@ export default function PlanDetailPage() {
         toast.info("Connectez-vous pour aimer ce plan.");
         return;
       }
-      boostPlan.mutate(planId, {
-        onSuccess: () => toast.success(t("addedFav")),
-      });
+      boostPlan.mutate(planId);
     }
-  }, [liked, boostPlan, isSignedIn, planId, t]);
+  }, [liked, boostPlan, isSignedIn, planId]);
 
   const handleOpenShare = useCallback(() => {
     setShowShare(true);
@@ -627,7 +645,7 @@ export default function PlanDetailPage() {
       >
         {plan.image_url && (
           <Image
-            src={plan.image_url}
+            src={getCloudinaryImageUrl(plan.image_url, 400)!}
             alt=""
             fill
             aria-hidden="true"
@@ -667,7 +685,7 @@ export default function PlanDetailPage() {
               return (
                 <>
                   <Image
-                    src={gallery[safeIdx]}
+                    src={getCloudinaryImageUrl(gallery[safeIdx], 1200)!}
                     alt={`${plan.titre} (${safeIdx + 1}/${gallery.length})`}
                     fill
                     priority
@@ -743,8 +761,8 @@ export default function PlanDetailPage() {
 
         {/* Back button */}
         <button
-          onClick={() => router.back()}
-          className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90 sm:top-5"
+          onClick={handleBackNavigation}
+          className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 transition-all hover:bg-white active:scale-90 sm:top-5"
           aria-label="Retour"
         >
           <ArrowLeft className="h-5 w-5 text-gray-900" />
@@ -1083,7 +1101,13 @@ export default function PlanDetailPage() {
       <ReportPlanDialog planId={planId} open={showReport} onOpenChange={setShowReport} />
 
       {/* EDIT PLAN DIALOG */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+      <Dialog
+        open={effectiveEditOpen}
+        onOpenChange={(open) => {
+          setShowEditDialog(open);
+          if (!open) setDismissedQueryEdit(true);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Modifier le plan</DialogTitle>
@@ -1091,22 +1115,27 @@ export default function PlanDetailPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (editTitre.trim().length < TITLE_MIN) {
+              const nextTitre = (editTitre || plan.titre).trim();
+              const nextVille = (editVille || plan.ville).trim();
+              const nextDesc = (editDesc || plan.description).trim();
+              const nextCat = editCategoryId || plan.categorie_id || plan.category?.id || "";
+              if (nextTitre.length < TITLE_MIN) {
                 toast.error(`Le titre doit contenir au moins ${TITLE_MIN} caractères.`);
                 return;
               }
-              if (editDesc.trim().length < DESCRIPTION_MIN) {
+              if (nextDesc.length < DESCRIPTION_MIN) {
                 toast.error(`La description doit contenir au moins ${DESCRIPTION_MIN} caractères.`);
                 return;
               }
               try {
                 await updatePlan.mutateAsync({
-                  titre: editTitre.trim(),
-                  ville: editVille.trim(),
-                  description: editDesc.trim(),
-                  ...(editCategoryId ? { categoryIds: [editCategoryId] } : {}),
+                  titre: nextTitre,
+                  ville: nextVille,
+                  description: nextDesc,
+                  ...(nextCat ? { categoryIds: [nextCat] } : {}),
                 });
                 setShowEditDialog(false);
+                setDismissedQueryEdit(true);
               } catch {
                 // Toast déjà géré par useUpdatePlan.onError
               }
@@ -1118,7 +1147,7 @@ export default function PlanDetailPage() {
                 Titre
               </label>
               <input
-                value={editTitre}
+                value={editTitre || (wantsQueryEdit ? plan.titre : "")}
                 onChange={(e) => setEditTitre(e.target.value)}
                 required
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
@@ -1130,7 +1159,7 @@ export default function PlanDetailPage() {
                   Catégorie
                 </label>
                 <select
-                  value={editCategoryId}
+                  value={editCategoryId || (wantsQueryEdit ? (plan.categorie_id || plan.category?.id || "") : "")}
                   onChange={(e) => setEditCategoryId(e.target.value)}
                   className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
                 >
@@ -1147,7 +1176,7 @@ export default function PlanDetailPage() {
                 Ville
               </label>
               <input
-                value={editVille}
+                value={editVille || (wantsQueryEdit ? plan.ville : "")}
                 onChange={(e) => setEditVille(e.target.value)}
                 required
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
@@ -1158,7 +1187,7 @@ export default function PlanDetailPage() {
                 Description
               </label>
               <textarea
-                value={editDesc}
+                value={editDesc || (wantsQueryEdit ? plan.description : "")}
                 onChange={(e) => setEditDesc(e.target.value)}
                 rows={4}
                 required
@@ -1166,7 +1195,14 @@ export default function PlanDetailPage() {
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setShowEditDialog(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setShowEditDialog(false);
+                  setDismissedQueryEdit(true);
+                }}
+              >
                 Annuler
               </Button>
               <Button type="submit" disabled={updatePlan.isPending}>
@@ -1211,5 +1247,19 @@ export default function PlanDetailPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function PlanDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[var(--color-bg-page)]">
+          <div className="relative h-[55vw] max-h-[480px] w-full animate-pulse bg-[var(--color-border)]" />
+        </div>
+      }
+    >
+      <PlanDetailContent />
+    </Suspense>
   );
 }

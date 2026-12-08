@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -32,12 +32,11 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
-import { useStore } from "@/store/useStore";
 import { useMyFavorites } from "@/hooks/useUsers";
 import { useFavoritePlan } from "@/hooks/usePlans";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
-import { cn, getCloudinaryVideoPoster } from "@/lib/utils";
+import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import type { Plan } from "@/types";
 
 const CATEGORY_MAP: Record<string, { fr: string; en: string }> = {
@@ -85,8 +84,6 @@ export default function FavoritesPage() {
   const { data: allFavorites = [], isLoading: favoritesLoading } = useMyFavorites();
   const { data: categories = [] } = useCategories();
   const favoritePlan = useFavoritePlan();
-  const removeFavorite = useStore((s) => s.removeFavorite);
-  const toggleFavorite = useStore((s) => s.toggleFavorite);
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -94,6 +91,13 @@ export default function FavoritesPage() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [undoToast, setUndoToast] = useState<{ plan: Plan } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   const favoritePlans = useMemo(() => {
     let filtered = [...allFavorites];
@@ -122,26 +126,30 @@ export default function FavoritesPage() {
   }, [allFavorites, search, selectedCategory, sort]);
 
   const removeWithUndo = (plan: Plan) => {
-    removeFavorite(plan.id);
     favoritePlan.mutate(plan.id);
     setUndoToast({ plan });
-    setTimeout(() => setUndoToast(null), 5000);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => setUndoToast(null), 5000);
   };
 
   const handleUndo = () => {
     if (undoToast) {
-      toggleFavorite(undoToast.plan.id);
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       favoritePlan.mutate(undoToast.plan.id);
       setUndoToast(null);
     }
   };
 
-  const handleClearAll = () => {
-    allFavorites.forEach((p) => {
-      removeFavorite(p.id);
-      favoritePlan.mutate(p.id);
-    });
+  const handleClearAll = async () => {
+    const toRemove = [...allFavorites];
     setClearAllOpen(false);
+    for (const p of toRemove) {
+      try {
+        await favoritePlan.mutateAsync(p.id);
+      } catch {
+        break;
+      }
+    }
   };
 
   const getCategoryName = (cat: Plan["categorie_id"]) => {
@@ -398,7 +406,7 @@ export default function FavoritesPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="columns-1 gap-4 sm:columns-2 lg:columns-3"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
             >
               {favoritePlans.map((plan, i) => (
                 <FavoriteGridCard
@@ -508,7 +516,6 @@ function FavoriteGridCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20, scale: 0.95 }}
       transition={{ duration: 0.3, delay: Math.min(index * 0.05, 0.3) }}
-      className="mb-4 break-inside-avoid"
     >
       <Link
         href={`/${locale}/plans/${plan.id}`}
@@ -517,7 +524,9 @@ function FavoriteGridCard({
         {/* Image / Video poster */}
         <div className="relative h-48 overflow-hidden sm:h-52">
           {(() => {
-            const mediaImg = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+            const mediaImg =
+              getCloudinaryImageUrl(plan.image_url, 600) ??
+              getCloudinaryVideoPoster(plan.video_url);
             return mediaImg ? (
               <Image
                 src={mediaImg}
@@ -620,7 +629,9 @@ function FavoriteListCard({
         {/* Thumbnail */}
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl sm:h-28 sm:w-28">
           {(() => {
-            const mediaImg = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+            const mediaImg =
+              getCloudinaryImageUrl(plan.image_url, 256, "fill") ??
+              getCloudinaryVideoPoster(plan.video_url);
             return mediaImg ? (
               <Image
                 src={mediaImg}

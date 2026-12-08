@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { unwrapApiData } from "@/lib/api";
 import { normalizePlan } from "@/lib/api-adapters";
-import { getPlanById } from "@/lib/mock-data";
 import type { Plan } from "@/types";
 
 function buildCloudinaryOgImage(
@@ -46,6 +45,7 @@ function buildCloudinaryOgImage(
 
 async function fetchPlanForMetadata(id: string): Promise<Plan | null> {
   if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+    const { getPlanById } = await import("@/lib/mock-data");
     return getPlanById(id) ?? null;
   }
 

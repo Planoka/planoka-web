@@ -21,20 +21,20 @@ import {
   Video as VideoIcon,
   Images,
 } from "lucide-react";
-import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useCategories } from "@/hooks/useCategories";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useBoostPlan, useDeletePlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   cn,
+  getCloudinaryImageUrl,
   getCloudinaryVideoPoster,
   getCloudinaryVideoUrl,
 } from "@/lib/utils";
+import { releaseFeedVideoPlay, requestFeedVideoPlay } from "@/lib/video-coordinator";
 import type { Plan } from "@/types";
 import { toast } from "sonner";
 
@@ -42,20 +42,10 @@ type PlanCardProps = {
   plan: Plan;
 };
 
-const HEIGHT_CLASSES = [
-  "md:h-[320px]",
-  "md:h-[280px]",
-  "md:h-[360px]",
-  "md:h-[300px]",
-  "md:h-[340px]",
-  "md:h-[260px]",
-];
-
-export function PlanCard({ plan }: PlanCardProps) {
+export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
   const router = useRouter();
   const locale = useLocale();
   const { isSignedIn } = useAuth();
-  const { data: currentUser } = useCurrentUser();
   const storeUser = useStore((s) => s.currentUser);
   const { data: categories = [] } = useCategories();
   const cat = resolvePlanCategoryMeta(plan, categories, locale);
@@ -68,21 +58,27 @@ export function PlanCard({ plan }: PlanCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastTapRef = useRef<number>(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const heartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [muted, setMuted] = useState(true);
   const [showMenu, setShowMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
-  const activeUserId = currentUser?.id ?? storeUser?.id;
+  const activeUserId = storeUser?.id;
   const isOwner = Boolean(activeUserId && plan.user_id === activeUserId);
   const favorited = IS_MOCK_MODE ? storeFavorited : (plan.is_favorited ?? storeFavorited);
   const liked = Boolean(plan.is_boosted);
   const likeCount = plan.boosts_count ?? 0;
   const imagesCount = plan.images?.length ?? (plan.image_url ? 1 : 0);
 
-  const heightIndex = plan.id.charCodeAt(plan.id.length - 1) % HEIGHT_CLASSES.length;
-  const heightClass = HEIGHT_CLASSES[heightIndex];
+  useEffect(() => {
+    return () => {
+      if (heartTimerRef.current) clearTimeout(heartTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -92,16 +88,19 @@ export function PlanCard({ plan }: PlanCardProps) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          video.play().catch(() => {});
+          requestFeedVideoPlay(video);
         } else {
-          video.pause();
+          releaseFeedVideoPlay(video);
         }
       },
-      { threshold: 0.6 }
+      { threshold: 0.65 }
     );
 
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      releaseFeedVideoPlay(video);
+    };
   }, [plan.video_url]);
 
   const handleFavorite = (e: React.MouseEvent) => {
@@ -165,13 +164,34 @@ export function PlanCard({ plan }: PlanCardProps) {
     e.preventDefault();
     e.stopPropagation();
     setShowHeartBurst(true);
-    setTimeout(() => setShowHeartBurst(false), 750);
+    if (heartTimerRef.current) clearTimeout(heartTimerRef.current);
+    heartTimerRef.current = setTimeout(() => setShowHeartBurst(false), 750);
     if (!liked) {
       triggerLike();
     }
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (touch) {
+      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    }
+  };
+
   const handleTouchEnd = (e: React.TouchEvent) => {
+    const touch = e.changedTouches[0];
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    // Ignorer si l'utilisateur a glissé / scrollé
+    if (touch && start) {
+      const dx = Math.abs(touch.clientX - start.x);
+      const dy = Math.abs(touch.clientY - start.y);
+      if (dx > 12 || dy > 12) {
+        lastTapRef.current = 0;
+        return;
+      }
+    }
+
     const now = Date.now();
     if (now - lastTapRef.current < 280) {
       handleDoubleTapLike(e);
@@ -182,50 +202,57 @@ export function PlanCard({ plan }: PlanCardProps) {
   };
 
   const optimizedVideoSrc = getCloudinaryVideoUrl(plan.video_url);
-  const videoPoster = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+  const optimizedImageSrc = getCloudinaryImageUrl(plan.image_url, 720);
+  const videoPoster = optimizedImageSrc ?? getCloudinaryVideoPoster(plan.video_url);
+  const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 80, "fill");
 
   return (
-    <motion.div
+    <div
       ref={cardRef}
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.35 }}
-      className={cn("relative mb-4 w-full break-inside-avoid", showMenu ? "z-40" : "z-0")}
+      role="article"
+      className={cn("relative w-full", showMenu ? "z-40" : "z-0")}
     >
-      <Link
-        href={`/${locale}/plans/${plan.id}`}
+      <div
         onDoubleClick={handleDoubleTapLike}
+        onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`group relative flex w-full overflow-hidden bg-[var(--color-bg-card)]
-          h-[calc(100svh-180px)] min-h-[500px] max-h-[720px] rounded-[28px] shadow-xl
-          md:h-[320px] md:min-h-0 md:max-h-none md:rounded-2xl md:shadow-sm ${heightClass}`}
+        className="group relative flex w-full bg-[var(--color-bg-card)] h-[calc(100svh-210px)] min-h-[440px] max-h-[580px] rounded-[28px] shadow-xl md:h-[340px] md:min-h-0 md:max-h-none md:rounded-2xl md:shadow-sm"
       >
-        {optimizedVideoSrc ? (
-          <video
-            ref={videoRef}
-            src={optimizedVideoSrc}
-            poster={videoPoster}
-            muted={muted}
-            loop
-            playsInline
-            preload="metadata"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : plan.image_url ? (
-          <Image
-            src={plan.image_url}
-            alt={plan.titre}
-            fill
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 md:duration-500"
-            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          />
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
-        )}
+        {/* Inner clipped media frame (laisse le dropdown menu déborder librement) */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] md:rounded-2xl">
+          {optimizedVideoSrc ? (
+            <video
+              ref={videoRef}
+              src={optimizedVideoSrc}
+              poster={videoPoster}
+              muted={muted}
+              loop
+              playsInline
+              preload="none"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : optimizedImageSrc ? (
+            <Image
+              src={optimizedImageSrc}
+              alt={plan.titre}
+              fill
+              className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
+          )}
 
-        {/* Gradient overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 via-[40%] to-transparent md:from-black/65" />
+          {/* Gradient overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 via-[40%] to-transparent md:from-black/65" />
+        </div>
+
+        {/* Navigation Link couvrant la carte (sous les boutons d'action) */}
+        <Link
+          href={`/${locale}/plans/${plan.id}`}
+          aria-label={plan.titre}
+          className="absolute inset-0 z-10 rounded-[28px] md:rounded-2xl"
+        />
 
         {/* Double-tap heart burst */}
         {showHeartBurst && (
@@ -235,10 +262,10 @@ export function PlanCard({ plan }: PlanCardProps) {
         )}
 
         {/* ═══ TOP SECTION ═══ */}
-        <div className={cn("absolute top-0 left-0 right-0 p-4 sm:p-5", showMenu ? "z-30" : "z-20")}>
+        <div className={cn("pointer-events-none absolute top-0 left-0 right-0 p-4 sm:p-5", showMenu ? "z-30" : "z-20")}>
           <div className="flex items-start justify-between">
             {/* Badge Catégorie + indicateurs média */}
-            <div className="flex items-center gap-1.5">
+            <div className="pointer-events-auto flex items-center gap-1.5">
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg"
                 style={{ backgroundColor: `${cat.color}E6` }}
@@ -273,11 +300,11 @@ export function PlanCard({ plan }: PlanCardProps) {
             </div>
 
             {/* Boutons d'action - Top Right */}
-            <div className="flex items-center gap-2">
+            <div className="pointer-events-auto flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleFavorite}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-lg transition-all hover:scale-110 active:scale-90"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-lg transition-transform hover:scale-110 active:scale-90"
                 aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
               >
                 <Bookmark
@@ -290,7 +317,7 @@ export function PlanCard({ plan }: PlanCardProps) {
               <div className="relative">
                 <button
                   type="button"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white transition-all hover:scale-110 hover:bg-black/80 active:scale-90"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white transition-transform hover:scale-110 hover:bg-black/80 active:scale-90"
                   aria-label="Plus d'options"
                   onClick={(e) => {
                     e.preventDefault();
@@ -382,17 +409,18 @@ export function PlanCard({ plan }: PlanCardProps) {
         </div>
 
         {/* ═══ BOTTOM INFO SECTION ═══ */}
-        <div className="absolute bottom-0 left-0 right-0 z-10 p-4 pb-5 sm:p-5 sm:pb-6">
+        <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-4 pb-5 sm:p-5 sm:pb-6">
           {/* Auteur */}
           <div className="mb-2 flex items-center gap-2">
             <div className="h-7 w-7 overflow-hidden rounded-full bg-[var(--color-bg-surface)]">
-              {plan.author?.avatar_url ? (
+              {avatarSrc && !avatarError ? (
                 <Image
-                  src={plan.author.avatar_url}
-                  alt={plan.author.nom}
+                  src={avatarSrc}
+                  alt={plan.author?.nom || "Auteur"}
                   width={28}
                   height={28}
-                  className="object-cover"
+                  onError={() => setAvatarError(true)}
+                  className="h-full w-full object-cover"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-[var(--color-primary)] text-xs font-bold text-white">
@@ -406,7 +434,7 @@ export function PlanCard({ plan }: PlanCardProps) {
           </div>
 
           {/* Titre */}
-          <h3 className="mb-1 text-xl font-bold leading-tight text-white drop-shadow-lg sm:text-2xl">
+          <h3 className="mb-1 line-clamp-2 text-xl font-bold leading-tight text-white drop-shadow-lg sm:text-2xl">
             {plan.titre}
           </h3>
 
@@ -417,14 +445,14 @@ export function PlanCard({ plan }: PlanCardProps) {
           </div>
 
           {/* ═══ STATS ROW : J'aime · Commentaires · Partage ═══ */}
-          <div className="flex items-center justify-between border-t border-white/20 pt-3">
+          <div className="pointer-events-auto flex items-center justify-between border-t border-white/20 pt-3">
             <button
               type="button"
               onClick={handleLikeClick}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-all ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
                 liked
                   ? "bg-red-500 text-white"
-                  : "bg-white/20 text-white backdrop-blur-md hover:bg-white/30"
+                  : "bg-black/45 text-white hover:bg-black/60"
               }`}
               aria-label="J'aime"
             >
@@ -435,7 +463,7 @@ export function PlanCard({ plan }: PlanCardProps) {
             <button
               type="button"
               onClick={handleCommentClick}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-white/90 transition-all hover:bg-white/20 hover:text-white active:scale-95"
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label={`Voir les ${plan.comments_count} commentaires`}
             >
               <MessageCircle className="h-4 w-4" />
@@ -445,7 +473,7 @@ export function PlanCard({ plan }: PlanCardProps) {
             <button
               type="button"
               onClick={handleShare}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-white/90 transition-all hover:bg-white/20 hover:text-white active:scale-95"
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label="Partager ce plan"
             >
               <Share2 className="h-4 w-4" />
@@ -453,8 +481,10 @@ export function PlanCard({ plan }: PlanCardProps) {
             </button>
           </div>
         </div>
-      </Link>
-      <ReportPlanDialog planId={plan.id} open={showReport} onOpenChange={setShowReport} />
-    </motion.div>
+      </div>
+      {showReport && (
+        <ReportPlanDialog planId={plan.id} open={showReport} onOpenChange={setShowReport} />
+      )}
+    </div>
   );
-}
+});

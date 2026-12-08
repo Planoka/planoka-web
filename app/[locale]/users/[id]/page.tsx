@@ -9,7 +9,7 @@ import { useAuth } from "@clerk/nextjs";
 import { motion } from "motion/react";
 import { Share2, MapPin, Heart, MessageCircle, BadgeCheck, Video, Camera } from "lucide-react";
 import { toast } from "sonner";
-import { cn, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
+import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePlans } from "@/hooks/usePlans";
@@ -92,26 +92,22 @@ function CreatorPlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
         href={`/${locale}/plans/${plan.id}`}
         className="group relative flex aspect-[4/5] overflow-hidden rounded-2xl bg-[var(--color-bg-card)] transition-shadow hover:shadow-lg"
       >
-        {plan.video_url ? (
-          <video
-            src={getCloudinaryVideoUrl(plan.video_url)}
-            poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
-            muted
-            playsInline
-            preload="metadata"
-            className="h-full w-full object-cover"
-          />
-        ) : plan.image_url ? (
-          <Image
-            src={plan.image_url}
-            alt={plan.titre}
-            fill
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-            sizes="(max-width: 640px) 50vw, 33vw"
-          />
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
-        )}
+        {(() => {
+          const thumbSrc =
+            getCloudinaryImageUrl(plan.image_url, 600) ??
+            getCloudinaryVideoPoster(plan.video_url);
+          return thumbSrc ? (
+            <Image
+              src={thumbSrc}
+              alt={plan.titre}
+              fill
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+              sizes="(max-width: 640px) 50vw, 33vw"
+            />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
+          );
+        })()}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
 
         {plan.video_url && (
@@ -202,7 +198,13 @@ export default function PublicUserProfilePage() {
         <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{t("notFound")}</h1>
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => {
+            if (typeof window !== "undefined" && window.history.length > 1) {
+              router.back();
+            } else {
+              router.push(`/${locale}/plans`);
+            }
+          }}
           className="rounded-full bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white"
         >
           Retour

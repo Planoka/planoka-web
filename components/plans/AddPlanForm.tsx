@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import confetti from "canvas-confetti";
 import {
   Video,
   X,
@@ -53,35 +52,49 @@ export function AddPlanForm() {
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const handleSuccess = (data: { id: string }) => {
     setCreatedPlanId(data.id);
     setShowSuccessModal(true);
-    // Fire confetti
-    const duration = 3000;
-    const end = Date.now() + duration;
+    // Fire confetti en chargement paresseux
+    import("canvas-confetti")
+      .then(({ default: confetti }) => {
+        if (!isMountedRef.current) return;
+        const duration = 2600;
+        const end = Date.now() + duration;
 
-    const frame = () => {
-      confetti({
-        particleCount: 5,
-        angle: 60,
-        spread: 55,
-        origin: { x: 0 },
-        colors: ["#E8610A", "#FFFFFF"],
-      });
-      confetti({
-        particleCount: 5,
-        angle: 120,
-        spread: 55,
-        origin: { x: 1 },
-        colors: ["#E8610A", "#FFFFFF"],
-      });
+        const frame = () => {
+          if (!isMountedRef.current) return;
+          confetti({
+            particleCount: 5,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0 },
+            colors: ["#E8610A", "#FFFFFF"],
+          });
+          confetti({
+            particleCount: 5,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1 },
+            colors: ["#E8610A", "#FFFFFF"],
+          });
 
-      if (Date.now() < end) {
-        requestAnimationFrame(frame);
-      }
-    };
-    frame();
+          if (Date.now() < end && isMountedRef.current) {
+            requestAnimationFrame(frame);
+          }
+        };
+        frame();
+      })
+      .catch(() => {});
   };
 
   const createPlan = useCreatePlan({ onSuccess: handleSuccess });
@@ -332,6 +345,21 @@ export function AddPlanForm() {
   const onError = (err: Record<string, unknown>) => {
     console.log("Validation errors", err);
     toast.error(t("formError") || "Veuillez remplir tous les champs obligatoires.");
+    const firstKey = Object.keys(err)[0];
+    if (firstKey && typeof document !== "undefined") {
+      const target =
+        document.querySelector(`[data-field-name="${firstKey}"]`) ||
+        document.querySelector(`[name="${firstKey}"]`);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
+  const handleCloseForm = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(`/${locale}/plans`);
+    }
   };
 
   const pillTabClass = (active: boolean) =>
@@ -347,13 +375,13 @@ export function AddPlanForm() {
       <div className="min-h-screen bg-[var(--color-bg-card)] lg:bg-[var(--color-bg-surface)]">
         <form
           onSubmit={handleSubmit(onSubmit, onError)}
-          className="mx-auto flex min-h-screen w-full max-w-2xl flex-col bg-[var(--color-bg-card)] lg:my-6 lg:min-h-0 lg:overflow-hidden lg:rounded-3xl lg:border lg:border-[var(--color-border)] lg:shadow-sm"
+          className="mx-auto flex min-h-screen w-full max-w-2xl flex-col bg-[var(--color-bg-card)] lg:my-6 lg:min-h-0 lg:overflow-visible lg:rounded-3xl lg:border lg:border-[var(--color-border)] lg:shadow-sm"
         >
           {/* ═══ HEADER (fixe sous Navbar) ═══ */}
-          <div className="sticky top-16 z-40 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-3 py-3 backdrop-blur-sm lg:top-16">
+          <div className="sticky top-16 z-40 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-3 py-3 backdrop-blur-sm lg:top-16 lg:rounded-t-3xl">
             <button
               type="button"
-              onClick={() => router.back()}
+              onClick={handleCloseForm}
               className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)]"
             >
               <X className="h-5 w-5" />
@@ -425,7 +453,7 @@ export function AddPlanForm() {
 
             {/* ── Zone média ── */}
             <div className="px-4 pt-3">
-              {videoPreview ? (
+              {mediaTab === "video" && videoPreview ? (
                 <div className="relative flex max-h-[480px] min-h-[220px] w-full items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-bg-surface)]">
                   <video
                     src={videoPreview.url}
@@ -448,7 +476,7 @@ export function AddPlanForm() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-              ) : imagePreviews.length > 0 ? (
+              ) : mediaTab === "image" && imagePreviews.length > 0 ? (
                 <div className="space-y-3">
                   <div className="relative flex max-h-[420px] min-h-[220px] w-full items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-bg-surface)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -581,7 +609,7 @@ export function AddPlanForm() {
             {/* ── Panneau bas : ville, catégorie, position ── */}
             <div className="mt-5 space-y-6 rounded-t-3xl bg-[var(--color-bg-surface)] px-4 pt-5 pb-8">
               {/* Ville (pill) */}
-              <div className="relative" ref={cityRef}>
+              <div className="relative" ref={cityRef} data-field-name="ville">
                 <button
                   type="button"
                   onClick={() => setCityOpen(!cityOpen)}
@@ -613,8 +641,7 @@ export function AddPlanForm() {
                           value={citySearch}
                           onChange={(e) => setCitySearch(e.target.value)}
                           placeholder={t("citySearch") || "Rechercher une ville"}
-                          className="mb-1 h-9 w-full rounded-lg border !border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 text-sm !outline-none !ring-0 focus:!outline-none focus:!ring-0 focus:!border-[var(--color-border)]"
-                          autoFocus
+                          className="mb-1 h-9 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 text-sm outline-none focus:border-[var(--color-primary)]"
                         />
                       </div>
                       <div className="max-h-48 overflow-y-auto">
@@ -660,7 +687,7 @@ export function AddPlanForm() {
               </div>
 
               {/* Catégorie (pills) */}
-              <div>
+              <div data-field-name="categorie_id">
                 <p className="mb-2 text-xs font-bold tracking-wide text-[var(--color-text-tertiary)]">
                   {(t("category") || "Catégorie").toUpperCase()}
                 </p>

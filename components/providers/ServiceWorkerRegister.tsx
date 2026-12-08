@@ -13,23 +13,12 @@ export function ServiceWorkerRegister() {
       return;
     }
 
-    let registrationRef: ServiceWorkerRegistration | null = null;
-
     const registerSw = () => {
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
-        .then((registration) => {
-          registrationRef = registration;
-        })
+        .register("/sw.js", { scope: "/" })
         .catch((error) => {
           console.error("[PWA] Service Worker registration error:", error);
         });
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        registrationRef?.update().catch(() => {});
-      }
     };
 
     if (document.readyState === "complete") {
@@ -37,11 +26,9 @@ export function ServiceWorkerRegister() {
     } else {
       window.addEventListener("load", registerSw, { once: true });
     }
-    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       window.removeEventListener("load", registerSw);
-      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 

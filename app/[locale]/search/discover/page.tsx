@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { DiscoverFeed } from "@/components/explore/DiscoverFeed";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
@@ -9,6 +10,7 @@ import { usePlans } from "@/hooks/usePlans";
 
 export default function DiscoverPage() {
   const router = useRouter();
+  const locale = useLocale();
   const { data: plans = [], isLoading } = usePlans();
   const [selectedCategory, setSelectedCategory] = useState("all");
 
@@ -22,6 +24,14 @@ export default function DiscoverPage() {
         p.categories?.some((c) => c.id === selectedCategory)
     );
   }, [plans, selectedCategory]);
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(`/${locale}/plans`);
+    }
+  };
 
   return (
     <div className="relative h-dvh w-full bg-black">
@@ -39,7 +49,7 @@ export default function DiscoverPage() {
           <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
         </div>
       ) : (
-        <DiscoverFeed plans={filteredPlans} onBack={() => router.back()} />
+        <DiscoverFeed key={selectedCategory} plans={filteredPlans} onBack={handleBack} />
       )}
     </div>
   );

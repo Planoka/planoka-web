@@ -30,10 +30,10 @@ export default clerkMiddleware(
       return NextResponse.redirect(signInUrl);
     }
 
-    // Redirect authenticated users away from auth pages
+    // Redirect authenticated users away from auth pages directly to feed
     if (userId && (req.nextUrl.pathname.includes("/sign-in") || req.nextUrl.pathname.includes("/sign-up"))) {
       const locale = getLocaleFromPathname(req.nextUrl.pathname);
-      return NextResponse.redirect(new URL(`/${locale}`, req.url));
+      return NextResponse.redirect(new URL(`/${locale}/plans`, req.url));
     }
 
     return intlMiddleware(req);

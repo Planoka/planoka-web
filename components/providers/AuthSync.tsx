@@ -4,10 +4,19 @@ import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { authApi, IS_MOCK_MODE, setClerkTokenGetter, unwrapApiData, usersApi } from "@/lib/api";
+import {
+  authApi,
+  IS_MOCK_MODE,
+  setClerkAuthState,
+  setClerkTokenGetter,
+  unwrapApiData,
+  usersApi,
+} from "@/lib/api";
 import { extractFavoritePlans, normalizeUser } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
+
+const AUTH_SYNC_STORAGE_KEY = "planoka_auth_synced_uid_v1";
 
 /** Synchronise la session Clerk avec la BD backend, les préférences et le store Zustand. */
 export function AuthSync() {
@@ -20,11 +29,15 @@ export function AuthSync() {
   const syncedUserIdRef = useRef<string | null>(null);
   const appliedThemeForUserRef = useRef<string | null>(null);
 
-  // Enregistre la passerelle getToken avant les effets enfants
+  // Enregistre la passerelle getToken et l'état de session avant les effets enfants
   useLayoutEffect(() => {
     setClerkTokenGetter(() => getToken());
-    return () => setClerkTokenGetter(null);
-  }, [getToken]);
+    setClerkAuthState(isLoaded, Boolean(isSignedIn));
+    return () => {
+      setClerkTokenGetter(null);
+      setClerkAuthState(false, false);
+    };
+  }, [getToken, isLoaded, isSignedIn]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -32,6 +45,11 @@ export function AuthSync() {
     if (!isSignedIn || !userId) {
       syncedUserIdRef.current = null;
       appliedThemeForUserRef.current = null;
+      try {
+        sessionStorage.removeItem(AUTH_SYNC_STORAGE_KEY);
+      } catch {
+        // Ignorer stockage indisponible
+      }
       setCurrentUser(null);
       if (!IS_MOCK_MODE) {
         clearFavorites();
@@ -48,40 +66,75 @@ export function AuthSync() {
     let cancelled = false;
 
     async function syncAndLoadProfile() {
+      let didInitialSync = false;
       try {
-        if (syncedUserIdRef.current !== userId) {
+        const alreadySyncedSession =
+          syncedUserIdRef.current === userId ||
+          (() => {
+            try {
+              return sessionStorage.getItem(AUTH_SYNC_STORAGE_KEY) === userId;
+            } catch {
+              return false;
+            }
+          })();
+
+        if (!alreadySyncedSession) {
           await authApi.sync();
+          didInitialSync = true;
+          syncedUserIdRef.current = userId ?? null;
+          try {
+            sessionStorage.setItem(AUTH_SYNC_STORAGE_KEY, userId!);
+          } catch {
+            // Ignorer stockage indisponible
+          }
+        } else {
           syncedUserIdRef.current = userId ?? null;
         }
       } catch (err) {
         console.warn("Erreur lors de POST /api/auth/sync:", err);
       }
 
+      if (cancelled) return;
+
       try {
-        const [meRes, favRes] = await Promise.allSettled([
-          usersApi.getMe(),
-          usersApi.getMyFavorites(),
+        // Réutilise/déduplique les requêtes React Query actives (pas de double appel HTTP)
+        const [meResult, favResult] = await Promise.allSettled([
+          queryClient.ensureQueryData({
+            queryKey: queryKeys.auth.me,
+            queryFn: async () => {
+              const { data } = await usersApi.getMe();
+              return normalizeUser(unwrapApiData(data));
+            },
+            staleTime: 1000 * 60 * 5,
+          }),
+          queryClient.ensureQueryData({
+            queryKey: queryKeys.auth.favorites,
+            queryFn: async () => {
+              const { data } = await usersApi.getMyFavorites();
+              return extractFavoritePlans(data);
+            },
+            staleTime: 1000 * 60 * 2,
+          }),
         ]);
 
-        if (!cancelled && meRes.status === "fulfilled") {
-          const user = normalizeUser(unwrapApiData(meRes.value.data));
+        if (!cancelled && meResult.status === "fulfilled" && meResult.value) {
+          const user = meResult.value;
           setCurrentUser(user);
-          queryClient.setQueryData(queryKeys.auth.me, user);
-          queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+          if (didInitialSync) {
+            queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+          }
 
           if (appliedThemeForUserRef.current !== user.id && user.theme) {
             appliedThemeForUserRef.current = user.id;
             setTheme(user.theme);
           }
-        } else if (!cancelled && meRes.status === "rejected") {
-          console.warn("Erreur lors de GET /api/users/me:", meRes.reason);
+        } else if (!cancelled && meResult.status === "rejected") {
+          console.warn("Erreur lors de GET /api/users/me:", meResult.reason);
           setCurrentUser(null);
         }
 
-        if (!cancelled && favRes.status === "fulfilled") {
-          const favPlans = extractFavoritePlans(favRes.value.data);
-          queryClient.setQueryData(queryKeys.auth.favorites, favPlans);
-          setFavorites(favPlans.map((p) => p.id));
+        if (!cancelled && favResult.status === "fulfilled" && Array.isArray(favResult.value)) {
+          setFavorites(favResult.value.map((p) => p.id));
         }
       } catch (err) {
         if (!cancelled) {

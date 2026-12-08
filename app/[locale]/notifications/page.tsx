@@ -34,7 +34,13 @@ export default function NotificationsPage() {
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.back()}
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push(`/${locale}/plans`);
+              }
+            }}
             className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] md:hidden"
             aria-label="Back"
           >
@@ -108,6 +114,7 @@ export default function NotificationsPage() {
                           src={notif.sender.avatar_url}
                           alt={notif.sender.nom}
                           fill
+                          sizes="48px"
                           className="object-cover"
                         />
                       ) : (

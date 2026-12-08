@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { WifiOff, RefreshCw, Heart } from "lucide-react";
-import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/store/useStore";
 
@@ -19,17 +18,13 @@ export default function OfflinePage() {
 
   return (
     <div className="flex min-h-[calc(100dvh-140px)] flex-col items-center justify-center px-4 py-12 text-center">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.94 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.25 }}
-        className="max-w-md space-y-6"
-      >
+      <div className="max-w-md space-y-6">
         <div className="relative mx-auto h-44 w-44 sm:h-52 sm:w-52">
           <Image
             src="/images/mascot-offline.png"
             alt="Planoka Offline"
             fill
+            sizes="(max-width: 640px) 176px, 208px"
             className="object-contain"
             priority
           />
@@ -70,7 +65,7 @@ export default function OfflinePage() {
             </Button>
           )}
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

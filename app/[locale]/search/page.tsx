@@ -12,6 +12,7 @@ import { PlanBottomSheet } from "@/components/explore/PlanBottomSheet";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { useMapSearchPlans, usePlans } from "@/hooks/usePlans";
 import { useGlobalSearch } from "@/hooks/useSearch";
+import { useDebounce } from "@/hooks/useDebounce";
 import type { Plan } from "@/types";
 
 /* ── Lazy-load the map to avoid SSR issues with Leaflet ── */
@@ -36,11 +37,12 @@ export default function ExplorePage() {
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  const debouncedQuery = useDebounce(searchQuery.trim(), 350);
 
   const { data: mapPlans = [], isLoading: isMapLoading } = useMapSearchPlans(
-    searchQuery.trim()
+    debouncedQuery
       ? {
-          ville: searchQuery.trim(),
+          ville: debouncedQuery,
           categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
         }
       : {
@@ -52,12 +54,14 @@ export default function ExplorePage() {
   );
   const { data: globalSearch, isFetching: isSearching } = useGlobalSearch(searchQuery);
   const isLoading = isMapLoading || isPlansLoading || isSearching;
-  const allPlans =
-    searchQuery.trim().length >= 2 && globalSearch && globalSearch.plans.length > 0
-      ? globalSearch.plans
-      : mapPlans.length > 0
-        ? mapPlans
-        : fallbackPlans;
+  const allPlans = useMemo(() => {
+    if (debouncedQuery.length >= 2) {
+      if (globalSearch && globalSearch.plans.length > 0) return globalSearch.plans;
+      if (mapPlans.length > 0) return mapPlans;
+      return fallbackPlans;
+    }
+    return mapPlans.length > 0 ? mapPlans : fallbackPlans;
+  }, [debouncedQuery, globalSearch, mapPlans, fallbackPlans]);
   const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
   const [locating, setLocating] = useState(false);
   const [flyTo, setFlyTo] = useState<[number, number] | null>(null);

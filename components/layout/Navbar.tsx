@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus, Search, ArrowLeft, Bell, User } from "lucide-react";
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { LanguageToggle } from "@/components/common/LanguageToggle";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,9 @@ export function Navbar() {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
+  const { isSignedIn } = useAuth();
   const paths = getClerkPaths(locale);
+  const homeDestination = isSignedIn ? `/${locale}/plans` : `/${locale}`;
   const unreadCount = useStore((s) => s.unreadNotificationsCount);
   const initNotifications = useStore((s) => s.initNotifications);
 
@@ -64,14 +66,20 @@ export function Navbar() {
         <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
           {!isTopLevel && (
             <button
-              onClick={() => router.back()}
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push(homeDestination);
+                }
+              }}
               className="mr-1 flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]"
               aria-label={t("back")}
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
-          <Link href={`/${locale}`} className="flex items-center gap-2.5">
+          <Link href={homeDestination} className="flex items-center gap-2.5">
             <Image
               src="/icons/logo.png"
               alt="Planoka"
@@ -92,10 +100,11 @@ export function Navbar() {
                 pathname === `/${locale}/plans` ||
                 pathname === `/${locale}/plans/`
               : pathname.startsWith(`/${locale}${link.href}`);
+            const href = link.href === "/" ? homeDestination : `/${locale}${link.href}`;
             return (
               <Link
                 key={link.key}
-                href={`/${locale}${link.href}`}
+                href={href}
                 className={cn(
                   "relative rounded-full px-4 py-2 text-sm font-medium transition-colors",
                   isActive

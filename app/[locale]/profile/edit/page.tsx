@@ -10,6 +10,7 @@ import { X, Camera, MapPin, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { IS_MOCK_MODE, unwrapApiData, uploadApi } from "@/lib/api";
 import { useCurrentUser, useUpdateProfile } from "@/hooks/useCurrentUser";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { CAMEROON_CITIES } from "@/lib/constants";
 import type { UploadMediaResponse } from "@/types";
 
@@ -53,18 +54,19 @@ export default function EditProfilePage() {
 
     setUploadingAvatar(true);
     try {
+      const preparedFile = await compressImageForUpload(file, 640, 0.85);
       let url: string | null = null;
       if (IS_MOCK_MODE) {
-        url = URL.createObjectURL(file);
+        url = URL.createObjectURL(preparedFile);
       } else {
         try {
-          const res = await uploadApi.uploadMedia(file);
+          const res = await uploadApi.uploadMedia(preparedFile);
           url = unwrapApiData<UploadMediaResponse>(res.data)?.url ?? null;
         } catch {
-          const direct = await uploadApi.uploadDirectToCloudinary(file);
+          const direct = await uploadApi.uploadDirectToCloudinary(preparedFile);
           url = direct?.url ?? null;
         }
-        await user?.setProfileImage({ file }).catch(() => {});
+        await user?.setProfileImage({ file: preparedFile }).catch(() => {});
       }
 
       if (url) {

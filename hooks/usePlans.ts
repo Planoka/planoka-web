@@ -1,10 +1,9 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { IS_MOCK_MODE, plansApi, unwrapApiData } from "@/lib/api";
+import { plansApi, unwrapApiData } from "@/lib/api";
 import { extractPlansArray, normalizePlan } from "@/lib/api-adapters";
-import { getPlansWithDetails } from "@/lib/mock-data";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 import type { Plan, PublicUserProfile, ReportReason, UpdatePlanPayload } from "@/types";
@@ -43,24 +42,25 @@ function updatePlanEverywhere(
   });
 }
 
-function invalidateAllPlanCaches(queryClient: ReturnType<typeof useQueryClient>, id?: string) {
+function invalidateActivePlanCaches(queryClient: ReturnType<typeof useQueryClient>, id?: string) {
   if (id) {
-    queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(id), refetchType: "all" });
+    queryClient.invalidateQueries({ queryKey: queryKeys.plans.detail(id) });
   }
-  queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.feed.top, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
-  queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites, refetchType: "all" });
+  queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
+  queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+  queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+  queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
+  queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+  queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites });
 }
 
-export function usePlans(categoryId?: string | null) {
+export function usePlans(categoryId?: string | null, limit = 100) {
   return useQuery<Plan[]>({
-    queryKey: queryKeys.plans.all({ categoryId: categoryId ?? null }),
+    queryKey: queryKeys.plans.all({ categoryId: categoryId ?? null, limit }),
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 400));
+        const { getPlansWithDetails } = await import("@/lib/mock-data");
         if (categoryId) {
           return getPlansWithDetails().filter(
             (p) => p.categorie_id === categoryId || p.categories?.some((c) => c.id === categoryId)
@@ -68,14 +68,14 @@ export function usePlans(categoryId?: string | null) {
         }
         return getPlansWithDetails();
       }
-      const filters: Record<string, string | number | undefined> = { limit: 100 };
+      const filters: Record<string, string | number | undefined> = { limit };
       if (categoryId) filters.categoryId = categoryId;
       const { data } = await plansApi.getAll(filters);
       return extractPlansArray(data);
     },
-    staleTime: 1000 * 15,
-    refetchInterval: IS_MOCK_MODE ? false : 1000 * 30,
-    refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
   });
 }
 
@@ -87,7 +87,8 @@ export function useMapSearchPlans(params?: {
   return useQuery<Plan[]>({
     queryKey: queryKeys.plans.mapSearch(params),
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+        const { getPlansWithDetails } = await import("@/lib/mock-data");
         let plans = getPlansWithDetails().filter(
           (p) => p.latitude != null && p.longitude != null
         );
@@ -103,9 +104,9 @@ export function useMapSearchPlans(params?: {
       const { data } = await plansApi.mapSearch(params ?? {});
       return extractPlansArray(data);
     },
-    staleTime: 1000 * 15,
-    refetchInterval: IS_MOCK_MODE ? false : 1000 * 45,
-    refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
   });
 }
 
@@ -113,8 +114,9 @@ export function usePlan(id: string) {
   return useQuery<Plan>({
     queryKey: queryKeys.plans.detail(id),
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 300));
+        const { getPlansWithDetails } = await import("@/lib/mock-data");
         const plan = getPlansWithDetails().find((p) => p.id === id);
         if (!plan) throw new Error("Plan not found");
         return plan;
@@ -123,9 +125,8 @@ export function usePlan(id: string) {
       return normalizePlan(unwrapApiData(data));
     },
     enabled: !!id,
-    staleTime: 1000 * 15,
-    refetchInterval: IS_MOCK_MODE ? false : 1000 * 30,
-    refetchIntervalInBackground: false,
+    staleTime: 1000 * 60,
+    refetchInterval: false,
   });
 }
 
@@ -134,7 +135,7 @@ export function useBoostPlan() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 250));
         return { success: true };
       }
@@ -196,7 +197,11 @@ export function useBoostPlan() {
       toast.error("Impossible d'enregistrer le j'aime sur ce plan.");
     },
     onSettled: (_data, _err, id) => {
-      invalidateAllPlanCaches(queryClient, id);
+      // Optimistic update déjà appliqué partout ; on marque juste le détail stale sans rafale réseau
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.plans.detail(id),
+        refetchType: "none",
+      });
     },
   });
 }
@@ -206,7 +211,7 @@ export function useFavoritePlan() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 250));
         return { success: true };
       }
@@ -258,15 +263,21 @@ export function useFavoritePlan() {
 
       updatePlanEverywhere(queryClient, id, toggleFav);
 
+      const sourcePlan =
+        previousDetail ??
+        previousLists.flatMap(([, list]) => (Array.isArray(list) ? list : [])).find((p) => p.id === id) ??
+        previousFeedTop?.find((p) => p.id === id) ??
+        previousFeedRec?.find((p) => p.id === id);
+
       if (previousFavorites) {
         if (!nextFav) {
           queryClient.setQueryData<Plan[]>(
             queryKeys.auth.favorites,
             previousFavorites.filter((p) => p.id !== id)
           );
-        } else if (previousDetail && !previousFavorites.some((p) => p.id === id)) {
+        } else if (sourcePlan && !previousFavorites.some((p) => p.id === id)) {
           queryClient.setQueryData<Plan[]>(queryKeys.auth.favorites, [
-            toggleFav(previousDetail),
+            toggleFav(sourcePlan),
             ...previousFavorites,
           ]);
         }
@@ -305,7 +316,10 @@ export function useFavoritePlan() {
       toast.error("Impossible de modifier les favoris.");
     },
     onSettled: (_data, _err, id) => {
-      invalidateAllPlanCaches(queryClient, id);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.plans.detail(id),
+        refetchType: "none",
+      });
     },
   });
 }
@@ -315,7 +329,7 @@ export function useSharePlan() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         return { success: true };
       }
       const { data } = await plansApi.share(id);
@@ -326,9 +340,6 @@ export function useSharePlan() {
         ...p,
         shares_count: (p.shares_count ?? 0) + 1,
       }));
-    },
-    onSuccess: (_data, id) => {
-      invalidateAllPlanCaches(queryClient, id);
     },
   });
 }
@@ -344,7 +355,7 @@ export function useReportPlan() {
       raison: ReportReason;
       description?: string;
     }) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((r) => setTimeout(r, 300));
         return { success: true };
       }
@@ -362,7 +373,7 @@ export function useUpdatePlan(id: string) {
 
   return useMutation({
     mutationFn: async (payload: UpdatePlanPayload) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((r) => setTimeout(r, 300));
         return null;
       }
@@ -388,7 +399,7 @@ export function useUpdatePlan(id: string) {
         updatePlanEverywhere(queryClient, id, (p) => ({ ...p, ...updatedPlan }));
       }
       toast.success("Plan mis à jour.");
-      invalidateAllPlanCaches(queryClient, id);
+      invalidateActivePlanCaches(queryClient, id);
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.previousDetail) {
@@ -404,7 +415,7 @@ export function useDeletePlan() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((r) => setTimeout(r, 300));
         return { success: true };
       }
@@ -472,7 +483,7 @@ export function useDeletePlan() {
       toast.success("Plan supprimé.");
       useStore.getState().removeFavorite(id);
       queryClient.removeQueries({ queryKey: queryKeys.plans.detail(id) });
-      invalidateAllPlanCaches(queryClient);
+      invalidateActivePlanCaches(queryClient);
     },
   });
 }

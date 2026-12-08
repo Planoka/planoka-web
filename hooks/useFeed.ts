@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
-import { feedApi, IS_MOCK_MODE } from "@/lib/api";
+import { feedApi } from "@/lib/api";
 import { extractPlansArray } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Plan } from "@/types";
@@ -13,7 +13,7 @@ export function useFeed() {
   return useQuery<Plan[]>({
     queryKey: isSignedIn ? queryKeys.feed.recommended : queryKeys.feed.top,
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         const { getPlansWithDetails } = await import("@/lib/mock-data");
         return getPlansWithDetails().filter((p) => p.is_featured);
       }
@@ -22,9 +22,8 @@ export function useFeed() {
         : await feedApi.getTop();
       return extractPlansArray(data);
     },
-    enabled: IS_MOCK_MODE || isLoaded,
-    staleTime: 1000 * 15,
-    refetchInterval: IS_MOCK_MODE ? false : 1000 * 30,
-    refetchIntervalInBackground: false,
+    enabled: process.env.NEXT_PUBLIC_USE_MOCK === "true" || isLoaded,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
   });
 }

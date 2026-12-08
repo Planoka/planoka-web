@@ -27,6 +27,24 @@ export const CAMEROON_CITIES = [
   "Nkongsamba",
 ];
 
+export const TITLE_MIN = 5;
+export const TITLE_MAX = 120;
+export const DESCRIPTION_MIN = 20;
+export const DESCRIPTION_MAX = 2000;
+
+export const VALID_CATEGORY_IDS_LIST = [
+  "cat-1",
+  "cat-2",
+  "cat-3",
+  "cat-4",
+  "cat-5",
+  "cat-6",
+  "cat-7",
+  "cat-8",
+] as const;
+
+export const VALID_CAMEROON_CITIES_LIST = CAMEROON_CITIES;
+
 export const MAX_IMAGE_SIZE = 10 * 1024 * 1024; /** 10 Mo */
 export const MAX_VIDEO_SIZE = 100 * 1024 * 1024; /** 100 Mo */
 export const MAX_VIDEO_DURATION = 180; /** 3 minutes */

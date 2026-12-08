@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -26,8 +27,16 @@ import { usePlans } from "@/hooks/usePlans";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { useUser } from "@clerk/nextjs";
-import { ReviewsCarousel } from "@/components/common/ReviewsCarousel";
-import { CookieConsent } from "@/components/common/CookieConsent";
+
+const ReviewsCarousel = dynamic(
+  () => import("@/components/common/ReviewsCarousel").then((m) => m.ReviewsCarousel),
+  { ssr: false }
+);
+
+const CookieConsent = dynamic(
+  () => import("@/components/common/CookieConsent").then((m) => m.CookieConsent),
+  { ssr: false }
+);
 
 const stats = [
   { value: "500+", key: "plans" },
@@ -57,24 +66,26 @@ export function LandingPageClient() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const { data: allPlans = [] } = usePlans();
+  const { data: allPlans = [] } = usePlans(null, 24);
   const { data: feedPlans = [] } = useFeed();
 
   const featuredPlans = useMemo(() => {
-    if (feedPlans.length > 0) return feedPlans;
+    if (feedPlans.length > 0) return feedPlans.slice(0, 6);
     const featured = allPlans.filter((p) => p.is_featured);
-    return featured.length > 0 ? featured : allPlans.slice(0, 6);
+    return (featured.length > 0 ? featured : allPlans).slice(0, 6);
   }, [feedPlans, allPlans]);
 
   const filteredPlans = useMemo(() => {
-    if (!selectedCategory) return allPlans;
-    return allPlans.filter(
-      (p) =>
-        p.categorie_id === selectedCategory ||
-        p.category?.id === selectedCategory ||
-        p.category?.slug === selectedCategory ||
-        p.categories?.some((c) => c.id === selectedCategory)
-    );
+    const base = !selectedCategory
+      ? allPlans
+      : allPlans.filter(
+          (p) =>
+            p.categorie_id === selectedCategory ||
+            p.category?.id === selectedCategory ||
+            p.category?.slug === selectedCategory ||
+            p.categories?.some((c) => c.id === selectedCategory)
+        );
+    return base.slice(0, 12);
   }, [selectedCategory, allPlans]);
 
   const features = [
@@ -193,6 +204,7 @@ export function LandingPageClient() {
                   src="/images/mascot.png"
                   alt="Planoka Mascot"
                   fill
+                  sizes="(max-width: 640px) 256px, (max-width: 1024px) 320px, 450px"
                   className="object-contain drop-shadow-2xl"
                   priority
                 />
@@ -327,7 +339,7 @@ export function LandingPageClient() {
 
         <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
 
-        <div className="mt-6 columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredPlans.map((plan) => (
             <PlanCard key={plan.id} plan={plan} />
           ))}

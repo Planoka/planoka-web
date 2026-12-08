@@ -3,9 +3,8 @@
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { IS_MOCK_MODE, unwrapApiData, usersApi } from "@/lib/api";
+import { unwrapApiData, usersApi } from "@/lib/api";
 import { extractFavoritePlans, normalizePublicUser } from "@/lib/api-adapters";
-import { getPlansWithDetails, mockUsers } from "@/lib/mock-data";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 import type { Plan, PublicUserProfile } from "@/types";
@@ -16,7 +15,8 @@ export function usePublicUser(userId?: string | null) {
   return useQuery<PublicUserProfile>({
     queryKey: queryKeys.users.profile(userId ?? ""),
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+        const { getPlansWithDetails, mockUsers } = await import("@/lib/mock-data");
         const user = mockUsers.find((u) => u.id === userId) ?? mockUsers[0];
         const plans = getPlansWithDetails().filter((p) => p.user_id === user.id);
         return {
@@ -31,8 +31,8 @@ export function usePublicUser(userId?: string | null) {
       const { data } = await usersApi.getById(userId!);
       return normalizePublicUser(unwrapApiData(data));
     },
-    enabled: Boolean(userId) && (IS_MOCK_MODE || isLoaded),
-    staleTime: 1000 * 30,
+    enabled: Boolean(userId) && (process.env.NEXT_PUBLIC_USE_MOCK === "true" || isLoaded),
+    staleTime: 1000 * 60,
   });
 }
 
@@ -42,7 +42,7 @@ export function useFollowUser(userId: string) {
   return useMutation({
     mutationFn: async () => {
       if (!userId) throw new Error("Identifiant utilisateur manquant");
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((r) => setTimeout(r, 250));
         return { success: true };
       }
@@ -83,15 +83,23 @@ export function useFollowUser(userId: string) {
       }
       toast.error("Impossible de modifier l'abonnement.");
     },
-    onSettled: () => {
+    onSettled: (_data, _err, _vars, ctx) => {
       if (userId) {
         queryClient.invalidateQueries({
           queryKey: queryKeys.users.profile(userId),
-          refetchType: "all",
+          refetchType: "none",
         });
       }
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all, refetchType: "all" });
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me, refetchType: "all" });
+      if (ctx?.meId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.users.profile(ctx.meId),
+          refetchType: "none",
+        });
+      }
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.feed.recommended,
+        refetchType: "none",
+      });
     },
   });
 }
@@ -103,7 +111,8 @@ export function useMyFavorites() {
   return useQuery<Plan[]>({
     queryKey: queryKeys.auth.favorites,
     queryFn: async () => {
-      if (IS_MOCK_MODE) {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+        const { getPlansWithDetails } = await import("@/lib/mock-data");
         return getPlansWithDetails().filter((p) => storeFavoriteIds.includes(p.id));
       }
       const { data } = await usersApi.getMyFavorites();
@@ -111,7 +120,7 @@ export function useMyFavorites() {
       useStore.getState().setFavorites(favPlans.map((p) => p.id));
       return favPlans;
     },
-    enabled: IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn)),
-    staleTime: 1000 * 30,
+    enabled: process.env.NEXT_PUBLIC_USE_MOCK === "true" || (isLoaded && Boolean(isSignedIn)),
+    staleTime: 1000 * 60 * 2,
   });
 }

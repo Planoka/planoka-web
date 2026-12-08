@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import { MapPin, Heart, MessageCircle, X, ArrowRight } from "lucide-react";
-import { cn, getCloudinaryVideoPoster } from "@/lib/utils";
+import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { useCategories } from "@/hooks/useCategories";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import type { Plan } from "@/types";
@@ -37,7 +37,7 @@ export function PlanBottomSheet({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: "100%", opacity: 0 }}
           transition={{ type: "spring", damping: 28, stiffness: 300 }}
-          className="absolute right-4 bottom-40 left-4 z-[1000] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-2xl md:right-6 md:bottom-6 md:left-auto md:w-[400px]"
+          className="absolute right-4 bottom-4 left-4 z-[1000] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-2xl md:right-6 md:bottom-6 md:left-auto md:w-[400px]"
         >
           {/* Handle bar */}
           <div className="flex justify-center pt-2">
@@ -56,7 +56,9 @@ export function PlanBottomSheet({
             {/* Image / Video poster */}
             <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl">
               {(() => {
-                const thumbUrl = plan.image_url ?? getCloudinaryVideoPoster(plan.video_url);
+                const thumbUrl =
+                  getCloudinaryImageUrl(plan.image_url, 320, "fill") ??
+                  getCloudinaryVideoPoster(plan.video_url);
                 return thumbUrl ? (
                   <Image
                     src={thumbUrl}

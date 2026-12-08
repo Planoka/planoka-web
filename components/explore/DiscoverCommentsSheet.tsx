@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
@@ -27,11 +27,12 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
   const { isSignedIn } = useAuth();
   const { data: currentUser } = useCurrentUser();
   const planId = plan?.id ?? "";
-  const { data: comments = [] } = useComments(planId);
+  const { data: comments = [], isLoading: commentsLoading } = useComments(planId);
   const addComment = useAddComment(planId);
   const deleteComment = useDeleteComment(planId);
   const [newCommentText, setNewCommentText] = useState("");
   const [replyingTo, setReplyingTo] = useState<{ id: string; nom: string } | null>(null);
+  const commentInputRef = useRef<HTMLInputElement>(null);
 
   const totalCount = comments.reduce((acc, c) => acc + 1 + (c.replies?.length ?? 0), 0);
 
@@ -96,7 +97,19 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
 
             {/* Comments List */}
             <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-24">
-              {comments.length === 0 ? (
+              {commentsLoading ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex gap-3">
+                      <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-[var(--color-border)]" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-28 animate-pulse rounded bg-[var(--color-border)]" />
+                        <div className="h-10 w-full animate-pulse rounded-xl bg-[var(--color-border)]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : comments.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 text-center text-[var(--color-text-tertiary)]">
                   <MessageCircle size={40} className="mb-3 opacity-20" />
                   <p>Soyez le premier à commenter !</p>
@@ -110,7 +123,13 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                         className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--color-bg-surface)]"
                       >
                         {comment.author?.avatar_url ? (
-                          <Image src={comment.author.avatar_url} alt="" fill className="object-cover" />
+                          <Image
+                            src={comment.author.avatar_url}
+                            alt=""
+                            fill
+                            sizes="40px"
+                            className="object-cover"
+                          />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center font-bold text-[var(--color-text-secondary)]">
                             {comment.author?.nom?.charAt(0) || "U"}
@@ -133,12 +152,13 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                           </span>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
                               setReplyingTo({
                                 id: comment.id,
                                 nom: comment.author?.nom ?? "Anonyme",
-                              })
-                            }
+                              });
+                              commentInputRef.current?.focus();
+                            }}
                             className="ml-auto text-xs font-semibold text-[var(--color-text-tertiary)] hover:text-[var(--color-primary)]"
                             aria-label="Répondre"
                           >
@@ -175,6 +195,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                                   src={reply.author.avatar_url}
                                   alt=""
                                   fill
+                                  sizes="28px"
                                   className="object-cover"
                                 />
                               ) : (
@@ -231,6 +252,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
               )}
               <form onSubmit={handleSubmit} className="flex items-center gap-2">
                 <input
+                  ref={commentInputRef}
                   type="text"
                   placeholder={
                     replyingTo ? `Répondre à ${replyingTo.nom}...` : "Ajouter un commentaire..."
