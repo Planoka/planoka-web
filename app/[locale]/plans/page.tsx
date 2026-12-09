@@ -17,8 +17,6 @@ import {
   Plus,
   Heart,
   MapPin,
-  Video,
-  Camera,
 } from "lucide-react";
 import { CategoryStoriesBar } from "@/components/feed/CategoryStoriesBar";
 import { InstagramPlanPost } from "@/components/plans/InstagramPlanPost";
@@ -59,7 +57,6 @@ function PlansPageContent() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
-  const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "photo">("all");
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -84,12 +81,6 @@ function PlansPageContent() {
       );
     }
 
-    if (mediaFilter === "video") {
-      result = result.filter((p) => Boolean(p.video_url));
-    } else if (mediaFilter === "photo") {
-      result = result.filter((p) => !p.video_url && Boolean(p.image_url || (p.images && p.images.length > 0)));
-    }
-
     if (searchQuery.trim() && !hasRemoteSearch) {
       const query = searchQuery.trim().toLowerCase();
       result = result.filter(
@@ -107,7 +98,7 @@ function PlansPageContent() {
     }
 
     return result;
-  }, [plans, isSearching, searchResults, selectedCategory, mediaFilter, searchQuery, sortBy]);
+  }, [plans, isSearching, searchResults, selectedCategory, searchQuery, sortBy]);
 
   const topTrendingPlans = useMemo(() => {
     return [...plans]
@@ -133,11 +124,6 @@ function PlansPageContent() {
     setVisibleCount(FEED_PAGE_SIZE);
   };
 
-  const handleMediaFilterChange = (filter: "all" | "video" | "photo") => {
-    setMediaFilter(filter);
-    setVisibleCount(FEED_PAGE_SIZE);
-  };
-
   useEffect(() => {
     const node = loadMoreRef.current;
     if (!node || !hasMore) return;
@@ -148,7 +134,7 @@ function PlansPageContent() {
           setVisibleCount((count) => count + FEED_PAGE_SIZE);
         }
       },
-      { rootMargin: "350px" }
+      { rootMargin: "800px" }
     );
 
     observer.observe(node);
@@ -165,10 +151,10 @@ function PlansPageContent() {
             <CategoryStoriesBar selected={selectedCategory} onSelect={handleCategoryChange} />
           </div>
 
-          {/* Sticky Search + Sort + Format Bar */}
-          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-3 mb-5 border-b border-[var(--color-border)]/60 bg-[var(--color-bg-page)]/95 px-3 py-2.5 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
+          {/* Search + Sort Bar */}
+          <div className="mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-2.5 shadow-xs">
             <div className="flex items-center gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-2 transition-all focus-within:border-[var(--color-primary)]">
+              <div className="flex flex-1 items-center gap-2 rounded-xl bg-[var(--color-bg-surface)] px-3 py-2 transition-all focus-within:ring-1 focus-within:ring-[var(--color-primary)]">
                 <Search className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" />
                 <input
                   type="text"
@@ -182,7 +168,7 @@ function PlansPageContent() {
                 )}
               </div>
 
-              <div className="flex shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)]">
+              <div className="flex shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)]">
                 <button
                   type="button"
                   onClick={() => handleSortChange("recent")}
@@ -190,7 +176,7 @@ function PlansPageContent() {
                     "flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
                     sortBy === "recent"
                       ? "bg-[var(--color-primary)] text-white"
-                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-card)]"
                   )}
                 >
                   <Clock className="h-3.5 w-3.5" />
@@ -203,61 +189,13 @@ function PlansPageContent() {
                     "flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
                     sortBy === "popular"
                       ? "bg-[var(--color-primary)] text-white"
-                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-card)]"
                   )}
                 >
                   <Flame className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
                 </button>
               </div>
-            </div>
-
-            {/* Planoka signature sub-row: format pills + count */}
-            <div className="mt-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleMediaFilterChange("all")}
-                  className={cn(
-                    "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-all active:scale-95",
-                    mediaFilter === "all"
-                      ? "bg-[var(--color-text-primary)] text-[var(--color-bg-card)]"
-                      : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                  )}
-                >
-                  {locale === "en" ? "All" : "Tout"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMediaFilterChange("video")}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-all active:scale-95",
-                    mediaFilter === "video"
-                      ? "bg-[var(--color-text-primary)] text-[var(--color-bg-card)]"
-                      : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                  )}
-                >
-                  <Video className="h-3 w-3" />
-                  {locale === "en" ? "Videos" : "Vidéos"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMediaFilterChange("photo")}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-all active:scale-95",
-                    mediaFilter === "photo"
-                      ? "bg-[var(--color-text-primary)] text-[var(--color-bg-card)]"
-                      : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                  )}
-                >
-                  <Camera className="h-3 w-3" />
-                  Photos
-                </button>
-              </div>
-
-              <span className="text-xs font-medium text-[var(--color-text-tertiary)]">
-                {filteredAndSortedPlans.length} plan{filteredAndSortedPlans.length !== 1 ? "s" : ""}
-              </span>
             </div>
           </div>
 
@@ -314,13 +252,7 @@ function PlansPageContent() {
                   />
                 ))}
               </div>
-              <div
-                ref={loadMoreRef}
-                className="flex h-16 items-center justify-center"
-                aria-live="polite"
-              >
-                {hasMore && <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />}
-              </div>
+              <div ref={loadMoreRef} className="h-4" aria-hidden="true" />
             </>
           ) : (
             <EmptyStateCard
@@ -328,11 +260,10 @@ function PlansPageContent() {
               description={searchQuery ? t("emptyHelpSearch") : t("emptyHelpExplore")}
               imageSrc="/images/mascot-introuvable.png"
               imageAlt="Mascotte introuvable"
-              actionLabel={searchQuery || mediaFilter !== "all" ? t("reset") : t("emptyAction")}
+              actionLabel={searchQuery ? t("reset") : t("emptyAction")}
               onAction={() => {
                 setSearchQuery("");
                 setSelectedCategory(null);
-                setMediaFilter("all");
                 setVisibleCount(FEED_PAGE_SIZE);
               }}
             />

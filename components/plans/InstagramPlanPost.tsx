@@ -329,7 +329,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                   </button>
 
                   <Link
-                    href={`/${locale}/search?q=${encodeURIComponent(plan.ville)}`}
+                    href={`/${locale}/search?planId=${plan.id}`}
                     onClick={() => setShowMenu(false)}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
                   >
@@ -616,38 +616,22 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
           )}
         </div>
 
-        {/* Quick comment CTA + Planoka signature action strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)]/70 pt-3">
-          <button
-            type="button"
-            onClick={handleCommentsClick}
-            className="cursor-pointer text-xs font-medium text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
+        {/* Planoka signature action strip */}
+        <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--color-border)]/70 pt-3">
+          <Link
+            href={`/${locale}/search?planId=${plan.id}`}
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]"
           >
-            {plan.comments_count > 0
-              ? locale === "en"
-                ? `View all ${plan.comments_count} comments`
-                : `Voir les ${plan.comments_count} commentaire${plan.comments_count > 1 ? "s" : ""}`
-              : locale === "en"
-                ? "Add a comment..."
-                : "Ajouter un commentaire..."}
-          </button>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/${locale}/search?q=${encodeURIComponent(plan.ville)}`}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]"
-            >
-              <MapPin className="h-3 w-3 text-[var(--color-primary)]" />
-              {locale === "en" ? "Map" : "Carte"}
-            </Link>
-            <Link
-              href={`/${locale}/plans/${plan.id}`}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-light)] px-3 py-1 text-xs font-bold text-[var(--color-primary)] transition-transform hover:brightness-95 active:scale-95"
-            >
-              {locale === "en" ? "View plan" : "Voir le plan"}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+            <MapPin className="h-3 w-3 text-[var(--color-primary)]" />
+            {locale === "en" ? "Map" : "Carte"}
+          </Link>
+          <Link
+            href={`/${locale}/plans/${plan.id}`}
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-light)] px-3 py-1 text-xs font-bold text-[var(--color-primary)] transition-transform hover:brightness-95 active:scale-95"
+          >
+            {locale === "en" ? "View plan" : "Voir le plan"}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 

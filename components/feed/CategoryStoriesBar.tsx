@@ -79,28 +79,13 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
               >
                 <div
                   className={cn(
-                    "flex h-16 w-16 items-center justify-center rounded-full p-[2.5px] transition-transform group-hover:scale-105 group-active:scale-95",
+                    "flex h-16 w-16 items-center justify-center rounded-full border transition-all group-hover:scale-105 group-active:scale-95",
                     isSelected
-                      ? "shadow-md"
-                      : "bg-gradient-to-tr from-[var(--color-border)] to-[var(--color-border-strong)]"
+                      ? "border-[var(--color-text-primary)] bg-[var(--color-text-primary)] text-[var(--color-bg-card)] shadow-sm"
+                      : "border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]"
                   )}
-                  style={
-                    isSelected
-                      ? {
-                          background: `linear-gradient(135deg, ${cat.couleur}, var(--color-primary))`,
-                        }
-                      : undefined
-                  }
                 >
-                  <div
-                    className="flex h-full w-full items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] transition-colors"
-                    style={{
-                      backgroundColor: isSelected ? cat.couleur : `${cat.couleur}18`,
-                      color: isSelected ? "#FFFFFF" : cat.couleur,
-                    }}
-                  >
-                    <Icon className="h-6 w-6" />
-                  </div>
+                  <Icon className="h-6 w-6" />
                 </div>
                 <span
                   className={cn(

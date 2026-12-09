@@ -49,7 +49,7 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
       </Suspense>
       <Navbar />
       <main
-        className={`flex-1 ${
+        className={`flex-1 pt-[calc(4rem+env(safe-area-inset-top))] ${
           !hideTabBar ? "pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-0" : ""
         }`}
       >

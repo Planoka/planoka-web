@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { Suspense, useState, useCallback, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, X, Loader2, Crosshair, Flame } from "lucide-react";
@@ -28,13 +29,16 @@ const ExploreMap = dynamic(
   }
 );
 
-export default function ExplorePage() {
+function ExplorePageContent() {
   const t = useTranslations("explore");
   const locale = useLocale();
+  const searchParams = useSearchParams();
+  const targetPlanId = searchParams.get("planId");
 
   /* ── State ── */
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [dismissedUrlPlanId, setDismissedUrlPlanId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const debouncedQuery = useDebounce(searchQuery.trim(), 350);
@@ -131,6 +135,21 @@ export default function ExplorePage() {
     };
   }, []);
 
+  const targetPlanFromUrl = useMemo(() => {
+    if (!targetPlanId) return null;
+    return allPlans.find((p) => p.id === targetPlanId) ?? null;
+  }, [allPlans, targetPlanId]);
+
+  const effectiveSelectedPlan =
+    selectedPlan ??
+    (targetPlanFromUrl && targetPlanFromUrl.id !== dismissedUrlPlanId ? targetPlanFromUrl : null);
+
+  const effectiveFlyTo =
+    flyTo ??
+    (effectiveSelectedPlan?.latitude != null && effectiveSelectedPlan?.longitude != null
+      ? ([effectiveSelectedPlan.latitude, effectiveSelectedPlan.longitude] as [number, number])
+      : null);
+
   /* ── Handlers ── */
   const handleSelectPlan = useCallback((plan: Plan) => {
     setSelectedPlan(plan);
@@ -141,7 +160,10 @@ export default function ExplorePage() {
 
   const handleClosePlan = useCallback(() => {
     setSelectedPlan(null);
-  }, []);
+    if (targetPlanFromUrl) {
+      setDismissedUrlPlanId(targetPlanFromUrl.id);
+    }
+  }, [targetPlanFromUrl]);
 
   const handleCategoryChange = useCallback((catId: string) => {
     setSelectedCategory(catId);
@@ -149,7 +171,7 @@ export default function ExplorePage() {
   }, []);
 
   return (
-    <div className="relative h-[calc(100dvh-154px-env(safe-area-inset-bottom))] w-full overflow-hidden md:h-[calc(100dvh-64px)]">
+    <div className="relative h-[calc(100dvh-140px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full overflow-hidden md:h-[calc(100dvh-64px)]">
       {/* ═══ Category Filters ═══ */}
       <div className="absolute top-0 right-0 left-0 z-[1000]">
         <div className="flex items-center gap-2 pr-14">
@@ -212,7 +234,7 @@ export default function ExplorePage() {
           plans={filteredPlans}
           onSelectPlan={handleSelectPlan}
           userPosition={userPosition}
-          flyTo={flyTo}
+          flyTo={effectiveFlyTo}
         />
       </div>
 
@@ -279,12 +301,26 @@ export default function ExplorePage() {
 
       {/* ═══ Plan Bottom Sheet ═══ */}
       <PlanBottomSheet
-        plan={selectedPlan}
+        plan={effectiveSelectedPlan}
         onClose={handleClosePlan}
         viewLabel={t("viewPlan")}
         boostsLabel={t("boosts")}
         commentsLabel={t("comments")}
       />
     </div>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-[calc(100dvh-140px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full items-center justify-center bg-[var(--color-bg-page)] md:h-[calc(100dvh-64px)]">
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
+        </div>
+      }
+    >
+      <ExplorePageContent />
+    </Suspense>
   );
 }
