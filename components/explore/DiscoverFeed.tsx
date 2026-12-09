@@ -239,19 +239,7 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
             >
               {/* Centered TikTok / Reels stage (full-bleed on mobile, portrait frame on desktop) */}
               <div className="relative h-full w-full overflow-hidden bg-black md:max-w-[460px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl">
-                {/* Ambient blurred poster backdrop so any aspect ratio fits cleanly */}
-                {isVisible && posterSrc && (
-                  <Image
-                    src={getCloudinaryImageUrl(plan.image_url, 400) ?? posterSrc}
-                    alt=""
-                    fill
-                    aria-hidden="true"
-                    className="scale-110 object-cover opacity-35 blur-2xl"
-                    sizes="(max-width: 768px) 100vw, 460px"
-                  />
-                )}
-
-                {/* Main media without stretching or harsh cropping (object-contain on mobile & desktop) */}
+                {/* Main media filling the entire frame edge-to-edge without stretching (object-cover) */}
                 {isCurrent && videoSrc ? (
                   <video
                     ref={activeVideoRef}
@@ -262,14 +250,14 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
                     loop
                     playsInline
                     preload="metadata"
-                    className="relative z-10 h-full w-full object-contain object-center"
+                    className="h-full w-full object-cover object-center"
                   />
                 ) : isVisible && posterSrc ? (
                   <Image
                     src={posterSrc}
                     alt={plan.titre}
                     fill
-                    className="relative z-10 object-contain object-center"
+                    className="object-cover object-center"
                     sizes="(max-width: 768px) 100vw, 460px"
                     priority={index <= 1}
                   />

@@ -151,8 +151,8 @@ function PlansPageContent() {
             <CategoryStoriesBar selected={selectedCategory} onSelect={handleCategoryChange} />
           </div>
 
-          {/* Search + Sort Bar */}
-          <div className="mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-2.5 shadow-xs">
+          {/* Search + Sort Bar (sticky under fixed Navbar) */}
+          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]/95 p-2.5 shadow-sm backdrop-blur-md">
             <div className="flex items-center gap-2">
               <div className="flex flex-1 items-center gap-2 rounded-xl bg-[var(--color-bg-surface)] px-3 py-2 transition-all focus-within:ring-1 focus-within:ring-[var(--color-primary)]">
                 <Search className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" />

@@ -81,6 +81,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const [showReport, setShowReport] = useState(false);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [mediaAspect, setMediaAspect] = useState<number | null>(null);
 
   const activeUserId = storeUser?.id;
   const isOwner = Boolean(activeUserId && plan.user_id === activeUserId);
@@ -100,7 +101,6 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const currentGalleryImage =
     gallery.length > 0 ? getCloudinaryImageUrl(gallery[safeSlideIndex], 1080) : null;
   const videoPoster = getCloudinaryImageUrl(plan.image_url, 1080) ?? getCloudinaryVideoPoster(plan.video_url);
-  const backdropSrc = getCloudinaryImageUrl(gallery[safeSlideIndex] ?? plan.image_url, 400) ?? videoPoster;
   const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 96, "fill");
 
   const relativeTime = formatDistanceToNow(new Date(plan.created_at), {
@@ -395,24 +395,14 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         </div>
       </div>
 
-      {/* ═══ MEDIA STAGE (aspect-safe object-contain on blurred backdrop, zero stretch) ═══ */}
+      {/* ═══ MEDIA STAGE (full-bleed Instagram ratio, object-cover, zero stretch) ═══ */}
       <div
         onDoubleClick={handleDoubleTapLike}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative aspect-[4/5] max-h-[540px] w-full overflow-hidden bg-neutral-950 select-none"
+        className="relative w-full overflow-hidden bg-[var(--color-bg-surface)] select-none"
+        style={{ aspectRatio: mediaAspect ?? 0.85, maxHeight: "620px" }}
       >
-        {backdropSrc && (
-          <Image
-            src={backdropSrc}
-            alt=""
-            fill
-            aria-hidden="true"
-            className="scale-110 object-cover opacity-35 blur-2xl"
-            sizes="(max-width: 640px) 100vw, 600px"
-          />
-        )}
-
         {optimizedVideoSrc ? (
           <>
             <video
@@ -423,7 +413,13 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               loop
               playsInline
               preload="none"
-              className="relative z-10 h-full w-full object-contain object-center"
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                if (v.videoWidth > 0 && v.videoHeight > 0) {
+                  setMediaAspect(Math.min(1.78, Math.max(0.8, v.videoWidth / v.videoHeight)));
+                }
+              }}
+              className="h-full w-full object-cover object-center"
             />
             <button
               type="button"
@@ -444,7 +440,13 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               alt={plan.titre}
               fill
               priority={priority}
-              className="relative z-10 object-contain object-center"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                  setMediaAspect(Math.min(1.78, Math.max(0.8, img.naturalWidth / img.naturalHeight)));
+                }
+              }}
+              className="object-cover object-center"
               sizes="(max-width: 640px) 100vw, 600px"
             />
             {gallery.length > 1 && (
