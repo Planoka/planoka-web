@@ -619,7 +619,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         </div>
 
         {/* Planoka signature action strip */}
-        <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--color-border)]/70 pt-3">
+        <div className="mt-3 flex items-center justify-start gap-2 border-t border-[var(--color-border)]/70 pt-3">
           <Link
             href={`/${locale}/search?planId=${plan.id}`}
             className="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]"
