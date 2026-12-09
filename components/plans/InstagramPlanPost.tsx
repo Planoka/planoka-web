@@ -593,15 +593,23 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
           </Link>
 
           {plan.description && (
-            <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              <span className={expanded ? "" : "line-clamp-2"}>{plan.description}</span>
-              {!expanded && plan.description.length > 110 && (
+            <p className="text-sm leading-relaxed text-[var(--color-text-secondary)] break-words [overflow-wrap:anywhere]">
+              {!expanded && plan.description.length > 110
+                ? `${plan.description.slice(0, 110).trimEnd()}…`
+                : plan.description}
+              {plan.description.length > 110 && (
                 <button
                   type="button"
-                  onClick={() => setExpanded(true)}
-                  className="ml-1 cursor-pointer font-semibold text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
+                  onClick={() => setExpanded((prev) => !prev)}
+                  className="ml-1.5 inline cursor-pointer font-semibold text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
                 >
-                  {locale === "en" ? "more" : "plus"}
+                  {expanded
+                    ? locale === "en"
+                      ? "less"
+                      : "moins"
+                    : locale === "en"
+                      ? "more"
+                      : "plus"}
                 </button>
               )}
             </p>

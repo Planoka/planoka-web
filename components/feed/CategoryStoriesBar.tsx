@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { Clapperboard, Sparkles } from "lucide-react";
+import { Clapperboard, LayoutGrid } from "lucide-react";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
@@ -23,12 +23,10 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
         href={`/${locale}/search/discover`}
         className="group flex w-[68px] shrink-0 flex-col items-center gap-1.5"
       >
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-tr from-[var(--color-primary)] via-amber-400 to-rose-500 p-[2.5px] shadow-md transition-transform group-hover:scale-105 group-active:scale-95">
-          <div className="flex h-full w-full items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-neutral-950 text-white">
-            <Clapperboard className="h-6 w-6 text-[var(--color-primary)]" />
-          </div>
+        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] transition-transform group-hover:scale-105 group-active:scale-95">
+          <Clapperboard className="h-6 w-6 text-[var(--color-text-primary)]" />
         </div>
-        <span className="max-w-full truncate text-[11px] font-bold text-[var(--color-primary)]">
+        <span className="max-w-full truncate text-[11px] font-semibold text-[var(--color-text-primary)]">
           Reels
         </span>
       </Link>
@@ -41,15 +39,13 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
       >
         <div
           className={cn(
-            "flex h-16 w-16 items-center justify-center rounded-full p-[2.5px] transition-transform group-hover:scale-105 group-active:scale-95",
+            "flex h-16 w-16 items-center justify-center rounded-full border transition-all group-hover:scale-105 group-active:scale-95",
             selected === null
-              ? "bg-gradient-to-tr from-[var(--color-primary)] via-amber-400 to-[var(--color-primary)] shadow-md"
-              : "bg-[var(--color-border)]"
+              ? "border-[var(--color-text-primary)] bg-[var(--color-text-primary)] text-[var(--color-bg-card)] shadow-sm"
+              : "border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]"
           )}
         >
-          <div className="flex h-full w-full items-center justify-center rounded-full border-2 border-[var(--color-bg-card)] bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-            <Sparkles className="h-6 w-6" />
-          </div>
+          <LayoutGrid className="h-6 w-6" />
         </div>
         <span
           className={cn(

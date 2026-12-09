@@ -8,20 +8,22 @@ import {
   BookOpen,
   Dumbbell,
   Compass,
-  Sparkles,
+  Leaf,
   Palette,
+  Tag,
   type LucideIcon,
 } from "lucide-react";
 import type { Category, Plan } from "@/types";
 
 const SLUG_ICON_MAP: Record<string, LucideIcon> = {
   restauration: UtensilsCrossed,
+  restaurants: UtensilsCrossed,
   loisirs: Gamepad2,
   sorties: Music,
   shopping: ShoppingBag,
   services: Briefcase,
   sante: Heart,
-  "bien-etre": Sparkles,
+  "bien-etre": Leaf,
   education: BookOpen,
   culture: Palette,
   sport: Dumbbell,
@@ -40,7 +42,12 @@ const LEGACY_ID_TO_META: Record<string, { slug: string; color: string; labelFr: 
 };
 
 export function getCategoryIcon(slug: string): LucideIcon {
-  return SLUG_ICON_MAP[slug] ?? Sparkles;
+  const normalized = slug
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  return SLUG_ICON_MAP[normalized] ?? Tag;
 }
 
 export function getCategoryLabel(cat: Category, locale: string): string {
@@ -79,7 +86,7 @@ export function resolvePlanCategoryMeta(
 
   return {
     color: "#E8610A",
-    icon: Sparkles,
+    icon: Tag,
     label: "Plan",
     slug: "restauration",
   };

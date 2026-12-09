@@ -23,7 +23,8 @@ export function TabBarMobile() {
   const activePendingKey = pendingTab && pendingTab.from === pathname ? pendingTab.key : null;
 
   return (
-    <nav className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex h-[72px] items-center justify-around rounded-2xl bg-[var(--color-bg-card)] px-2 shadow-[0_-4px_24px_rgba(0,0,0,0.08)] md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <div className="mx-auto flex h-16 max-w-md items-center justify-around px-2">
       {tabs.map((tab) => {
         let isCurrentPath = false;
 
@@ -59,10 +60,10 @@ export function TabBarMobile() {
                   setPendingTab({ from: pathname, key: tab.key });
                 }
               }}
-              className="flex h-[52px] w-[52px] -translate-y-3 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg transition-transform active:scale-90"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-md transition-transform active:scale-90"
               aria-label={t("addPlan")}
             >
-              <Icon className="h-6 w-6" />
+              <Icon className="h-5 w-5" />
             </Link>
           );
         }
@@ -95,6 +96,7 @@ export function TabBarMobile() {
           </Link>
         );
       })}
+      </div>
     </nav>
   );
 }

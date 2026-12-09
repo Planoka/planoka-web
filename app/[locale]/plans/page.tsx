@@ -166,7 +166,7 @@ function PlansPageContent() {
           </div>
 
           {/* Sticky Search + Sort + Format Bar */}
-          <div className="sticky top-16 z-20 -mx-3 mb-5 border-b border-[var(--color-border)]/60 bg-[var(--color-bg-page)]/95 px-3 py-2.5 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
+          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-3 mb-5 border-b border-[var(--color-border)]/60 bg-[var(--color-bg-page)]/95 px-3 py-2.5 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
             <div className="flex items-center gap-2">
               <div className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-2 transition-all focus-within:border-[var(--color-primary)]">
                 <Search className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" />

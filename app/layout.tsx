@@ -15,6 +15,8 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://planoka-web.vercel.ap
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f0e8" },

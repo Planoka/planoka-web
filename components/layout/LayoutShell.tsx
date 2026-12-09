@@ -50,7 +50,7 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
       <Navbar />
       <main
         className={`flex-1 ${
-          !hideTabBar ? "pb-[calc(90px+env(safe-area-inset-bottom))] md:pb-0" : ""
+          !hideTabBar ? "pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-0" : ""
         }`}
       >
         {children}
