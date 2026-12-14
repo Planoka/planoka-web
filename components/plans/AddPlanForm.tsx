@@ -16,6 +16,9 @@ import {
   Camera,
   Image as ImageIcon,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
   Check,
   AlertCircle,
 } from "lucide-react";
@@ -32,7 +35,8 @@ import {
   VALID_CAMEROON_CITIES_LIST,
 } from "@/lib/validations/plan";
 import { cn } from "@/lib/utils";
-import { MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
+import { MAX_PLAN_MEDIA, MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
+import { reorderMediaItems } from "@/lib/media-builder";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { useCreatePlan } from "@/hooks/useCreatePlan";
@@ -42,6 +46,9 @@ type MediaPreview = {
   file: File;
   url: string;
   type: "image" | "video";
+  width?: number;
+  height?: number;
+  durationMs?: number;
 };
 
 export function AddPlanForm() {
@@ -126,10 +133,12 @@ export function AddPlanForm() {
   const watchedCategory = useWatch({ control, name: "categorie_id" });
   const watchedVille = useWatch({ control, name: "ville" });
 
-  /* ─── Media State (supports up to 5 images carousel OR 1 video) ─── */
+  /* ─── Media State (supports up to 10 ordered photos OR 1 video) ─── */
   const [imagePreviews, setImagePreviews] = useState<MediaPreview[]>([]);
   const [videoPreview, setVideoPreview] = useState<MediaPreview | null>(null);
   const [mediaTab, setMediaTab] = useState<"image" | "video">("image");
+  const [showInReels, setShowInReels] = useState(true);
+  const [isProbingVideo, setIsProbingVideo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
@@ -185,7 +194,10 @@ export function AddPlanForm() {
           URL.revokeObjectURL(videoPreview.url);
           setVideoPreview(null);
         }
-        const merged = [...imagePreviews, ...validImages].slice(0, 5);
+        const merged = [...imagePreviews, ...validImages].slice(0, MAX_PLAN_MEDIA);
+        if (imagePreviews.length + validImages.length > MAX_PLAN_MEDIA) {
+          toast.info(`Maximum ${MAX_PLAN_MEDIA} photos par plan.`);
+        }
         setImagePreviews(merged);
         setValue("image_file", merged[0]?.file ?? null);
         setValue("video_file", null);
@@ -194,45 +206,87 @@ export function AddPlanForm() {
       }
 
       const file = files[0];
+      const isVideoMimeOrExt =
+        file.type.startsWith("video/") ||
+        /\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(file.name);
+      if (!isVideoMimeOrExt) {
+        toast.error("Format vidéo non supporté.");
+        e.target.value = "";
+        return;
+      }
       if (file.size > MAX_VIDEO_SIZE) {
         toast.error(t("videoTooLarge"));
+        e.target.value = "";
         return;
       }
 
       const objectUrl = URL.createObjectURL(file);
-      const probe = document.createElement("video");
-      probe.preload = "metadata";
-      probe.onloadedmetadata = () => {
-        const duration = probe.duration;
-        if (Number.isFinite(duration) && duration < MIN_VIDEO_DURATION) {
-          URL.revokeObjectURL(objectUrl);
-          toast.error(`La vidéo doit durer au moins ${MIN_VIDEO_DURATION} secondes.`);
-          return;
-        }
-        if (Number.isFinite(duration) && duration > MAX_VIDEO_DURATION) {
-          URL.revokeObjectURL(objectUrl);
-          toast.error(`La vidéo ne doit pas dépasser ${MAX_VIDEO_DURATION / 60} minutes.`);
-          return;
-        }
+      setIsProbingVideo(true);
+      let settled = false;
+
+      const applyVideoPreview = (width?: number, height?: number, durationMs?: number) => {
+        if (settled) return;
+        settled = true;
+        setIsProbingVideo(false);
         imagePreviews.forEach((p) => URL.revokeObjectURL(p.url));
         if (videoPreview) URL.revokeObjectURL(videoPreview.url);
         setImagePreviews([]);
-        setVideoPreview({ file, url: objectUrl, type: "video" });
+        setVideoPreview({ file, url: objectUrl, type: "video", width, height, durationMs });
         setValue("video_file", file);
         setValue("image_file", null);
       };
+
+      const probeTimeout = setTimeout(() => {
+        // Ne pas bloquer l'interface si le codec mobile ne déclenche pas loadedmetadata rapidement
+        applyVideoPreview();
+      }, 3000);
+
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      probe.onloadedmetadata = () => {
+        clearTimeout(probeTimeout);
+        const duration = probe.duration;
+        if (Number.isFinite(duration) && duration > 0 && duration < MIN_VIDEO_DURATION) {
+          if (!settled) {
+            settled = true;
+            setIsProbingVideo(false);
+            URL.revokeObjectURL(objectUrl);
+            toast.error(`La vidéo doit durer au moins ${MIN_VIDEO_DURATION} secondes.`);
+          }
+          return;
+        }
+        if (Number.isFinite(duration) && duration > MAX_VIDEO_DURATION) {
+          if (!settled) {
+            settled = true;
+            setIsProbingVideo(false);
+            URL.revokeObjectURL(objectUrl);
+            toast.error(`La vidéo ne doit pas dépasser ${MAX_VIDEO_DURATION / 60} minutes.`);
+          }
+          return;
+        }
+        const width = probe.videoWidth || undefined;
+        const height = probe.videoHeight || undefined;
+        const durationMs =
+          Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) : undefined;
+        applyVideoPreview(width, height, durationMs);
+      };
       probe.onerror = () => {
-        imagePreviews.forEach((p) => URL.revokeObjectURL(p.url));
-        if (videoPreview) URL.revokeObjectURL(videoPreview.url);
-        setImagePreviews([]);
-        setVideoPreview({ file, url: objectUrl, type: "video" });
-        setValue("video_file", file);
-        setValue("image_file", null);
+        clearTimeout(probeTimeout);
+        applyVideoPreview();
       };
       probe.src = objectUrl;
       e.target.value = "";
     },
     [imagePreviews, setValue, t, videoPreview]
+  );
+
+  const moveImage = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      const reordered = reorderMediaItems(imagePreviews, fromIndex, toIndex);
+      setImagePreviews(reordered);
+      setValue("image_file", reordered[0]?.file ?? null);
+    },
+    [imagePreviews, setValue]
   );
 
   const removeImageAt = useCallback(
@@ -329,14 +383,25 @@ export function AddPlanForm() {
 
   /* ─── Submit ─── */
   const onSubmit = async (data: AddPlanFormData) => {
+    if (isProbingVideo) {
+      toast.info("Préparation de la vidéo en cours...");
+      return;
+    }
     createPlan.mutate({
       titre: data.titre.trim(),
       description: data.description.trim(),
       ville: data.ville.trim(),
       categoryIds: [data.categorie_id],
-      imageFile: data.image_file,
+      showInReels,
       imageFiles: imagePreviews.map((p) => p.file),
       videoFile: data.video_file,
+      videoMeta: videoPreview
+        ? {
+            width: videoPreview.width,
+            height: videoPreview.height,
+            durationMs: videoPreview.durationMs,
+          }
+        : null,
       latitude: data.latitude ?? null,
       longitude: data.longitude ?? null,
     });
@@ -378,7 +443,7 @@ export function AddPlanForm() {
           className="mx-auto flex min-h-screen w-full max-w-2xl flex-col bg-[var(--color-bg-card)] lg:my-6 lg:min-h-0 lg:overflow-visible lg:rounded-3xl lg:border lg:border-[var(--color-border)] lg:shadow-sm"
         >
           {/* ═══ HEADER (fixe sous Navbar) ═══ */}
-          <div className="sticky top-16 z-40 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-3 py-3 backdrop-blur-sm lg:top-16 lg:rounded-t-3xl">
+          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-40 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-3 py-3 backdrop-blur-sm lg:rounded-t-3xl">
             <button
               type="button"
               onClick={handleCloseForm}
@@ -416,6 +481,11 @@ export function AddPlanForm() {
                   {createPlan.uploadStage === "uploading" ? `${createPlan.uploadProgress}%` : "100%"}
                 </span>
               </div>
+              {createPlan.videoProcessingStatus === "PROCESSING" && (
+                <p className="mb-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
+                  Traitement vidéo en cours (PROCESSING) — elle apparaîtra dans les Reels une fois prête.
+                </p>
+              )}
               <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
                 <div
                   className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-200"
@@ -453,8 +523,15 @@ export function AddPlanForm() {
 
             {/* ── Zone média ── */}
             <div className="px-4 pt-3">
-              {mediaTab === "video" && videoPreview ? (
-                <div className="relative flex max-h-[480px] min-h-[220px] w-full items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-bg-surface)]">
+              {mediaTab === "video" && isProbingVideo ? (
+                <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)]">
+                  <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
+                  <span className="text-sm font-medium text-[var(--color-text-secondary)]">
+                    Analyse de la vidéo...
+                  </span>
+                </div>
+              ) : mediaTab === "video" && videoPreview ? (
+                <div className="relative flex max-h-[480px] min-h-[220px] w-full items-center justify-center overflow-hidden rounded-2xl bg-black">
                   <video
                     src={videoPreview.url}
                     className="max-h-[480px] w-full object-contain"
@@ -464,14 +541,17 @@ export function AddPlanForm() {
                     playsInline
                     controls
                   />
-                  <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+                  <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
                     <Video className="h-3 w-3" />
-                    Aperçu vidéo
+                    {(videoPreview.file.size / (1024 * 1024)).toFixed(1)} Mo
+                    {videoPreview.durationMs
+                      ? ` · ${Math.round(videoPreview.durationMs / 1000)}s`
+                      : ""}
                   </span>
                   <button
                     type="button"
                     onClick={removeMedia}
-                    className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-all hover:bg-black/80"
+                    className="absolute top-3 right-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm transition-all hover:bg-black/90"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -492,35 +572,62 @@ export function AddPlanForm() {
                     <button
                       type="button"
                       onClick={removeMedia}
-                      className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-all hover:bg-black/80"
+                      className="absolute top-3 right-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-all hover:bg-black/80"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
 
-                  {/* Miniatures carrousel + ajout (max 5) */}
+                  {/* Miniatures ordonnées + réordonnancement + ajout (max 10) */}
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
                     {imagePreviews.map((img, idx) => (
                       <div
                         key={img.url}
-                        className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)]"
+                        className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)]"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={img.url} alt="" className="h-full w-full object-cover" />
+                        <span className="absolute top-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {idx + 1}
+                        </span>
                         <button
                           type="button"
                           onClick={() => removeImageAt(idx)}
-                          className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white"
+                          className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
                           aria-label="Retirer la photo"
                         >
                           <X className="h-3 w-3" />
                         </button>
+                        {imagePreviews.length > 1 && (
+                          <div className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveImage(idx, idx - 1)}
+                              aria-label="Déplacer à gauche"
+                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
+                            >
+                              <ChevronLeft className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === imagePreviews.length - 1}
+                              onClick={() => moveImage(idx, idx + 1)}
+                              aria-label="Déplacer à droite"
+                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
+                            >
+                              <ChevronRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
-                    {imagePreviews.length < 5 && (
-                      <label className="flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]">
+                    {imagePreviews.length < MAX_PLAN_MEDIA && (
+                      <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]">
                         <Camera className="h-4 w-4 text-[var(--color-primary)]" />
-                        <span className="mt-0.5 text-[10px]">+</span>
+                        <span className="mt-0.5 text-[10px]">
+                          +{imagePreviews.length}/{MAX_PLAN_MEDIA}
+                        </span>
                         <input
                           ref={fileInputRef}
                           type="file"
@@ -543,12 +650,14 @@ export function AddPlanForm() {
                     )}
                   </div>
                   <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                    {mediaTab === "video" ? t("videoLabel") || "Vidéo" : t("imageLabel") || "Photos (1 à 5)"}
+                    {mediaTab === "video"
+                      ? t("videoLabel") || "Vidéo (max 100 Mo)"
+                      : `Photos (1 à ${MAX_PLAN_MEDIA})`}
                   </span>
                   <input
                     ref={mediaTab === "video" ? videoInputRef : fileInputRef}
                     type="file"
-                    accept={mediaTab === "video" ? "video/*" : "image/*"}
+                    accept={mediaTab === "video" ? "video/*,.mp4,.mov,.webm,.m4v" : "image/*"}
                     multiple={mediaTab === "image"}
                     className="hidden"
                     onChange={(e) => handleFileSelect(e, mediaTab)}
@@ -720,6 +829,42 @@ export function AddPlanForm() {
                     {t(errors.categorie_id.message as string) || errors.categorie_id.message}
                   </p>
                 )}
+              </div>
+
+              {/* Option Afficher dans les Reels */}
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+                    <Clapperboard className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      Afficher dans les Reels
+                    </p>
+                    <p className="text-xs text-[var(--color-text-tertiary)]">
+                      {mediaTab === "video"
+                        ? "La vidéo sera éligible aux Reels une fois prête."
+                        : "Visible dans le flux Reels si vos médias le permettent."}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showInReels}
+                  onClick={() => setShowInReels((v) => !v)}
+                  className={cn(
+                    "relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors",
+                    showInReels ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-strong)]"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                      showInReels ? "translate-x-6" : "translate-x-1"
+                    )}
+                  />
+                </button>
               </div>
 
               {/* Position GPS (optionnelle) */}

@@ -1,25 +1,34 @@
 "use client";
 
 import { useState } from "react";
+import axios from "axios";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { toast } from "sonner";
-import { plansApi, unwrapApiData, uploadApi } from "@/lib/api";
+import { getApiErrorMessage, IS_MOCK_MODE, plansApi, unwrapApiData, uploadApi } from "@/lib/api";
 import { normalizePlan } from "@/lib/api-adapters";
 import { compressImageForUpload } from "@/lib/image-compression";
+import { buildPlanMediaPayload, type UploadedMediaDraft } from "@/lib/media-builder";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
-import type { CreatePlanPayload, Plan, PublicUserProfile, UploadMediaResponse } from "@/types";
+import type {
+  CreatePlanPayload,
+  Plan,
+  PublicUserProfile,
+  UploadMediaResponse,
+  VideoProcessingStatus,
+} from "@/types";
 
 export interface CreatePlanInput {
   titre: string;
   description: string;
   ville: string;
   categoryIds: string[];
-  imageFile?: File | null;
+  showInReels?: boolean;
   imageFiles?: File[];
   videoFile?: File | null;
+  videoMeta?: { width?: number; height?: number; durationMs?: number } | null;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -28,7 +37,24 @@ interface UseCreatePlanOptions {
   onSuccess?: (data: { id: string }) => void;
 }
 
-const VERCEL_SAFE_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 Mo (limite Vercel Serverless ~4,5 Mo)
+function getImageDimensions(file: File): Promise<{ width?: number; height?: number }> {
+  if (typeof window === "undefined") return Promise.resolve({});
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      const width = img.naturalWidth || undefined;
+      const height = img.naturalHeight || undefined;
+      URL.revokeObjectURL(url);
+      resolve({ width, height });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve({});
+    };
+    img.src = url;
+  });
+}
 
 export function useCreatePlan(options?: UseCreatePlanOptions) {
   const router = useRouter();
@@ -36,10 +62,15 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
   const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadStage, setUploadStage] = useState<"idle" | "uploading" | "creating">("idle");
+  const [videoProcessingStatus, setVideoProcessingStatus] = useState<VideoProcessingStatus | null>(
+    null
+  );
 
   const mutation = useMutation({
     mutationFn: async (input: CreatePlanInput) => {
-      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+      setVideoProcessingStatus(null);
+
+      if (IS_MOCK_MODE) {
         setUploadStage("uploading");
         setUploadProgress(60);
         await new Promise((resolve) => setTimeout(resolve, 600));
@@ -50,31 +81,29 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       }
 
       const uploadedPublicIds: string[] = [];
-      const images: string[] = [];
-      let videoUrl: string | null = null;
+      const photoDrafts: UploadedMediaDraft[] = [];
+      let videoDraft: UploadedMediaDraft | null = null;
 
       const uploadSingleFile = async (
         file: File,
         onProgress?: (percent: number) => void
-      ): Promise<UploadMediaResponse | null> => {
-        if (file.size <= VERCEL_SAFE_UPLOAD_BYTES) {
-          try {
-            const uploadRes = await uploadApi.uploadMedia(file, onProgress);
-            return unwrapApiData<UploadMediaResponse>(uploadRes.data);
-          } catch (backendUploadErr) {
-            console.warn("Bascule upload direct Cloudinary:", backendUploadErr);
+      ): Promise<UploadMediaResponse> => {
+        try {
+          const uploadRes = await uploadApi.uploadMedia(file, onProgress);
+          return unwrapApiData<UploadMediaResponse>(uploadRes.data);
+        } catch (err) {
+          // Bascule vers Cloudinary direct uniquement si le proxy serverless rejette pour taille (413)
+          if (axios.isAxiosError(err) && err.response?.status === 413) {
             return await uploadApi.uploadDirectToCloudinary(file, onProgress);
           }
+          throw err;
         }
-        return await uploadApi.uploadDirectToCloudinary(file, onProgress);
       };
 
-      const imageQueue =
-        input.imageFiles && input.imageFiles.length > 0
-          ? input.imageFiles
-          : input.imageFile
-            ? [input.imageFile]
-            : [];
+      const imageQueue = input.imageFiles ?? [];
+      if (imageQueue.length > 0 && input.videoFile) {
+        throw new Error("Un plan contient soit une vidéo, soit des photos, jamais les deux.");
+      }
 
       if (imageQueue.length > 0 || input.videoFile) {
         setUploadStage("uploading");
@@ -84,6 +113,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           const compressedImages = await Promise.all(
             imageQueue.map((img) => compressImageForUpload(img, 1600, 0.82))
           );
+          const dimensions = await Promise.all(compressedImages.map((f) => getImageDimensions(f)));
           const progresses = new Array<number>(compressedImages.length).fill(0);
           const updateAggregateProgress = () => {
             const sum = progresses.reduce((a, b) => a + b, 0);
@@ -99,28 +129,56 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
             )
           );
 
-          for (const uploaded of results) {
+          results.forEach((uploaded, idx) => {
             if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
-            if (uploaded?.url) images.push(uploaded.url);
-          }
+            if (uploaded?.url) {
+              photoDrafts.push({
+                url: uploaded.url,
+                publicId: uploaded.publicId,
+                width: uploaded.width ?? dimensions[idx]?.width,
+                height: uploaded.height ?? dimensions[idx]?.height,
+              });
+            }
+          });
         }
 
         if (input.videoFile) {
           const uploaded = await uploadSingleFile(input.videoFile, setUploadProgress);
           if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
-          if (uploaded?.url) videoUrl = uploaded.url;
+          if (uploaded?.processingStatus) {
+            setVideoProcessingStatus(uploaded.processingStatus);
+          }
+          if (uploaded?.processingStatus === "FAILED") {
+            if (uploadedPublicIds.length > 0) {
+              uploadApi.deleteMedia(uploadedPublicIds).catch(() => {});
+            }
+            throw new Error("Le traitement de la vidéo a échoué sur le serveur.");
+          }
+          if (uploaded?.url) {
+            videoDraft = {
+              url: uploaded.url,
+              publicId: uploaded.publicId,
+              width: uploaded.width ?? input.videoMeta?.width,
+              height: uploaded.height ?? input.videoMeta?.height,
+              posterUrl: uploaded.posterUrl,
+              streamUrl: uploaded.streamUrl,
+              durationMs: uploaded.durationMs ?? input.videoMeta?.durationMs,
+              processingStatus: uploaded.processingStatus,
+            };
+          }
         }
       }
 
-      // Étape 2 : Création du plan en JSON via POST /api/plans
+      const media = buildPlanMediaPayload(photoDrafts, videoDraft);
+
       setUploadStage("creating");
       const payload: CreatePlanPayload = {
         titre: input.titre,
         description: input.description,
         ville: input.ville,
         categoryIds: input.categoryIds,
-        ...(images.length > 0 ? { images } : {}),
-        ...(videoUrl ? { videoUrl } : {}),
+        ...(typeof input.showInReels === "boolean" ? { showInReels: input.showInReels } : {}),
+        ...(media.length > 0 ? { media } : {}),
         ...(input.latitude != null ? { latitude: input.latitude } : {}),
         ...(input.longitude != null ? { longitude: input.longitude } : {}),
       };
@@ -150,9 +208,6 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) =>
           Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
         );
-        queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
-          Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
-        );
         if (enrichedPlan.user_id) {
           queryClient.setQueryData<PublicUserProfile>(
             queryKeys.users.profile(enrichedPlan.user_id),
@@ -171,6 +226,8 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommendedInfinite });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.reels });
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
       queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
 
@@ -178,44 +235,12 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         options.onSuccess(data);
       } else {
         router.replace(data.id ? `/${locale}/plans/${data.id}` : `/${locale}/plans`);
-        router.refresh();
       }
     },
-    onError: (error: unknown) => {
-      const err = error as {
-        code?: string;
-        response?: {
-          status?: number;
-          data?: { message?: string | string[]; error?: { message?: string } };
-        };
-      };
-      console.error("Erreur publication plan:", err.response?.status, err.response?.data ?? error);
-
-      if (err.response?.status === 413) {
-        toast.error("Fichier trop volumineux pour le serveur.");
-        return;
-      }
-      if (err.code === "ECONNABORTED") {
-        toast.error("Délai d'envoi dépassé. Vérifiez votre connexion.");
-        return;
-      }
-
-      const rawMsg =
-        err.response?.data?.error?.message ?? err.response?.data?.message;
-      if (typeof rawMsg === "string" && rawMsg.toLowerCase().includes("upload preset")) {
-        toast.error(
-          "Preset Cloudinary 'planoka_plans' introuvable ou non 'Unsigned' sur le compte dd4fdhldj. Créez-le dans Cloudinary > Settings > Upload."
-        );
-        return;
-      }
-      const message = Array.isArray(rawMsg)
-        ? rawMsg.join(", ")
-        : rawMsg || "Erreur lors de la publication";
-      toast.error(message);
-    },
-    onSettled: () => {
+    onError: (err) => {
       setUploadStage("idle");
       setUploadProgress(0);
+      toast.error(getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."));
     },
   });
 
@@ -223,5 +248,6 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
     ...mutation,
     uploadProgress,
     uploadStage,
+    videoProcessingStatus,
   };
 }

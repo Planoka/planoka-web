@@ -14,6 +14,7 @@ import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { useMapSearchPlans, usePlans } from "@/hooks/usePlans";
 import { useGlobalSearch } from "@/hooks/useSearch";
 import { useDebounce } from "@/hooks/useDebounce";
+import { getApiErrorMessage } from "@/lib/api";
 import type { Plan } from "@/types";
 
 /* ── Lazy-load the map to avoid SSR issues with Leaflet ── */
@@ -43,7 +44,13 @@ function ExplorePageContent() {
   const [showSearch, setShowSearch] = useState(false);
   const debouncedQuery = useDebounce(searchQuery.trim(), 350);
 
-  const { data: mapPlans = [], isLoading: isMapLoading } = useMapSearchPlans(
+  const {
+    data: mapPlans = [],
+    isLoading: isMapLoading,
+    isError: isMapError,
+    error: mapError,
+    refetch: refetchMap,
+  } = useMapSearchPlans(
     debouncedQuery
       ? {
           ville: debouncedQuery,
@@ -53,11 +60,16 @@ function ExplorePageContent() {
           categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
         }
   );
-  const { data: fallbackPlans = [], isLoading: isPlansLoading } = usePlans(
-    selectedCategory !== "all" ? selectedCategory : null
-  );
+  const {
+    data: fallbackPlans = [],
+    isLoading: isPlansLoading,
+    isError: isPlansError,
+    error: plansError,
+    refetch: refetchPlans,
+  } = usePlans(selectedCategory !== "all" ? selectedCategory : null);
   const { data: globalSearch, isFetching: isSearching } = useGlobalSearch(searchQuery);
   const isLoading = isMapLoading || isPlansLoading || isSearching;
+  const hasApiError = isMapError && isPlansError;
   const allPlans = useMemo(() => {
     if (debouncedQuery.length >= 2) {
       if (globalSearch && globalSearch.plans.length > 0) return globalSearch.plans;
@@ -261,7 +273,29 @@ function ExplorePageContent() {
         </div>
       )}
 
-      {!isLoading && isOnline && filteredPlans.length === 0 && (
+      {!isLoading && isOnline && hasApiError && filteredPlans.length === 0 && (
+        <div className="absolute inset-x-0 top-32 z-[1001] px-4">
+          <EmptyStateCard
+            title={locale === "en" ? "Unable to load map plans" : "Impossible de charger la carte"}
+            description={getApiErrorMessage(
+              mapError ?? plansError,
+              locale === "en"
+                ? "The server returned an error. Please try again."
+                : "Le serveur a renvoyé une erreur. Veuillez réessayer."
+            )}
+            imageSrc="/images/mascot-offline.png"
+            imageAlt="Mascotte Planoka"
+            actionLabel={t("retry")}
+            onAction={() => {
+              void refetchMap();
+              void refetchPlans();
+            }}
+            className="max-w-2xl"
+          />
+        </div>
+      )}
+
+      {!isLoading && isOnline && !hasApiError && filteredPlans.length === 0 && (
         <div className="absolute inset-x-0 top-32 z-[1001] px-4">
           <EmptyStateCard
             title={t("noResultsTitle")}

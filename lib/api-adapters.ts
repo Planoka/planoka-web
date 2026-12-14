@@ -1,14 +1,21 @@
 import type {
   Category,
   Comment,
+  FeedSource,
   Locale,
   MediaType,
   Plan,
+  PlanMediaItem,
   PlanStatus,
   PublicUserProfile,
+  ReelFormat,
+  ReelItem,
+  ReelMediaItem,
+  ReelsFeedResponse,
   Theme,
   User,
   UserRole,
+  VideoProcessingStatus,
 } from "@/types";
 
 type RawRecord = Record<string, unknown>;
@@ -67,7 +74,52 @@ function normalizePlanStatus(val: unknown): PlanStatus {
   return "active";
 }
 
-/** Normalise un plan renvoyé par planoka-api (camelCase Prisma) vers Plan */
+function normalizeFeedSource(val: unknown): FeedSource | undefined {
+  const s = String(val ?? "").toUpperCase();
+  if (s === "INTEREST" || s === "FOLLOWING" || s === "DISCOVERY") return s;
+  return undefined;
+}
+
+function normalizeReelFormat(val: unknown): ReelFormat | undefined {
+  const s = String(val ?? "").toUpperCase();
+  if (s === "VIDEO" || s === "PHOTOS" || s === "NONE") return s;
+  return undefined;
+}
+
+function normalizeProcessingStatus(val: unknown): VideoProcessingStatus | undefined {
+  const s = String(val ?? "").toUpperCase();
+  if (s === "PROCESSING" || s === "READY" || s === "FAILED") return s;
+  return undefined;
+}
+
+function normalizePlanMediaArray(rawMedia: unknown): PlanMediaItem[] | undefined {
+  if (!Array.isArray(rawMedia) || rawMedia.length === 0) return undefined;
+  const items: PlanMediaItem[] = [];
+  rawMedia.forEach((entry, idx) => {
+    if (!entry || typeof entry !== "object") return;
+    const m = entry as RawRecord;
+    const url = String(m.url ?? "").trim();
+    if (!url) return;
+    const rawType = String(m.type ?? "").toUpperCase();
+    const type = rawType === "VIDEO" ? "VIDEO" : "PHOTO";
+    items.push({
+      type,
+      position: typeof m.position === "number" ? m.position : idx,
+      url,
+      publicId: typeof m.publicId === "string" ? m.publicId : undefined,
+      width: typeof m.width === "number" ? m.width : undefined,
+      height: typeof m.height === "number" ? m.height : undefined,
+      posterUrl: typeof m.posterUrl === "string" ? m.posterUrl : undefined,
+      streamUrl: typeof m.streamUrl === "string" ? m.streamUrl : undefined,
+      durationMs: typeof m.durationMs === "number" ? m.durationMs : undefined,
+      processingStatus: normalizeProcessingStatus(m.processingStatus),
+    });
+  });
+  if (items.length === 0) return undefined;
+  return items.sort((a, b) => a.position - b.position);
+}
+
+/** Normalise un plan renvoyé par planoka-api (camelCase Prisma + format média v2) vers Plan */
 export function normalizePlan(raw: unknown): Plan {
   const p = (raw ?? {}) as RawRecord;
   const rawCategories = Array.isArray(p.categories) ? p.categories : [];
@@ -90,6 +142,10 @@ export function normalizePlan(raw: unknown): Plan {
   const rawAuthor = p.user ?? p.author ?? null;
   const author = rawAuthor ? normalizeUser(rawAuthor) : undefined;
 
+  const normalizedMedia = normalizePlanMediaArray(p.media);
+  const mediaPhotos = normalizedMedia?.filter((m) => m.type === "PHOTO").map((m) => m.url) ?? [];
+  const mediaVideo = normalizedMedia?.find((m) => m.type === "VIDEO");
+
   const rawImages = Array.isArray(p.images) ? p.images : [];
   const parsedImages = rawImages
     .map((img) => {
@@ -101,11 +157,21 @@ export function normalizePlan(raw: unknown): Plan {
     })
     .filter(Boolean);
 
-  const fallbackImage = (p.imageUrl ?? p.image_url ?? null) as string | null;
+  const fallbackImage = (p.imageUrl ?? p.image_url ?? mediaVideo?.posterUrl ?? null) as string | null;
   const images =
-    parsedImages.length > 0 ? parsedImages : fallbackImage ? [fallbackImage] : undefined;
-  const imageUrl = (images?.[0] ?? null) as string | null;
-  const videoUrl = (p.videoUrl ?? p.video_url ?? null) as string | null;
+    mediaPhotos.length > 0
+      ? mediaPhotos
+      : parsedImages.length > 0
+        ? parsedImages
+        : fallbackImage
+          ? [fallbackImage]
+          : undefined;
+  const imageUrl = (images?.[0] ?? fallbackImage ?? null) as string | null;
+  const videoUrl = (mediaVideo?.streamUrl ??
+    mediaVideo?.url ??
+    p.videoUrl ??
+    p.video_url ??
+    null) as string | null;
 
   let mediaType: MediaType = "none";
   if (videoUrl) mediaType = "video";
@@ -148,6 +214,91 @@ export function normalizePlan(raw: unknown): Plan {
     categories,
     is_boosted: typeof p.isBoosted === "boolean" ? p.isBoosted : (p.is_boosted as boolean | undefined),
     is_favorited: typeof p.isFavorited === "boolean" ? p.isFavorited : (p.is_favorited as boolean | undefined),
+    source: normalizeFeedSource(p.source),
+    show_in_reels:
+      typeof p.showInReels === "boolean"
+        ? p.showInReels
+        : typeof p.show_in_reels === "boolean"
+          ? p.show_in_reels
+          : undefined,
+    reel_format: normalizeReelFormat(p.reelFormat ?? p.reel_format),
+    media: normalizedMedia,
+  };
+}
+
+/** Normalise un item Reel renvoyé par GET /api/reels/feed */
+export function normalizeReelItem(raw: unknown): ReelItem {
+  const r = (raw ?? {}) as RawRecord;
+  const rawMedia = Array.isArray(r.media) ? r.media : [];
+  const media: ReelMediaItem[] = rawMedia
+    .map((m): ReelMediaItem | null => {
+      if (!m || typeof m !== "object") return null;
+      const item = m as RawRecord;
+      const url = String(item.url ?? "").trim();
+      if (!url) return null;
+      const type = String(item.type ?? "").toUpperCase() === "VIDEO" ? "VIDEO" : "PHOTO";
+      return {
+        url,
+        type,
+        width: typeof item.width === "number" ? item.width : undefined,
+        height: typeof item.height === "number" ? item.height : undefined,
+        posterUrl: typeof item.posterUrl === "string" ? item.posterUrl : undefined,
+        streamUrl: typeof item.streamUrl === "string" ? item.streamUrl : undefined,
+        durationMs: typeof item.durationMs === "number" ? item.durationMs : undefined,
+      };
+    })
+    .filter((m): m is ReelMediaItem => m !== null);
+
+  const rawCategories = Array.isArray(r.categories) ? r.categories : [];
+  const categories = rawCategories
+    .map((c) => {
+      if (c && typeof c === "object" && "category" in c) {
+        return normalizeCategory((c as RawRecord).category);
+      }
+      return normalizeCategory(c);
+    })
+    .filter((c) => Boolean(c.id || c.slug || c.nom_fr));
+
+  const countersRaw = (r.counters ?? {}) as RawRecord;
+  const viewerRaw = (r.viewerState ?? {}) as RawRecord;
+  const rawFormat = normalizeReelFormat(r.reelFormat) ?? "NONE";
+
+  return {
+    planId: String(r.planId ?? r.id ?? ""),
+    reelFormat: rawFormat,
+    media,
+    title: String(r.title ?? r.titre ?? ""),
+    ville: String(r.ville ?? ""),
+    categories,
+    author: r.author && typeof r.author === "object" ? normalizeUser(r.author) : undefined,
+    counters: {
+      boosts: Number(countersRaw.boosts ?? 0),
+      favorites: Number(countersRaw.favorites ?? 0),
+      comments: Number(countersRaw.comments ?? 0),
+      shares: Number(countersRaw.shares ?? 0),
+    },
+    viewerState: {
+      boosted: Boolean(viewerRaw.boosted ?? false),
+      favorited: Boolean(viewerRaw.favorited ?? false),
+    },
+    source: normalizeFeedSource(r.source),
+  };
+}
+
+export function normalizeReelsFeedResponse(
+  responseBody: unknown,
+  headerSessionId?: string | null
+): ReelsFeedResponse {
+  const root = (responseBody ?? {}) as RawRecord;
+  const inner = ((root.data ?? root) ?? {}) as RawRecord;
+  const rawItems = Array.isArray(inner.items) ? inner.items : Array.isArray(inner) ? inner : [];
+  return {
+    page: Number(inner.page ?? 1),
+    sessionId:
+      typeof inner.sessionId === "string" && inner.sessionId
+        ? inner.sessionId
+        : (headerSessionId ?? undefined),
+    items: rawItems.map(normalizeReelItem),
   };
 }
 
