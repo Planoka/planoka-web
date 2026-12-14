@@ -49,8 +49,6 @@ function invalidateActivePlanCaches(queryClient: ReturnType<typeof useQueryClien
   queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
   queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
   queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
-  queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommendedInfinite });
-  queryClient.invalidateQueries({ queryKey: queryKeys.feed.reels });
   queryClient.invalidateQueries({ queryKey: queryKeys.plans.mapSearches });
   queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
   queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites });
@@ -392,8 +390,6 @@ export function useUpdatePlan(id: string) {
         ...(payload.description !== undefined ? { description: payload.description } : {}),
         ...(payload.ville !== undefined ? { ville: payload.ville } : {}),
         ...(payload.categoryIds?.[0] ? { categorie_id: payload.categoryIds[0] } : {}),
-        ...(payload.showInReels !== undefined ? { show_in_reels: payload.showInReels } : {}),
-        ...(payload.media !== undefined ? { media: payload.media } : {}),
       }));
 
       return { previousDetail };

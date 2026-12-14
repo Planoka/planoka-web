@@ -25,12 +25,11 @@ import {
   ArrowUpRight,
   Compass,
   Loader2,
-  EyeOff,
 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/store/useStore";
-import { useCategories, useToggleHiddenCategory } from "@/hooks/useCategories";
+import { useCategories } from "@/hooks/useCategories";
 import { useBoostPlan, useDeletePlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
@@ -62,9 +61,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const { isSignedIn } = useAuth();
   const storeUser = useStore((s) => s.currentUser);
   const { data: categories = [] } = useCategories();
-  const toggleHiddenCategory = useToggleHiddenCategory();
   const cat = resolvePlanCategoryMeta(plan, categories, locale);
-  const categoryIdForPref = plan.category?.id || plan.categorie_id || plan.categories?.[0]?.id || "";
   const storeFavorited = useStore((s) => s.favorites.includes(plan.id));
   const boostPlan = useBoostPlan();
   const favoritePlan = useFavoritePlan();
@@ -100,27 +97,11 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         : [];
   const safeSlideIndex = Math.min(slideIndex, Math.max(0, gallery.length - 1));
 
-  const optimizedVideoSrc =
-    plan.reel_format === "NONE" ? undefined : getCloudinaryVideoUrl(plan.video_url);
+  const optimizedVideoSrc = getCloudinaryVideoUrl(plan.video_url);
   const currentGalleryImage =
     gallery.length > 0 ? getCloudinaryImageUrl(gallery[safeSlideIndex], 1080) : null;
   const videoPoster = getCloudinaryImageUrl(plan.image_url, 1080) ?? getCloudinaryVideoPoster(plan.video_url);
   const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 96, "fill");
-
-  const sourceLabel =
-    plan.source === "INTEREST"
-      ? locale === "en"
-        ? "For you"
-        : "Pour vous"
-      : plan.source === "FOLLOWING"
-        ? locale === "en"
-          ? "Following"
-          : "Abonnements"
-        : plan.source === "DISCOVERY"
-          ? locale === "en"
-            ? "Discovery"
-            : "Découverte"
-          : null;
 
   const relativeTime = formatDistanceToNow(new Date(plan.created_at), {
     addSuffix: true,
@@ -305,17 +286,6 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               <span className="truncate font-medium text-[var(--color-text-secondary)]">{plan.ville}</span>
               <span>·</span>
               <span className="shrink-0">{relativeTime}</span>
-              {sourceLabel && (
-                <>
-                  <span>·</span>
-                  <span
-                    aria-label={`Source: ${plan.source}`}
-                    className="shrink-0 rounded-full bg-[var(--color-bg-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-tertiary)]"
-                  >
-                    {sourceLabel}
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </div>
@@ -366,42 +336,6 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                     <Compass className="h-4 w-4 text-[var(--color-primary)]" />
                     {locale === "en" ? "See on map" : "Voir sur la carte"}
                   </Link>
-
-                  {isSignedIn && categoryIdForPref && (
-                    <button
-                      type="button"
-                      disabled={toggleHiddenCategory.isPending}
-                      onClick={() => {
-                        setShowMenu(false);
-                        toggleHiddenCategory.mutate(
-                          { categoryId: categoryIdForPref, hidden: true },
-                          {
-                            onSuccess: () => {
-                              toast.success(
-                                locale === "en"
-                                  ? `Category "${cat.label}" hidden`
-                                  : `Catégorie « ${cat.label} » masquée`,
-                                {
-                                  action: {
-                                    label: locale === "en" ? "Undo" : "Annuler",
-                                    onClick: () =>
-                                      toggleHiddenCategory.mutate({
-                                        categoryId: categoryIdForPref,
-                                        hidden: false,
-                                      }),
-                                  },
-                                }
-                              );
-                            },
-                          }
-                        );
-                      }}
-                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] disabled:opacity-50"
-                    >
-                      <EyeOff className="h-4 w-4 text-[var(--color-text-tertiary)]" />
-                      {locale === "en" ? "Hide this category" : "Masquer cette catégorie"}
-                    </button>
-                  )}
 
                   {isOwner ? (
                     <>

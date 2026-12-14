@@ -50,7 +50,6 @@ import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComment
 import { IS_MOCK_MODE } from "@/lib/api";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/constants";
-import type { Plan } from "@/types";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   Dialog,
@@ -483,8 +482,6 @@ function PlanDetailContent() {
   const [editVille, setEditVille] = useState("");
   const [editCategoryId, setEditCategoryId] = useState("");
   const [editDesc, setEditDesc] = useState("");
-  const [editShowInReels, setEditShowInReels] = useState<boolean | null>(null);
-  const [editMediaOverride, setEditMediaOverride] = useState<Plan["media"] | null>(null);
   const [commentText, setCommentText] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
   const commentInputRef = useRef<HTMLInputElement>(null);
@@ -1137,21 +1134,12 @@ function PlanDetailContent() {
                 return;
               }
               try {
-                const effectiveMedia =
-                  editMediaOverride ??
-                  (plan.media && plan.media.length > 0
-                    ? plan.media.map((m, idx) => ({ ...m, position: idx }))
-                    : undefined);
                 await updatePlan.mutateAsync({
                   titre: nextTitre,
                   ville: nextVille,
                   description: nextDesc,
                   ...(nextCat ? { categoryIds: [nextCat] } : {}),
-                  showInReels: editShowInReels ?? plan.show_in_reels ?? true,
-                  ...(effectiveMedia ? { media: effectiveMedia } : {}),
                 });
-                setEditMediaOverride(null);
-                setEditShowInReels(null);
                 setShowEditDialog(false);
                 setDismissedQueryEdit(true);
               } catch {
@@ -1211,81 +1199,6 @@ function PlanDetailContent() {
                 required
                 className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
               />
-            </div>
-            {(editMediaOverride ?? plan.media)?.length ? (
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-[var(--color-text-tertiary)]">
-                  Médias (ordre conservé)
-                </p>
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {(editMediaOverride ?? plan.media ?? []).map((m, idx, arr) => (
-                    <div
-                      key={`${m.url}-${idx}`}
-                      className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)]"
-                    >
-                      {m.type === "PHOTO" ? (
-                        <Image
-                          src={getCloudinaryImageUrl(m.url, 160) ?? m.url}
-                          alt=""
-                          fill
-                          className="object-cover"
-                          sizes="56px"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-[var(--color-primary)]">
-                          VIDÉO
-                        </div>
-                      )}
-                      <span className="absolute top-0.5 left-0.5 rounded bg-black/70 px-1 text-[9px] font-bold text-white">
-                        {idx + 1}
-                      </span>
-                      {arr.length > 1 && m.type === "PHOTO" && idx > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const copy = [...arr];
-                            const [moved] = copy.splice(idx, 1);
-                            copy.splice(idx - 1, 0, moved);
-                            setEditMediaOverride(copy.map((item, pos) => ({ ...item, position: pos })));
-                          }}
-                          className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[9px] text-white"
-                          aria-label="Monter"
-                        >
-                          ←
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            <div className="flex items-center justify-between rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2.5">
-              <span className="text-xs font-semibold text-[var(--color-text-primary)]">
-                Afficher dans les Reels
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={editShowInReels ?? plan.show_in_reels ?? true}
-                onClick={() =>
-                  setEditShowInReels((prev) => !(prev ?? plan.show_in_reels ?? true))
-                }
-                className={cn(
-                  "relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors",
-                  (editShowInReels ?? plan.show_in_reels ?? true)
-                    ? "bg-[var(--color-primary)]"
-                    : "bg-[var(--color-border-strong)]"
-                )}
-              >
-                <span
-                  className={cn(
-                    "block h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
-                    (editShowInReels ?? plan.show_in_reels ?? true)
-                      ? "translate-x-6"
-                      : "translate-x-1"
-                  )}
-                />
-              </button>
             </div>
             <DialogFooter>
               <Button

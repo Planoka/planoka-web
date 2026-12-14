@@ -17,16 +17,14 @@ import {
   Plus,
   Heart,
   MapPin,
-  RefreshCw,
 } from "lucide-react";
 import { CategoryStoriesBar } from "@/components/feed/CategoryStoriesBar";
 import { InstagramPlanPost } from "@/components/plans/InstagramPlanPost";
 import { DiscoverCommentsSheet } from "@/components/explore/DiscoverCommentsSheet";
-import { useRecommendedFeed } from "@/hooks/useFeed";
+import { usePlans } from "@/hooks/usePlans";
 import { useGlobalSearch } from "@/hooks/useSearch";
 import { useDebounce } from "@/hooks/useDebounce";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
-import { getApiErrorMessage } from "@/lib/api";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
 import type { Plan } from "@/types";
@@ -59,21 +57,13 @@ function PlansPageContent() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  const {
-    plans,
-    isLoading,
-    isFetching,
-    isFetchingNextPage,
-    isError,
-    error,
-    hasNextPage,
-    fetchNextPage,
-    refetch,
-    refreshFeed,
-  } = useRecommendedFeed(FEED_PAGE_SIZE);
+  const categoryId = selectedCategory;
+
+  const { data: plans = [], isLoading, isError, refetch } = usePlans(categoryId);
   const debouncedQuery = useDebounce(searchQuery.trim(), 350);
   const isSearching = debouncedQuery.length >= 2;
   const { data: searchResults, isFetching: isSearchingApi } = useGlobalSearch(searchQuery);
@@ -101,7 +91,9 @@ function PlansPageContent() {
       );
     }
 
-    if (sortBy === "popular") {
+    if (sortBy === "recent") {
+      result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    } else {
       result.sort((a, b) => b.boosts_count - a.boosts_count);
     }
 
@@ -114,28 +106,32 @@ function PlansPageContent() {
       .slice(0, 4);
   }, [plans]);
 
-  const visiblePlans = filteredAndSortedPlans;
+  const visiblePlans = filteredAndSortedPlans.slice(0, visibleCount);
+  const hasMore = visibleCount < filteredAndSortedPlans.length;
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
+    setVisibleCount(FEED_PAGE_SIZE);
   };
 
   const handleCategoryChange = (category: string | null) => {
     setSelectedCategory(category);
+    setVisibleCount(FEED_PAGE_SIZE);
   };
 
   const handleSortChange = (sort: "recent" | "popular") => {
     setSortBy(sort);
+    setVisibleCount(FEED_PAGE_SIZE);
   };
 
   useEffect(() => {
     const node = loadMoreRef.current;
-    if (!node || !hasNextPage || isFetchingNextPage || isSearching) return;
+    if (!node || !hasMore) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          fetchNextPage();
+          setVisibleCount((count) => count + FEED_PAGE_SIZE);
         }
       },
       { rootMargin: "800px" }
@@ -143,7 +139,7 @@ function PlansPageContent() {
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage, isSearching]);
+  }, [hasMore]);
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-page)] pt-4 pb-10 sm:pt-6">
@@ -200,19 +196,6 @@ function PlansPageContent() {
                   <span className="hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => refreshFeed()}
-                disabled={isFetching && !isFetchingNextPage}
-                aria-label={locale === "en" ? "Refresh feed" : "Actualiser le fil"}
-                title={locale === "en" ? "Refresh feed" : "Actualiser le fil"}
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition-all hover:text-[var(--color-primary)] active:scale-90 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={cn("h-4 w-4", isFetching && !isFetchingNextPage && "animate-spin")}
-                />
-              </button>
             </div>
           </div>
 
@@ -247,12 +230,11 @@ function PlansPageContent() {
           ) : isError && !isSearching && plans.length === 0 ? (
             <EmptyStateCard
               title={locale === "en" ? "Unable to load plans" : "Impossible de charger les plans"}
-              description={getApiErrorMessage(
-                error,
+              description={
                 locale === "en"
                   ? "Please check your connection and try again."
                   : "Vérifiez votre connexion et réessayez."
-              )}
+              }
               imageSrc="/images/mascot-offline.png"
               imageAlt="Mascotte Planoka"
               actionLabel={locale === "en" ? "Retry" : "Réessayer"}
@@ -282,6 +264,7 @@ function PlansPageContent() {
               onAction={() => {
                 setSearchQuery("");
                 setSelectedCategory(null);
+                setVisibleCount(FEED_PAGE_SIZE);
               }}
             />
           )}

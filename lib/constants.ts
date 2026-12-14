@@ -45,13 +45,10 @@ export const VALID_CATEGORY_IDS_LIST = [
 
 export const VALID_CAMEROON_CITIES_LIST = CAMEROON_CITIES;
 
-export const MAX_IMAGE_SIZE = 100 * 1024 * 1024; /** 100 Mo */
+export const MAX_IMAGE_SIZE = 10 * 1024 * 1024; /** 10 Mo */
 export const MAX_VIDEO_SIZE = 100 * 1024 * 1024; /** 100 Mo */
-export const MAX_PLAN_MEDIA = 10;
 export const MAX_VIDEO_DURATION = 180; /** 3 minutes */
 export const MIN_VIDEO_DURATION = 3; /** 3 secondes */
-export const DEFAULT_PHOTO_SLIDE_DURATION_MS = 5000;
 
-export const FEED_PAGE_SIZE = 20;
-export const REELS_PAGE_SIZE = 8;
+export const FEED_PAGE_SIZE = 12;
 export const RECOMMENDATION_CACHE_TTL = 10 * 60; /** 10 minutes */

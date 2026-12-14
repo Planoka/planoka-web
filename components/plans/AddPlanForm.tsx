@@ -16,9 +16,6 @@ import {
   Camera,
   Image as ImageIcon,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clapperboard,
   Check,
   AlertCircle,
 } from "lucide-react";
@@ -35,8 +32,7 @@ import {
   VALID_CAMEROON_CITIES_LIST,
 } from "@/lib/validations/plan";
 import { cn } from "@/lib/utils";
-import { MAX_PLAN_MEDIA, MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
-import { reorderMediaItems } from "@/lib/media-builder";
+import { MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { useCreatePlan } from "@/hooks/useCreatePlan";
@@ -130,11 +126,10 @@ export function AddPlanForm() {
   const watchedCategory = useWatch({ control, name: "categorie_id" });
   const watchedVille = useWatch({ control, name: "ville" });
 
-  /* ─── Media State (supports up to 10 ordered photos OR 1 video) ─── */
+  /* ─── Media State (supports up to 5 images carousel OR 1 video) ─── */
   const [imagePreviews, setImagePreviews] = useState<MediaPreview[]>([]);
   const [videoPreview, setVideoPreview] = useState<MediaPreview | null>(null);
   const [mediaTab, setMediaTab] = useState<"image" | "video">("image");
-  const [showInReels, setShowInReels] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
@@ -190,10 +185,7 @@ export function AddPlanForm() {
           URL.revokeObjectURL(videoPreview.url);
           setVideoPreview(null);
         }
-        const merged = [...imagePreviews, ...validImages].slice(0, MAX_PLAN_MEDIA);
-        if (imagePreviews.length + validImages.length > MAX_PLAN_MEDIA) {
-          toast.info(`Maximum ${MAX_PLAN_MEDIA} photos par plan.`);
-        }
+        const merged = [...imagePreviews, ...validImages].slice(0, 5);
         setImagePreviews(merged);
         setValue("image_file", merged[0]?.file ?? null);
         setValue("video_file", null);
@@ -241,15 +233,6 @@ export function AddPlanForm() {
       e.target.value = "";
     },
     [imagePreviews, setValue, t, videoPreview]
-  );
-
-  const moveImage = useCallback(
-    (fromIndex: number, toIndex: number) => {
-      const reordered = reorderMediaItems(imagePreviews, fromIndex, toIndex);
-      setImagePreviews(reordered);
-      setValue("image_file", reordered[0]?.file ?? null);
-    },
-    [imagePreviews, setValue]
   );
 
   const removeImageAt = useCallback(
@@ -351,7 +334,7 @@ export function AddPlanForm() {
       description: data.description.trim(),
       ville: data.ville.trim(),
       categoryIds: [data.categorie_id],
-      showInReels,
+      imageFile: data.image_file,
       imageFiles: imagePreviews.map((p) => p.file),
       videoFile: data.video_file,
       latitude: data.latitude ?? null,
@@ -433,11 +416,6 @@ export function AddPlanForm() {
                   {createPlan.uploadStage === "uploading" ? `${createPlan.uploadProgress}%` : "100%"}
                 </span>
               </div>
-              {createPlan.videoProcessingStatus === "PROCESSING" && (
-                <p className="mb-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
-                  Traitement vidéo en cours (PROCESSING) — elle apparaîtra dans les Reels une fois prête.
-                </p>
-              )}
               <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
                 <div
                   className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-200"
@@ -520,56 +498,29 @@ export function AddPlanForm() {
                     </button>
                   </div>
 
-                  {/* Miniatures ordonnées + réordonnancement + ajout (max 10) */}
+                  {/* Miniatures carrousel + ajout (max 5) */}
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
                     {imagePreviews.map((img, idx) => (
                       <div
                         key={img.url}
-                        className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)]"
+                        className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)]"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={img.url} alt="" className="h-full w-full object-cover" />
-                        <span className="absolute top-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          {idx + 1}
-                        </span>
                         <button
                           type="button"
                           onClick={() => removeImageAt(idx)}
-                          className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
+                          className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white"
                           aria-label="Retirer la photo"
                         >
                           <X className="h-3 w-3" />
                         </button>
-                        {imagePreviews.length > 1 && (
-                          <div className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => moveImage(idx, idx - 1)}
-                              aria-label="Déplacer à gauche"
-                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
-                            >
-                              <ChevronLeft className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === imagePreviews.length - 1}
-                              onClick={() => moveImage(idx, idx + 1)}
-                              aria-label="Déplacer à droite"
-                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
-                            >
-                              <ChevronRight className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
                       </div>
                     ))}
-                    {imagePreviews.length < MAX_PLAN_MEDIA && (
-                      <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]">
+                    {imagePreviews.length < 5 && (
+                      <label className="flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]">
                         <Camera className="h-4 w-4 text-[var(--color-primary)]" />
-                        <span className="mt-0.5 text-[10px]">
-                          +{imagePreviews.length}/{MAX_PLAN_MEDIA}
-                        </span>
+                        <span className="mt-0.5 text-[10px]">+</span>
                         <input
                           ref={fileInputRef}
                           type="file"
@@ -592,9 +543,7 @@ export function AddPlanForm() {
                     )}
                   </div>
                   <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                    {mediaTab === "video"
-                      ? t("videoLabel") || "Vidéo"
-                      : `Photos (1 à ${MAX_PLAN_MEDIA})`}
+                    {mediaTab === "video" ? t("videoLabel") || "Vidéo" : t("imageLabel") || "Photos (1 à 5)"}
                   </span>
                   <input
                     ref={mediaTab === "video" ? videoInputRef : fileInputRef}
@@ -771,42 +720,6 @@ export function AddPlanForm() {
                     {t(errors.categorie_id.message as string) || errors.categorie_id.message}
                   </p>
                 )}
-              </div>
-
-              {/* Option Afficher dans les Reels */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-                    <Clapperboard className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">
-                      Afficher dans les Reels
-                    </p>
-                    <p className="text-xs text-[var(--color-text-tertiary)]">
-                      {mediaTab === "video"
-                        ? "La vidéo sera éligible aux Reels une fois prête."
-                        : "Visible dans le flux Reels si vos médias le permettent."}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={showInReels}
-                  onClick={() => setShowInReels((v) => !v)}
-                  className={cn(
-                    "relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors",
-                    showInReels ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-strong)]"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
-                      showInReels ? "translate-x-6" : "translate-x-1"
-                    )}
-                  />
-                </button>
               </div>
 
               {/* Position GPS (optionnelle) */}
