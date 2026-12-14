@@ -1,6 +1,7 @@
 import axios, { AxiosError } from "axios";
 import type {
   CreatePlanPayload,
+  ReelsEventsBatchPayload,
   ReportReason,
   UpdatePlanPayload,
   UpdateProfilePayload,
@@ -100,7 +101,26 @@ apiClient.interceptors.response.use(
   }
 );
 
-/** Normalise les enveloppes API ({ data: T } ou T direct) */
+/** Extrait un message d'erreur réel retourné par l'API */
+export function getApiErrorMessage(err: unknown, fallback = "Une erreur est survenue."): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as
+      | { message?: unknown; error?: unknown; detail?: unknown }
+      | undefined;
+    if (typeof data?.message === "string" && data.message.trim()) return data.message;
+    if (Array.isArray(data?.message) && data.message.length > 0) {
+      return String(data.message[0]);
+    }
+    if (typeof data?.error === "string" && data.error.trim()) return data.error;
+    if (typeof data?.detail === "string" && data.detail.trim()) return data.detail;
+    if (err.message) return err.message;
+  } else if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
+  return fallback;
+}
+
+/** Normalise les enveloppes API ({ success, data, timestamp } ou T direct) */
 export function unwrapApiData<T>(payload: T | { data: T }): T {
   if (
     payload &&
@@ -162,7 +182,16 @@ export const plansApi = {
 
 export const feedApi = {
   getTop: () => apiClient.get("/api/feed/top"),
-  getRecommended: () => apiClient.get("/api/feed/recommended"),
+  getRecommended: (params?: {
+    page?: number;
+    limit?: number;
+    sessionId?: string;
+    refresh?: boolean;
+  }) => apiClient.get("/api/feed/recommended", { params }),
+  getReels: (params?: { page?: number; limit?: number; sessionId?: string }) =>
+    apiClient.get("/api/reels/feed", { params }),
+  trackReelEvents: (payload: ReelsEventsBatchPayload) =>
+    apiClient.post("/api/reels/events", payload),
 };
 
 export const usersApi = {
@@ -179,6 +208,8 @@ export const usersApi = {
   getMyFavorites: () => apiClient.get("/api/users/me/favorites"),
   updateInterests: (categoryIds: string[]) =>
     apiClient.post("/api/users/me/interests", { categoryIds }),
+  setCategoryHidden: (categoryId: string, hidden: boolean) =>
+    apiClient.patch(`/api/users/me/categories/${categoryId}/hidden`, { hidden }),
 };
 
 export const categoriesApi = {

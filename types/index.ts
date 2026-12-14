@@ -10,6 +10,23 @@ export type EventType = "view" | "boost" | "favorite" | "share" | "comment";
 export type ReportReason = "SPAM" | "CONTENU_INAPPROPRIE" | "FAUSSE_INFO" | "AUTRE";
 export type ReportStatus = "pending" | "resolved" | "dismissed";
 export type MediaType = "image" | "video" | "none";
+export type FeedSource = "INTEREST" | "FOLLOWING" | "DISCOVERY";
+export type PlanMediaType = "PHOTO" | "VIDEO";
+export type VideoProcessingStatus = "PROCESSING" | "READY" | "FAILED";
+export type ReelFormat = "VIDEO" | "PHOTOS" | "NONE";
+
+export interface PlanMediaItem {
+  type: PlanMediaType;
+  position: number;
+  url: string;
+  publicId?: string;
+  width?: number;
+  height?: number;
+  posterUrl?: string;
+  streamUrl?: string;
+  durationMs?: number;
+  processingStatus?: VideoProcessingStatus;
+}
 
 /**  ---- Catégories ---- */
 export interface Category {
@@ -68,6 +85,10 @@ export interface Plan {
     categories?: Category[];
     is_boosted?: boolean; /** si l'utilisateur courant a booster */
     is_favorited?: boolean; /** si l'utilisateur courant a mis en favoris */
+    source?: FeedSource;
+    show_in_reels?: boolean;
+    reel_format?: ReelFormat;
+    media?: PlanMediaItem[];
 }
 
 /** ---- Commentaire ----  */
@@ -162,8 +183,8 @@ export interface CreatePlanPayload {
   description: string;
   ville: string;
   categoryIds: string[];
-  images?: string[];
-  videoUrl?: string | null;
+  showInReels?: boolean;
+  media?: PlanMediaItem[];
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -174,6 +195,76 @@ export interface UploadMediaResponse {
   url: string;
   publicId: string;
   resourceType?: "image" | "video" | string;
+  processingStatus?: VideoProcessingStatus;
+  width?: number;
+  height?: number;
+  durationMs?: number;
+  streamUrl?: string;
+  posterUrl?: string;
+}
+
+export interface ReelMediaItem {
+  url: string;
+  type: PlanMediaType;
+  width?: number;
+  height?: number;
+  posterUrl?: string;
+  streamUrl?: string;
+  durationMs?: number;
+}
+
+export interface ReelItem {
+  planId: string;
+  reelFormat: ReelFormat;
+  media: ReelMediaItem[];
+  title: string;
+  ville: string;
+  categories: Category[];
+  author?: User;
+  counters: {
+    boosts: number;
+    favorites: number;
+    comments: number;
+    shares: number;
+  };
+  viewerState: {
+    boosted: boolean;
+    favorited: boolean;
+  };
+  source?: FeedSource;
+}
+
+export interface ReelsFeedResponse {
+  page: number;
+  sessionId?: string;
+  items: ReelItem[];
+}
+
+export type ReelEventType =
+  | "IMPRESSION"
+  | "VIEW"
+  | "COMPLETE"
+  | "REPLAY"
+  | "SKIP"
+  | "PLAN_CLICK"
+  | "SLIDE_ADVANCE"
+  | "BOOST"
+  | "FAVORITE"
+  | "SHARE";
+
+export interface ReelEventPayload {
+  clientEventId: string;
+  planId: string;
+  type: ReelEventType;
+  sessionId: string;
+  watchMs?: number;
+  durationMs?: number;
+  mediaIndex?: number;
+  source?: FeedSource;
+}
+
+export interface ReelsEventsBatchPayload {
+  events: ReelEventPayload[];
 }
 
 export interface PublicUserProfile extends User {

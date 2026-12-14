@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
-import { motion, AnimatePresence } from "motion/react";
 import {
   Heart,
   Bookmark,
@@ -13,11 +12,17 @@ import {
   Share2,
   MapPin,
   ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ArrowLeft,
   Compass,
   Volume2,
   VolumeX,
   Play,
+  Loader2,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -26,54 +31,253 @@ import {
   getCloudinaryVideoPoster,
   getCloudinaryVideoUrl,
 } from "@/lib/utils";
-import { IS_MOCK_MODE } from "@/lib/api";
+import { getApiErrorMessage, IS_MOCK_MODE, plansApi } from "@/lib/api";
+import { DEFAULT_PHOTO_SLIDE_DURATION_MS } from "@/lib/constants";
+import { getOrCreateFeedSessionId } from "@/lib/feed-session";
+import { reelsTracker } from "@/lib/reels-tracker";
 import { useCategories } from "@/hooks/useCategories";
-import { useBoostPlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
-import { useStore } from "@/store/useStore";
-import type { Plan } from "@/types";
+import type { Plan, ReelItem } from "@/types";
 import { DiscoverCommentsSheet } from "./DiscoverCommentsSheet";
 
 interface DiscoverFeedProps {
-  plans: Plan[];
+  reels: ReelItem[];
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
   onBack: () => void;
 }
 
-export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
+function reelToCommentPlan(item: ReelItem): Plan {
+  return {
+    id: item.planId,
+    user_id: item.author?.id ?? "",
+    categorie_id: item.categories[0]?.id ?? "",
+    titre: item.title,
+    description: "",
+    ville: item.ville,
+    image_url: item.media[0]?.posterUrl ?? item.media[0]?.url ?? null,
+    video_url: item.reelFormat === "VIDEO" ? (item.media[0]?.streamUrl ?? item.media[0]?.url ?? null) : null,
+    media_type: item.reelFormat === "VIDEO" ? "video" : "image",
+    boosts_count: item.counters.boosts,
+    comments_count: item.counters.comments,
+    shares_count: item.counters.shares,
+    status: "active",
+    is_featured: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    author: item.author,
+    categories: item.categories,
+    category: item.categories[0],
+  };
+}
+
+export function DiscoverFeed({
+  reels,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+  onBack,
+}: DiscoverFeedProps) {
   const t = useTranslations("explore");
   const locale = useLocale();
   const { isSignedIn } = useAuth();
   const { data: categories = [] } = useCategories();
-  const boostPlan = useBoostPlan();
-  const favoritePlan = useFavoritePlan();
-  const sharePlan = useSharePlan();
-  const favorites = useStore((s) => s.favorites);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoErrorPlanId, setVideoErrorPlanId] = useState<string | null>(null);
+  const [slideByPlan, setSlideByPlan] = useState<Record<string, number>>({});
+  const [localStateByPlan, setLocalStateByPlan] = useState<
+    Record<string, { boosted?: boolean; boosts?: number; favorited?: boolean; shares?: number }>
+  >({});
+  const [pendingActionByPlan, setPendingActionByPlan] = useState<Record<string, boolean>>({});
   const [heartBurstPlanId, setHeartBurstPlanId] = useState<string | null>(null);
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
   const containerRef = useRef<HTMLDivElement>(null);
   const activeVideoRef = useRef<HTMLVideoElement>(null);
   const lastTapRef = useRef<{ time: number; planId: string }>({ time: 0, planId: "" });
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Tracking refs per session
+  const impressedRef = useRef<Set<string>>(new Set());
+  const viewedRef = useRef<Set<string>>(new Set());
+  const completedRef = useRef<Set<string>>(new Set());
+  const activeStartMsRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const listener = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener("change", listener);
+    return () => {
+      mq.removeEventListener("change", listener);
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      void reelsTracker.flush();
     };
   }, []);
+
+  const currentReel = reels[currentIndex];
+
+  // Prefetch next Reels page when approaching the end
+  useEffect(() => {
+    if (hasMore && !isLoadingMore && onLoadMore && reels.length > 0 && currentIndex >= reels.length - 3) {
+      onLoadMore();
+    }
+  }, [currentIndex, hasMore, isLoadingMore, onLoadMore, reels.length]);
+
+  // Impression & watch start tracking
+  useEffect(() => {
+    if (!currentReel) return;
+    activeStartMsRef.current = Date.now();
+    const sessionId = getOrCreateFeedSessionId();
+
+    if (!impressedRef.current.has(currentReel.planId)) {
+      impressedRef.current.add(currentReel.planId);
+      reelsTracker.track({
+        planId: currentReel.planId,
+        type: "IMPRESSION",
+        sessionId,
+        source: currentReel.source,
+      });
+    }
+
+    // Pour un diaporama PHOTO, la lecture commence dès l'affichage actif
+    if (currentReel.reelFormat === "PHOTOS" && !viewedRef.current.has(currentReel.planId)) {
+      viewedRef.current.add(currentReel.planId);
+      reelsTracker.track({
+        planId: currentReel.planId,
+        type: "VIEW",
+        sessionId,
+        mediaIndex: slideByPlan[currentReel.planId] ?? 0,
+        source: currentReel.source,
+      });
+    }
+  }, [currentReel, slideByPlan]);
+
+  // Auto-advance PHOTOS slideshow (respecte prefers-reduced-motion et pause)
+  useEffect(() => {
+    if (!currentReel || currentReel.reelFormat !== "PHOTOS") return;
+    if (paused || prefersReducedMotion || currentReel.media.length <= 1) return;
+
+    const currentSlideIdx = Math.min(
+      slideByPlan[currentReel.planId] ?? 0,
+      currentReel.media.length - 1
+    );
+    const activeMedia = currentReel.media[currentSlideIdx];
+    const slideDuration = activeMedia?.durationMs ?? DEFAULT_PHOTO_SLIDE_DURATION_MS;
+    const sessionId = getOrCreateFeedSessionId();
+
+    const timer = setTimeout(() => {
+      const nextIdx = currentSlideIdx + 1;
+      if (nextIdx >= currentReel.media.length) {
+        if (!completedRef.current.has(currentReel.planId)) {
+          completedRef.current.add(currentReel.planId);
+          reelsTracker.track({
+            planId: currentReel.planId,
+            type: "COMPLETE",
+            sessionId,
+            watchMs: Date.now() - activeStartMsRef.current,
+            durationMs: currentReel.media.length * slideDuration,
+            mediaIndex: currentSlideIdx,
+            source: currentReel.source,
+          });
+        } else {
+          reelsTracker.track({
+            planId: currentReel.planId,
+            type: "REPLAY",
+            sessionId,
+            mediaIndex: 0,
+            source: currentReel.source,
+          });
+        }
+        setSlideByPlan((prev) => ({ ...prev, [currentReel.planId]: 0 }));
+      } else {
+        setSlideByPlan((prev) => ({ ...prev, [currentReel.planId]: nextIdx }));
+        reelsTracker.track({
+          planId: currentReel.planId,
+          type: "SLIDE_ADVANCE",
+          sessionId,
+          mediaIndex: nextIdx,
+          source: currentReel.source,
+        });
+      }
+    }, slideDuration);
+
+    return () => clearTimeout(timer);
+  }, [currentReel, paused, prefersReducedMotion, slideByPlan]);
+
+  const emitSkipIfApplicable = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (toIndex <= fromIndex) return;
+      const skippedItem = reels[fromIndex];
+      if (!skippedItem) return;
+      // Ne jamais assimiler une impression sans lecture à un SKIP
+      if (!viewedRef.current.has(skippedItem.planId)) return;
+      if (completedRef.current.has(skippedItem.planId)) return;
+
+      const media0 = skippedItem.media[0];
+      const durationMs =
+        skippedItem.reelFormat === "VIDEO"
+          ? media0?.durationMs ??
+            (activeVideoRef.current?.duration
+              ? Math.round(activeVideoRef.current.duration * 1000)
+              : undefined)
+          : skippedItem.media.reduce(
+              (acc, m) => acc + (m.durationMs ?? DEFAULT_PHOTO_SLIDE_DURATION_MS),
+              0
+            );
+
+      reelsTracker.track({
+        planId: skippedItem.planId,
+        type: "SKIP",
+        sessionId: getOrCreateFeedSessionId(),
+        watchMs: Date.now() - activeStartMsRef.current,
+        durationMs,
+        mediaIndex: slideByPlan[skippedItem.planId] ?? 0,
+        source: skippedItem.source,
+      });
+    },
+    [reels, slideByPlan]
+  );
+
+  const scrollToReelIndex = useCallback(
+    (nextIndex: number) => {
+      const container = containerRef.current;
+      if (!container || nextIndex < 0 || nextIndex >= reels.length) return;
+      emitSkipIfApplicable(currentIndex, nextIndex);
+      container.scrollTo({
+        top: nextIndex * container.clientHeight,
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      });
+    },
+    [currentIndex, emitSkipIfApplicable, prefersReducedMotion, reels.length]
+  );
 
   const handleScroll = useCallback(() => {
     const container = containerRef.current;
     if (!container || container.clientHeight === 0) return;
     const newIndex = Math.round(container.scrollTop / container.clientHeight);
-    if (newIndex !== currentIndex && newIndex >= 0 && newIndex < plans.length) {
+    if (newIndex !== currentIndex && newIndex >= 0 && newIndex < reels.length) {
+      emitSkipIfApplicable(currentIndex, newIndex);
       setCurrentIndex(newIndex);
       setPaused(false);
+      setVideoLoading(false);
     }
-  }, [currentIndex, plans.length]);
+  }, [currentIndex, emitSkipIfApplicable, reels.length]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -82,39 +286,208 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
     return () => container.removeEventListener("scroll", handleScroll);
   }, [handleScroll]);
 
+  const changePhotoSlide = useCallback(
+    (reel: ReelItem, delta: -1 | 1) => {
+      if (reel.media.length <= 1) return;
+      const cur = Math.min(slideByPlan[reel.planId] ?? 0, reel.media.length - 1);
+      const next = (cur + delta + reel.media.length) % reel.media.length;
+      setSlideByPlan((prev) => ({ ...prev, [reel.planId]: next }));
+
+      const sessionId = getOrCreateFeedSessionId();
+      reelsTracker.track({
+        planId: reel.planId,
+        type: "SLIDE_ADVANCE",
+        sessionId,
+        mediaIndex: next,
+        source: reel.source,
+      });
+
+      if (cur === reel.media.length - 1 && delta === 1 && !completedRef.current.has(reel.planId)) {
+        completedRef.current.add(reel.planId);
+        reelsTracker.track({
+          planId: reel.planId,
+          type: "COMPLETE",
+          sessionId,
+          watchMs: Date.now() - activeStartMsRef.current,
+          mediaIndex: cur,
+          source: reel.source,
+        });
+      }
+    },
+    [slideByPlan]
+  );
+
+  // Navigation clavier
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (commentsPlan) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+      if (e.key === "ArrowDown" || e.key === "PageDown") {
+        e.preventDefault();
+        scrollToReelIndex(currentIndex + 1);
+      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault();
+        scrollToReelIndex(currentIndex - 1);
+      } else if (e.key === "ArrowRight" && currentReel?.reelFormat === "PHOTOS") {
+        e.preventDefault();
+        changePhotoSlide(currentReel, 1);
+      } else if (e.key === "ArrowLeft" && currentReel?.reelFormat === "PHOTOS") {
+        e.preventDefault();
+        changePhotoSlide(currentReel, -1);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        if (currentReel?.reelFormat === "VIDEO" && activeVideoRef.current) {
+          if (activeVideoRef.current.paused) {
+            activeVideoRef.current.play().catch(() => {});
+            setPaused(false);
+          } else {
+            activeVideoRef.current.pause();
+            setPaused(true);
+          }
+        } else {
+          setPaused((p) => !p);
+        }
+      } else if (e.key === "m" || e.key === "M") {
+        setMuted((m) => !m);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [changePhotoSlide, commentsPlan, currentIndex, currentReel, scrollToReelIndex]);
+
+  const getEffectiveState = useCallback(
+    (item: ReelItem) => {
+      const override = localStateByPlan[item.planId];
+      return {
+        boosted: override?.boosted ?? item.viewerState.boosted,
+        boosts: override?.boosts ?? item.counters.boosts,
+        favorited: override?.favorited ?? item.viewerState.favorited,
+        shares: override?.shares ?? item.counters.shares,
+      };
+    },
+    [localStateByPlan]
+  );
+
   const handleLike = useCallback(
-    (planId: string) => {
+    async (item: ReelItem) => {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info("Connectez-vous pour aimer ce plan.");
+        toast.info(
+          locale === "en" ? "Sign in to like this plan." : "Connectez-vous pour aimer ce plan."
+        );
         return;
       }
-      boostPlan.mutate(planId);
+      if (pendingActionByPlan[`like:${item.planId}`]) return;
+
+      setPendingActionByPlan((p) => ({ ...p, [`like:${item.planId}`]: true }));
+      try {
+        if (!IS_MOCK_MODE) {
+          await plansApi.boost(item.planId);
+        }
+        const cur = getEffectiveState(item);
+        const nextBoosted = !cur.boosted;
+        setLocalStateByPlan((prev) => ({
+          ...prev,
+          [item.planId]: {
+            ...prev[item.planId],
+            boosted: nextBoosted,
+            boosts: Math.max(0, cur.boosts + (nextBoosted ? 1 : -1)),
+          },
+        }));
+        if (nextBoosted) {
+          reelsTracker.track({
+            planId: item.planId,
+            type: "BOOST",
+            sessionId: getOrCreateFeedSessionId(),
+            source: item.source,
+          });
+        }
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Impossible d'enregistrer le j'aime sur ce plan.")
+        );
+      } finally {
+        setPendingActionByPlan((p) => ({ ...p, [`like:${item.planId}`]: false }));
+      }
     },
-    [boostPlan, isSignedIn]
+    [getEffectiveState, isSignedIn, locale, pendingActionByPlan]
   );
 
   const handleFavorite = useCallback(
-    (planId: string) => {
+    async (item: ReelItem) => {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info("Connectez-vous pour sauvegarder ce plan.");
+        toast.info(
+          locale === "en"
+            ? "Sign in to save this plan."
+            : "Connectez-vous pour sauvegarder ce plan."
+        );
         return;
       }
-      favoritePlan.mutate(planId);
+      if (pendingActionByPlan[`fav:${item.planId}`]) return;
+
+      setPendingActionByPlan((p) => ({ ...p, [`fav:${item.planId}`]: true }));
+      try {
+        if (!IS_MOCK_MODE) {
+          await plansApi.favorite(item.planId);
+        }
+        const cur = getEffectiveState(item);
+        const nextFav = !cur.favorited;
+        setLocalStateByPlan((prev) => ({
+          ...prev,
+          [item.planId]: {
+            ...prev[item.planId],
+            favorited: nextFav,
+          },
+        }));
+        if (nextFav) {
+          reelsTracker.track({
+            planId: item.planId,
+            type: "FAVORITE",
+            sessionId: getOrCreateFeedSessionId(),
+            source: item.source,
+          });
+        }
+      } catch (err) {
+        toast.error(getApiErrorMessage(err, "Impossible de modifier les favoris."));
+      } finally {
+        setPendingActionByPlan((p) => ({ ...p, [`fav:${item.planId}`]: false }));
+      }
     },
-    [favoritePlan, isSignedIn]
+    [getEffectiveState, isSignedIn, locale, pendingActionByPlan]
   );
 
   const handleShare = useCallback(
-    async (plan: Plan) => {
-      const shareUrl = `${window.location.origin}/${locale}/plans/${plan.id}`;
-      if (isSignedIn || IS_MOCK_MODE) {
-        sharePlan.mutate(plan.id);
+    async (item: ReelItem) => {
+      const shareUrl = `${window.location.origin}/${locale}/plans/${item.planId}`;
+      if (isSignedIn && !IS_MOCK_MODE) {
+        try {
+          await plansApi.share(item.planId);
+          const cur = getEffectiveState(item);
+          setLocalStateByPlan((prev) => ({
+            ...prev,
+            [item.planId]: {
+              ...prev[item.planId],
+              shares: cur.shares + 1,
+            },
+          }));
+          reelsTracker.track({
+            planId: item.planId,
+            type: "SHARE",
+            sessionId: getOrCreateFeedSessionId(),
+            source: item.source,
+          });
+        } catch (err) {
+          toast.error(getApiErrorMessage(err, "Impossible d'enregistrer le partage."));
+        }
       }
+
       if (navigator.share) {
         try {
           await navigator.share({
-            title: plan.titre,
-            text: plan.description,
+            title: item.title,
+            text: item.ville,
             url: shareUrl,
           });
           return;
@@ -124,18 +497,18 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
       }
       try {
         await navigator.clipboard.writeText(shareUrl);
-        toast.success("Lien copié !");
+        toast.success(locale === "en" ? "Link copied!" : "Lien copié !");
       } catch {
-        toast.error("Impossible de copier le lien");
+        toast.error(locale === "en" ? "Unable to copy link" : "Impossible de copier le lien");
       }
     },
-    [locale, isSignedIn, sharePlan]
+    [getEffectiveState, isSignedIn, locale]
   );
 
-  const handleSlideTap = (e: React.MouseEvent, plan: Plan) => {
+  const handleSlideTap = (e: React.MouseEvent, item: ReelItem) => {
     const now = e.timeStamp;
     const isDoubleTap =
-      now - lastTapRef.current.time < 280 && lastTapRef.current.planId === plan.id;
+      now - lastTapRef.current.time < 280 && lastTapRef.current.planId === item.planId;
 
     if (isDoubleTap) {
       if (singleTapTimerRef.current) {
@@ -143,16 +516,18 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
         singleTapTimerRef.current = null;
       }
       lastTapRef.current = { time: 0, planId: "" };
-      setHeartBurstPlanId(plan.id);
-      setTimeout(() => setHeartBurstPlanId((prev) => (prev === plan.id ? null : prev)), 700);
-      if (!plan.is_boosted) {
-        handleLike(plan.id);
+      if (!prefersReducedMotion) {
+        setHeartBurstPlanId(item.planId);
+        setTimeout(() => setHeartBurstPlanId((prev) => (prev === item.planId ? null : prev)), 700);
+      }
+      if (!getEffectiveState(item).boosted) {
+        void handleLike(item);
       }
       return;
     }
 
-    lastTapRef.current = { time: now, planId: plan.id };
-    if (plan.video_url && activeVideoRef.current) {
+    lastTapRef.current = { time: now, planId: item.planId };
+    if (item.reelFormat === "VIDEO" && activeVideoRef.current) {
       const videoEl = activeVideoRef.current;
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
       singleTapTimerRef.current = setTimeout(() => {
@@ -164,24 +539,25 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
           setPaused(true);
         }
       }, 240);
+    } else if (item.reelFormat === "PHOTOS") {
+      setPaused((p) => !p);
     }
   };
 
-  if (plans.length === 0) {
+  if (reels.length === 0) {
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--color-bg-page)] px-6">
         <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--color-primary-light)]">
           <Compass size={40} className="text-[var(--color-primary)]" />
         </div>
-        <h2 className="text-xl font-bold text-[var(--color-text-primary)]">
-          {t("noMorePlans")}
-        </h2>
+        <h2 className="text-xl font-bold text-[var(--color-text-primary)]">{t("noMorePlans")}</h2>
         <p className="text-center text-sm text-[var(--color-text-tertiary)]">
           {t("noMorePlansDesc")}
         </p>
         <button
+          type="button"
           onClick={onBack}
-          className="mt-4 rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-bold text-white"
+          className="mt-4 cursor-pointer rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-bold text-white"
         >
           {t("backToMap")}
         </button>
@@ -190,19 +566,20 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
   }
 
   return (
-    <div className="relative h-dvh bg-black">
+    <div className="relative h-dvh bg-black" role="region" aria-label="Lecteur Reels Planoka">
       {/* Back button */}
       <button
+        type="button"
         onClick={onBack}
-        className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-all hover:bg-black/60 active:scale-90"
+        className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition-all hover:bg-black/65 active:scale-90"
         aria-label={t("backToMap")}
       >
         <ArrowLeft size={20} />
       </button>
 
-      {/* Top right: Mute button only */}
+      {/* Top right: Mute button */}
       <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-50 flex items-center gap-2">
-        {plans[currentIndex]?.video_url && (
+        {currentReel?.reelFormat === "VIDEO" && (
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -214,35 +591,76 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
         )}
       </div>
 
-      {/* Scrollable container */}
+      {/* Desktop prev / next vertical navigation controls */}
+      <div className="absolute top-1/2 right-5 z-40 hidden -translate-y-1/2 flex-col gap-2 md:flex">
+        <button
+          type="button"
+          disabled={currentIndex === 0}
+          onClick={() => scrollToReelIndex(currentIndex - 1)}
+          aria-label="Reel précédent"
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-30"
+        >
+          <ChevronUp size={20} />
+        </button>
+        <button
+          type="button"
+          disabled={currentIndex >= reels.length - 1}
+          onClick={() => scrollToReelIndex(currentIndex + 1)}
+          aria-label="Reel suivant"
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-30"
+        >
+          <ChevronDown size={20} />
+        </button>
+      </div>
+
+      {/* Scrollable vertical feed */}
       <div
         ref={containerRef}
         className="no-scrollbar h-full overscroll-none snap-y snap-mandatory overflow-y-scroll bg-neutral-950"
       >
-        {plans.map((plan, index) => {
-          const cat = resolvePlanCategoryMeta(plan, categories, locale);
-          const isLiked = Boolean(plan.is_boosted);
-          const isFavorited = IS_MOCK_MODE
-            ? favorites.includes(plan.id)
-            : (plan.is_favorited ?? favorites.includes(plan.id));
+        {reels.map((item, index) => {
+          const cat = resolvePlanCategoryMeta(
+            {
+              categorie_id: item.categories[0]?.id ?? "",
+              category: item.categories[0],
+            },
+            categories,
+            locale
+          );
+          const state = getEffectiveState(item);
           const isCurrent = index === currentIndex;
           const isVisible = Math.abs(index - currentIndex) <= 1;
-          const videoSrc = getCloudinaryVideoUrl(plan.video_url);
-          const posterSrc =
-            getCloudinaryImageUrl(plan.image_url, 1080) ?? getCloudinaryVideoPoster(plan.video_url);
+
+          const primaryVideo = item.reelFormat === "VIDEO" ? item.media[0] : undefined;
+          const videoSrc = primaryVideo
+            ? primaryVideo.streamUrl || getCloudinaryVideoUrl(primaryVideo.url) || primaryVideo.url
+            : undefined;
+          const videoPoster = primaryVideo
+            ? primaryVideo.posterUrl || getCloudinaryVideoPoster(primaryVideo.url)
+            : undefined;
+
+          const activePhotoIdx = Math.min(
+            slideByPlan[item.planId] ?? 0,
+            Math.max(0, item.media.length - 1)
+          );
+          const activePhoto = item.reelFormat === "PHOTOS" ? item.media[activePhotoIdx] : undefined;
+          const activePhotoUrl = activePhoto
+            ? getCloudinaryImageUrl(activePhoto.url, 1080) ?? activePhoto.url
+            : undefined;
+
+          const backdropSrc = videoPoster ?? activePhotoUrl;
 
           return (
             <div
-              key={plan.id}
-              onClick={(e) => handleSlideTap(e, plan)}
+              key={item.planId}
+              onClick={(e) => handleSlideTap(e, item)}
               className="relative flex h-dvh w-full snap-start snap-always items-center justify-center select-none md:py-4"
             >
-              {/* Centered TikTok / Reels stage (full-bleed on mobile, portrait frame on desktop) */}
               <div className="relative h-full w-full overflow-hidden bg-black md:max-w-[460px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl">
-                {/* Ambient blurred poster backdrop */}
-                {isVisible && posterSrc && (
+                {/* Ambient blurred backdrop */}
+                {isVisible && backdropSrc && (
                   <Image
-                    src={getCloudinaryImageUrl(plan.image_url, 400) ?? posterSrc}
+                    src={backdropSrc}
                     alt=""
                     fill
                     aria-hidden="true"
@@ -251,35 +669,179 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
                   />
                 )}
 
-                {/* Main media preserving natural aspect ratio without cropping/zooming */}
-                {isCurrent && videoSrc ? (
-                  <video
-                    ref={activeVideoRef}
-                    src={videoSrc}
-                    poster={posterSrc}
-                    autoPlay
-                    muted={muted}
-                    loop
-                    playsInline
-                    preload="metadata"
-                    className="relative z-10 h-full w-full object-contain object-center"
-                  />
-                ) : isVisible && posterSrc ? (
-                  <Image
-                    src={posterSrc}
-                    alt={plan.titre}
-                    fill
-                    className="relative z-10 object-contain object-center"
-                    sizes="(max-width: 768px) 100vw, 460px"
-                    priority={index <= 1}
-                  />
-                ) : null}
+                {/* VIDEO RENDERING */}
+                {item.reelFormat === "VIDEO" && (
+                  <>
+                    {isCurrent && videoSrc && videoErrorPlanId !== item.planId ? (
+                      <video
+                        ref={activeVideoRef}
+                        src={videoSrc}
+                        poster={videoPoster}
+                        autoPlay
+                        muted={muted}
+                        playsInline
+                        preload="metadata"
+                        onLoadStart={() => setVideoLoading(true)}
+                        onWaiting={() => setVideoLoading(true)}
+                        onCanPlay={() => setVideoLoading(false)}
+                        onPlaying={() => {
+                          setVideoLoading(false);
+                          setPaused(false);
+                          if (!viewedRef.current.has(item.planId)) {
+                            viewedRef.current.add(item.planId);
+                            reelsTracker.track({
+                              planId: item.planId,
+                              type: "VIEW",
+                              sessionId: getOrCreateFeedSessionId(),
+                              durationMs: primaryVideo?.durationMs,
+                              source: item.source,
+                            });
+                          }
+                        }}
+                        onEnded={() => {
+                          const videoEl = activeVideoRef.current;
+                          const durationMs =
+                            primaryVideo?.durationMs ??
+                            (videoEl?.duration ? Math.round(videoEl.duration * 1000) : undefined);
+
+                          if (!completedRef.current.has(item.planId)) {
+                            completedRef.current.add(item.planId);
+                            reelsTracker.track({
+                              planId: item.planId,
+                              type: "COMPLETE",
+                              sessionId: getOrCreateFeedSessionId(),
+                              watchMs: durationMs ?? Date.now() - activeStartMsRef.current,
+                              durationMs,
+                              source: item.source,
+                            });
+                          } else {
+                            reelsTracker.track({
+                              planId: item.planId,
+                              type: "REPLAY",
+                              sessionId: getOrCreateFeedSessionId(),
+                              durationMs,
+                              source: item.source,
+                            });
+                          }
+
+                          if (videoEl) {
+                            videoEl.currentTime = 0;
+                            videoEl.play().catch(() => {});
+                          }
+                        }}
+                        onError={() => {
+                          setVideoLoading(false);
+                          setVideoErrorPlanId(item.planId);
+                        }}
+                        className="relative z-10 h-full w-full object-contain object-center"
+                      />
+                    ) : isVisible && videoPoster ? (
+                      <Image
+                        src={videoPoster}
+                        alt={item.title}
+                        fill
+                        className="relative z-10 object-contain object-center"
+                        sizes="(max-width: 768px) 100vw, 460px"
+                        priority={index <= 1}
+                      />
+                    ) : null}
+
+                    {/* Video loading overlay */}
+                    {isCurrent && videoLoading && videoErrorPlanId !== item.planId && (
+                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                        <Loader2 className="h-10 w-10 animate-spin text-white/80" />
+                      </div>
+                    )}
+
+                    {/* Video error overlay */}
+                    {isCurrent && videoErrorPlanId === item.planId && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/75 px-6 text-center text-white"
+                      >
+                        <AlertCircle className="h-9 w-9 text-red-400" />
+                        <p className="text-sm font-medium text-white/85">
+                          {locale === "en"
+                            ? "Unable to play this video."
+                            : "Impossible de lire cette vidéo."}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setVideoErrorPlanId(null)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          {locale === "en" ? "Retry" : "Réessayer"}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* PHOTOS SLIDESHOW RENDERING */}
+                {item.reelFormat === "PHOTOS" && isVisible && activePhotoUrl && (
+                  <>
+                    <Image
+                      src={activePhotoUrl}
+                      alt={`${item.title} (${activePhotoIdx + 1}/${item.media.length})`}
+                      fill
+                      className="relative z-10 object-contain object-center"
+                      sizes="(max-width: 768px) 100vw, 460px"
+                      priority={index <= 1}
+                    />
+
+                    {/* Progress bars for multi-photo Reel */}
+                    {item.media.length > 1 && (
+                      <>
+                        <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex gap-1">
+                          {item.media.map((_, idx) => (
+                            <div
+                              key={idx}
+                              className="h-1 flex-1 overflow-hidden rounded-full bg-white/30"
+                            >
+                              <div
+                                className={cn(
+                                  "h-full rounded-full transition-all duration-300",
+                                  idx <= activePhotoIdx ? "w-full bg-white" : "w-0 bg-white"
+                                )}
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Slide controls (keyboard + visible buttons) */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            changePhotoSlide(item, -1);
+                          }}
+                          aria-label="Diapositive précédente"
+                          className="absolute top-1/2 left-2.5 z-30 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-90"
+                        >
+                          <ChevronLeft size={18} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            changePhotoSlide(item, 1);
+                          }}
+                          aria-label="Diapositive suivante"
+                          className="absolute top-1/2 right-2.5 z-30 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-90"
+                        >
+                          <ChevronRight size={18} />
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
 
                 {/* Gradient overlay */}
                 <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-black/85 via-black/15 to-black/30" />
 
                 {/* Pause indicator */}
-                {isCurrent && plan.video_url && paused && (
+                {isCurrent && paused && (
                   <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                     <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md">
                       <Play size={28} className="ml-1 fill-white" />
@@ -288,170 +850,161 @@ export function DiscoverFeed({ plans, onBack }: DiscoverFeedProps) {
                 )}
 
                 {/* Double-tap heart burst */}
-                {heartBurstPlanId === plan.id && (
+                {!prefersReducedMotion && heartBurstPlanId === item.planId && (
                   <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
                     <Heart size={88} className="animate-ping fill-red-500 text-red-500 drop-shadow-2xl" />
                   </div>
                 )}
 
-                {/* ─── Right side actions (TikTok-style) ─── */}
+                {/* Right side actions */}
                 <div
                   onClick={(e) => e.stopPropagation()}
                   className="absolute right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-4 md:right-4 md:bottom-8"
                 >
-                  {/* Like (Heart -> boost) */}
                   <button
                     type="button"
-                    onClick={() => handleLike(plan.id)}
-                    className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
+                    disabled={pendingActionByPlan[`like:${item.planId}`]}
+                    onClick={() => void handleLike(item)}
+                    className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90 disabled:opacity-60"
                     aria-label="J'aime"
                   >
                     <div
                       className={cn(
                         "flex h-12 w-12 items-center justify-center rounded-full transition-all",
-                        isLiked
+                        state.boosted
                           ? "scale-105 bg-red-500 text-white shadow-lg shadow-red-500/40"
                           : "bg-black/45 text-white hover:bg-black/60"
                       )}
                     >
-                      <Heart size={22} className={cn(isLiked && "fill-white")} />
+                      <Heart size={22} className={cn(state.boosted && "fill-white")} />
                     </div>
-                    <span className="text-xs font-semibold text-white">{plan.boosts_count ?? 0}</span>
+                    <span className="text-xs font-semibold text-white">{state.boosts}</span>
                   </button>
 
-                {/* Comment */}
-                <button
-                  type="button"
-                  onClick={() => setCommentsPlan(plan)}
-                  className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
-                  aria-label="Commentaires"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/60">
-                    <MessageCircle size={22} />
-                  </div>
-                  <span className="text-xs font-semibold text-white">{plan.comments_count ?? 0}</span>
-                </button>
-
-                {/* Save (Bookmark -> favorite) */}
-                <button
-                  type="button"
-                  onClick={() => handleFavorite(plan.id)}
-                  className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
-                  aria-label="Sauvegarder"
-                >
-                  <div
-                    className={cn(
-                      "flex h-12 w-12 items-center justify-center rounded-full transition-all",
-                      isFavorited
-                        ? "scale-105 bg-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/40"
-                        : "bg-black/45 text-white hover:bg-black/60"
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => setCommentsPlan(reelToCommentPlan(item))}
+                    className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
+                    aria-label="Commentaires"
                   >
-                    <Bookmark size={22} className={cn(isFavorited && "fill-white")} />
-                  </div>
-                </button>
-
-                {/* Share */}
-                <button
-                  type="button"
-                  onClick={() => handleShare(plan)}
-                  className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
-                  aria-label="Partager"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/60">
-                    <Share2 size={22} />
-                  </div>
-                  <span className="text-xs font-semibold text-white">{plan.shares_count ?? 0}</span>
-                </button>
-              </div>
-
-              {/* ─── Bottom info overlay ─── */}
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-16 bottom-[calc(2.5rem+env(safe-area-inset-bottom))] left-0 z-20 px-4 md:bottom-7 md:px-6"
-              >
-                {/* Author clickable -> public profile */}
-                {plan.author && (
-                  <Link
-                    href={`/${locale}/users/${plan.user_id}`}
-                    className="mb-3 inline-flex items-center gap-2 hover:opacity-85"
-                  >
-                    <div className="relative h-9 w-9 overflow-hidden rounded-full border-2 border-white/50">
-                      {plan.author.avatar_url ? (
-                        <Image
-                          src={plan.author.avatar_url}
-                          alt={plan.author.nom}
-                          fill
-                          className="object-cover"
-                          sizes="36px"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-[var(--color-primary)] text-xs font-bold text-white">
-                          {plan.author.nom.charAt(0)}
-                        </div>
-                      )}
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/60">
+                      <MessageCircle size={22} />
                     </div>
-                    <span className="text-sm font-semibold text-white drop-shadow-md">
-                      {plan.author.nom}
+                    <span className="text-xs font-semibold text-white">
+                      {item.counters.comments}
                     </span>
-                  </Link>
-                )}
+                  </button>
 
-                <h2 className="mb-2 text-xl font-bold leading-tight text-white drop-shadow-lg md:text-2xl">
-                  {plan.titre}
-                </h2>
-
-                <div className="mb-5 flex items-center gap-3">
-                  <span className="flex items-center gap-1 text-xs text-white/80">
-                    <MapPin size={12} />
-                    {plan.ville}
-                  </span>
-                  <span
-                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
-                    style={{ backgroundColor: `${cat.color}99` }}
+                  <button
+                    type="button"
+                    disabled={pendingActionByPlan[`fav:${item.planId}`]}
+                    onClick={() => void handleFavorite(item)}
+                    className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90 disabled:opacity-60"
+                    aria-label="Sauvegarder"
                   >
-                    {cat.label}
-                  </span>
+                    <div
+                      className={cn(
+                        "flex h-12 w-12 items-center justify-center rounded-full transition-all",
+                        state.favorited
+                          ? "scale-105 bg-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/40"
+                          : "bg-black/45 text-white hover:bg-black/60"
+                      )}
+                    >
+                      <Bookmark size={22} className={cn(state.favorited && "fill-white")} />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleShare(item)}
+                    className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
+                    aria-label="Partager"
+                  >
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/60">
+                      <Share2 size={22} />
+                    </div>
+                    <span className="text-xs font-semibold text-white">{state.shares}</span>
+                  </button>
                 </div>
 
-                <p className="line-clamp-2 text-sm leading-relaxed text-white/75">
-                  {plan.description}
-                </p>
-
-                <Link
-                  href={`/${locale}/plans/${plan.id}`}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] transition-all hover:gap-2.5"
+                {/* Bottom info overlay */}
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-16 bottom-[calc(2.5rem+env(safe-area-inset-bottom))] left-0 z-20 px-4 md:bottom-7 md:px-6"
                 >
-                  {t("viewPlan")} →
-                </Link>
-              </div>
+                  {item.author && (
+                    <Link
+                      href={`/${locale}/users/${item.author.id}`}
+                      className="mb-3 inline-flex items-center gap-2 hover:opacity-85"
+                    >
+                      <div className="relative h-9 w-9 overflow-hidden rounded-full border-2 border-white/50">
+                        {item.author.avatar_url ? (
+                          <Image
+                            src={item.author.avatar_url}
+                            alt={item.author.nom}
+                            fill
+                            className="object-cover"
+                            sizes="36px"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-[var(--color-primary)] text-xs font-bold text-white">
+                            {item.author.nom.charAt(0)}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-sm font-semibold text-white drop-shadow-md">
+                        {item.author.nom}
+                      </span>
+                    </Link>
+                  )}
 
-              {/* Swipe hint — only on first card */}
-              <AnimatePresence>
-                {index === 0 && currentIndex === 0 && (
-                  <motion.div
-                    initial={{ opacity: 1, y: 0 }}
-                    animate={{ y: [0, -8, 0] }}
-                    transition={{
-                      repeat: 3,
-                      duration: 1.2,
-                      delay: 1,
+                  <h2 className="mb-2 text-xl font-bold leading-tight text-white drop-shadow-lg md:text-2xl">
+                    {item.title}
+                  </h2>
+
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-1 text-xs text-white/85">
+                      <MapPin size={12} />
+                      {item.ville}
+                    </span>
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                      style={{ backgroundColor: `${cat.color}B3` }}
+                    >
+                      {cat.label}
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/${locale}/plans/${item.planId}`}
+                    onClick={() => {
+                      reelsTracker.track({
+                        planId: item.planId,
+                        type: "PLAN_CLICK",
+                        sessionId: getOrCreateFeedSessionId(),
+                        mediaIndex: activePhotoIdx,
+                        source: item.source,
+                      });
                     }}
-                    exit={{ opacity: 0 }}
-                    className="pointer-events-none absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] transition-all hover:gap-2.5"
                   >
-                    <ChevronUp size={20} className="text-white/60" />
-                    <span className="text-[10px] font-medium text-white/50">{t("swipeUp")}</span>
-                  </motion.div>
+                    {t("viewPlan")} →
+                  </Link>
+                </div>
+
+                {/* End-of-feed hint on last card */}
+                {index === reels.length - 1 && !hasMore && (
+                  <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-medium text-white/75 backdrop-blur-sm">
+                    {locale === "en" ? "You're all caught up" : "Vous avez tout vu"}
+                  </div>
                 )}
-              </AnimatePresence>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* ═══ Comments Bottom Sheet ═══ */}
+      {/* Comments Bottom Sheet */}
       <DiscoverCommentsSheet plan={commentsPlan} onClose={() => setCommentsPlan(null)} />
     </div>
   );
