@@ -1,519 +1,645 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
-import { useTranslations, useLocale } from "next-intl";
-import dynamic from "next/dynamic";
+import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { useLocale, useTranslations } from "next-intl";
+import { usePathname, useRouter } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
+import { motion, useReducedMotion } from "motion/react";
 import {
-  Search,
-  MapPin,
+  ArrowDown,
   ArrowRight,
-  Sparkles,
-  Star,
-  Share2,
-  Compass,
-  Zap,
-  Heart,
-  Globe,
-  ChevronDown,
   ArrowUpRight,
+  ChevronDown,
+  Menu,
+  Search,
+  X,
 } from "lucide-react";
 import { CategoryPills } from "@/components/feed/CategoryPills";
 import { PlanCard } from "@/components/plans/PlanCard";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { PwaInstallSection } from "@/components/landing/PwaInstallSection";
+import {
+  AnimatedWords,
+  LandingFloat,
+  LandingPulse,
+  LandingReveal,
+} from "@/components/landing/LandingMotion";
+import { CookieConsent } from "@/components/common/CookieConsent";
 import { useFeed } from "@/hooks/useFeed";
 import { usePlans } from "@/hooks/usePlans";
-import { Button } from "@/components/ui/button";
-import Image from "next/image";
-import { useUser } from "@clerk/nextjs";
+import { getCloudinaryImageUrl } from "@/lib/utils";
 
-const ReviewsCarousel = dynamic(
-  () => import("@/components/common/ReviewsCarousel").then((m) => m.ReviewsCarousel),
-  { ssr: false }
-);
+const navigation = [
+  { id: "decouvrir", key: "discover" },
+  { id: "comment-ca-marche", key: "howItWorks" },
+  { id: "pour-les-pros", key: "forPros" },
+  { id: "faq", key: "faq" },
+] as const;
 
-const CookieConsent = dynamic(
-  () => import("@/components/common/CookieConsent").then((m) => m.CookieConsent),
-  { ssr: false }
-);
-
-const stats = [
-  { value: "500+", key: "plans" },
-  { value: "10K+", key: "users" },
-  { value: "50+", key: "cities" },
-  { value: "8", key: "categories" },
-];
+const faqItems = ["free", "install", "publish", "cities", "report", "privacy"] as const;
 
 export function LandingPageClient() {
-  const t = useTranslations("feed");
-  const lt = useTranslations("landing");
+  const t = useTranslations("landing");
+  const rt = useTranslations("landing.redesign");
+  const navT = useTranslations("nav");
   const locale = useLocale();
+  const pathname = usePathname();
   const router = useRouter();
+  const { isSignedIn } = useUser();
+  const reduceMotion = useReducedMotion();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [heroSearch, setHeroSearch] = useState("");
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const { isSignedIn } = useUser();
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const { data: allPlans = [] } = usePlans(null, 24);
   const { data: feedPlans = [] } = useFeed();
 
   const featuredPlans = useMemo(() => {
     if (feedPlans.length > 0) return feedPlans.slice(0, 6);
-    const featured = allPlans.filter((p) => p.is_featured);
+    const featured = allPlans.filter((plan) => plan.is_featured);
     return (featured.length > 0 ? featured : allPlans).slice(0, 6);
   }, [feedPlans, allPlans]);
 
   const filteredPlans = useMemo(() => {
-    const base = !selectedCategory
-      ? allPlans
-      : allPlans.filter(
-          (p) =>
-            p.categorie_id === selectedCategory ||
-            p.category?.id === selectedCategory ||
-            p.category?.slug === selectedCategory ||
-            p.categories?.some((c) => c.id === selectedCategory)
-        );
-    return base.slice(0, 12);
+    const plans = selectedCategory
+      ? allPlans.filter(
+          (plan) =>
+            plan.categorie_id === selectedCategory ||
+            plan.category?.id === selectedCategory ||
+            plan.category?.slug === selectedCategory ||
+            plan.categories?.some((category) => category.id === selectedCategory)
+        )
+      : allPlans;
+    return plans.slice(0, 3);
   }, [selectedCategory, allPlans]);
 
-  const features = [
-    { icon: Compass, titleKey: "explore.title", descKey: "explore.desc" },
-    { icon: Zap, titleKey: "boosts.title", descKey: "boosts.desc" },
-    { icon: Heart, titleKey: "favorites.title", descKey: "favorites.desc" },
-    { icon: Share2, titleKey: "share.title", descKey: "share.desc" },
-    { icon: Star, titleKey: "recommendations.title", descKey: "recommendations.desc" },
-    { icon: Globe, titleKey: "local.title", descKey: "local.desc" },
-  ];
+  const heroPlan = featuredPlans[0];
+  const heroImage = heroPlan?.image_url
+    ? getCloudinaryImageUrl(heroPlan.image_url, 900)
+    : null;
+  const openAppHref = isSignedIn ? `/${locale}/plans` : `/${locale}/sign-up`;
+
+  const changeLocale = (nextLocale: "fr" | "en") => {
+    const pathWithoutLocale = pathname.replace(new RegExp(`^/${locale}(?=/|$)`), "") || "/";
+    router.push(`/${nextLocale}${pathWithoutLocale}`);
+  };
+
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = heroSearch.trim();
+    router.push(query ? `/${locale}/plans?q=${encodeURIComponent(query)}` : `/${locale}/plans`);
+  };
 
   return (
-    <div className="min-h-screen">
+    <div
+      id="top"
+      className="min-h-screen bg-[var(--color-bg-page)] [&_button]:!rounded-[50%]"
+    >
       <CookieConsent />
-      {/* ═══ HERO SECTION ═══ */}
-      <section className="relative overflow-hidden pt-12 pb-16 sm:pt-20">
-        <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-40 -left-40 h-80 w-80 rounded-full bg-[var(--color-primary)]/5 blur-3xl" />
-          <div className="absolute -top-20 -right-40 h-80 w-80 rounded-full bg-[var(--color-primary)]/5 blur-3xl" />
-          <div className="absolute bottom-0 left-1/2 h-px w-1/2 -translate-x-1/2 bg-gradient-to-r from-transparent via-[var(--color-primary)]/20 to-transparent" />
+
+      <header className="sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-card)] pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-8">
+          <Link href="#top" aria-label="Planoka — accueil" className="shrink-0">
+            <Image
+              src="/icons/logo.png"
+              alt="Planoka"
+              width={128}
+              height={40}
+              priority
+              className="h-8 w-auto sm:h-9"
+            />
+          </Link>
+
+          <nav aria-label={rt("navigationLabel")} className="hidden items-center gap-7 lg:flex">
+            {navigation.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
+              >
+                {rt(`navigation.${item.key}`)}
+              </a>
+            ))}
+          </nav>
+
+          <div className="hidden items-center gap-3 lg:flex">
+            <div className="flex items-center gap-1" role="group" aria-label={rt("languageLabel")}>
+              {(["fr", "en"] as const).map((language) => (
+                <button
+                  key={language}
+                  type="button"
+                  aria-pressed={locale === language}
+                  onClick={() => changeLocale(language)}
+                  className={`px-2 py-1 text-xs font-semibold uppercase ${
+                    locale === language
+                      ? "text-[var(--color-primary)]"
+                      : "text-[var(--color-text-tertiary)]"
+                  }`}
+                >
+                  {language}
+                </button>
+              ))}
+            </div>
+            <ThemeToggle />
+            <Link
+              href={`/${locale}/sign-in`}
+              className="text-sm font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
+            >
+              {navT("signIn")}
+            </Link>
+            <Link
+              href={openAppHref}
+              className="inline-flex min-h-10 items-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:brightness-95"
+            >
+              {rt("openPlanoka")}
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-2 lg:hidden">
+            <ThemeToggle />
+            <Link
+              href={openAppHref}
+              className="inline-flex min-h-10 items-center rounded-[50%] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+            >
+              {rt("openShort")}
+            </Link>
+            <button
+              type="button"
+              aria-label={menuOpen ? rt("closeMenu") : rt("openMenu")}
+              aria-expanded={menuOpen}
+              aria-controls="landing-mobile-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="flex h-10 w-10 items-center justify-center text-[var(--color-text-primary)]"
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col-reverse items-center gap-12 lg:flex-row lg:justify-between">
-            <div className="flex-1 text-center lg:text-left">
-              <motion.h1
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.1 }}
-                className="text-4xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl"
-              >
-                {isSignedIn ? (
-                  <>
-                    {lt("heroTitleSignedIn")}
-                    <br />
-                    <span className="text-[var(--color-primary)]"> {lt("heroTitleHighlight")}</span>
-                  </>
-                ) : (
-                  <>
-                    {lt("heroTitle")}
-                    <span className="text-[var(--color-primary)]"> {lt("heroTitleHighlight")}</span>
-                  </>
-                )}
-              </motion.h1>
-
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-                className="mx-auto mt-4 max-w-xl text-base text-[var(--color-text-secondary)] sm:text-lg lg:mx-0"
-              >
-                {t("subtitle")}
-              </motion.p>
-
-              <motion.form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const q = heroSearch.trim();
-                  router.push(q ? `/${locale}/plans?q=${encodeURIComponent(q)}` : `/${locale}/plans`);
-                }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.3 }}
-                className="mx-auto mt-8 flex max-w-md items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2.5 shadow-sm transition-all focus-within:border-[var(--color-primary)] focus-within:ring-2 focus-within:ring-[var(--color-primary)]/20 lg:mx-0"
-              >
-                <Search className="h-5 w-5 text-[var(--color-text-tertiary)]" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={heroSearch}
-                  onChange={(e) => setHeroSearch(e.target.value)}
-                  placeholder={lt("heroSearchPlaceholder")}
-                  className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
-                />
-                <kbd className="hidden rounded-md border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-tertiary)] sm:inline">
-                  ⌘K
-                </kbd>
-              </motion.form>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.4 }}
-                className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start"
-              >
-                <Link href={`/${locale}#plans-grid`}>
-                  <Button
-                    size="lg"
-                    className="gap-2 rounded-full bg-[var(--color-primary)] px-8 text-base hover:brightness-90"
-                  >
-                    {lt("explorePlans")}
-                    <ChevronDown className="h-4 w-4" />
-                  </Button>
+        {menuOpen && (
+          <nav
+            id="landing-mobile-menu"
+            aria-label={rt("navigationLabel")}
+            className="border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-4 lg:hidden"
+          >
+            <div className="mx-auto flex max-w-7xl flex-col">
+              {navigation.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={() => setMenuOpen(false)}
+                  className="border-b border-[var(--color-border)] py-3 text-sm text-[var(--color-text-secondary)]"
+                >
+                  {rt(`navigation.${item.key}`)}
+                </a>
+              ))}
+              <div className="flex items-center justify-between pt-4">
+                <div className="flex gap-3">
+                  {(["fr", "en"] as const).map((language) => (
+                    <button
+                      key={language}
+                      type="button"
+                      aria-pressed={locale === language}
+                      onClick={() => {
+                        changeLocale(language);
+                        setMenuOpen(false);
+                      }}
+                      className={`text-xs font-semibold uppercase ${
+                        locale === language
+                          ? "text-[var(--color-primary)]"
+                          : "text-[var(--color-text-tertiary)]"
+                      }`}
+                    >
+                      {language}
+                    </button>
+                  ))}
+                </div>
+                <Link
+                  href={`/${locale}/sign-in`}
+                  onClick={() => setMenuOpen(false)}
+                  className="text-sm font-semibold text-[var(--color-text-primary)]"
+                >
+                  {navT("signIn")}
                 </Link>
-                <Link href={`/${locale}#features`}>
-                  <Button variant="outline" size="lg" className="gap-2 rounded-full px-8 text-base">
-                    {lt("learnMore")}
-                  </Button>
-                </Link>
-              </motion.div>
+              </div>
             </div>
+          </nav>
+        )}
+      </header>
 
-            {/* Mascot Image */}
+      <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <section className="border-b border-[var(--color-border)]">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
             <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
-              className="relative flex-1"
+              initial={reduceMotion ? false : { opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 95, damping: 19, mass: 0.9 }
+              }
             >
-              <motion.div
-                animate={{ y: [0, -20, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="relative mx-auto h-64 w-64 sm:h-80 sm:w-80 lg:h-[450px] lg:w-[450px]"
+              <p className="text-sm font-semibold text-[var(--color-primary)]">
+                {rt("heroEyebrow")}
+              </p>
+              <LandingFloat className="mt-4" distance={4} duration={6.5}>
+                <h1 className="landing-display max-w-2xl text-balance text-4xl font-bold leading-[1.08] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl">
+                  <AnimatedWords text={rt("heroTitle")} delay={0.12} />
+                  <AnimatedWords
+                    text={rt("heroHighlight")}
+                    delay={0.32}
+                    className="text-[var(--color-primary)]"
+                  />
+                </h1>
+              </LandingFloat>
+              <p className="mt-5 max-w-xl text-base leading-7 text-[var(--color-text-secondary)] sm:text-lg">
+                {rt("heroDescription")}
+              </p>
+
+              <form
+                onSubmit={handleSearch}
+                className="mt-8 flex max-w-xl items-center py-2"
               >
-                <Image
-                  src="/images/mascot.png"
-                  alt="Planoka Mascot"
-                  fill
-                  sizes="(max-width: 640px) 256px, (max-width: 1024px) 320px, 450px"
-                  className="object-contain drop-shadow-2xl"
-                  priority
+                <Search className="h-5 w-5 shrink-0 text-[var(--color-text-tertiary)]" />
+                <input
+                  value={heroSearch}
+                  onChange={(event) => setHeroSearch(event.target.value)}
+                  aria-label={t("heroSearchPlaceholder")}
+                  placeholder={t("heroSearchPlaceholder")}
+                  className="landing-search-input min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
                 />
-              </motion.div>
-              <motion.div
-                animate={{ y: [0, -10, 0], rotate: [0, 10, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-                className="absolute top-10 right-10 rounded-2xl bg-white p-3 shadow-xl lg:right-20"
+                <Button
+                  type="submit"
+                  size="icon"
+                  aria-label={rt("searchButton")}
+                  className="h-10 w-10 shrink-0 rounded-[50%] bg-[var(--color-primary)] text-white"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </form>
+
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                <LandingPulse className="inline-flex">
+                  <Link
+                    href={openAppHref}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-6 font-semibold text-white hover:brightness-95"
+                  >
+                    {rt("openPlanoka")}
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Link>
+                </LandingPulse>
+                <a
+                  href="#installer"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-6 font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)]"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                  {rt("installApp")}
+                </a>
+              </div>
+              <motion.p
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: reduceMotion ? 0 : 0.5, delay: 0.55 }}
+                className="mt-4 text-xs text-[var(--color-text-tertiary)] sm:text-sm"
               >
-                <Heart className="h-6 w-6 fill-red-500 text-red-500" />
-              </motion.div>
-              <motion.div
-                animate={{ y: [0, 15, 0], rotate: [0, -10, 0] }}
-                transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
-                className="absolute bottom-10 left-10 rounded-2xl bg-white p-3 shadow-xl lg:left-20"
-              >
-                <Zap className="h-6 w-6 fill-yellow-500 text-yellow-500" />
-              </motion.div>
+                {rt("heroFootnote")}
+              </motion.p>
+            </motion.div>
+
+            <motion.div
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : {
+                      type: "spring",
+                      stiffness: 90,
+                      damping: 18,
+                      mass: 0.9,
+                      delay: 0.18,
+                    }
+              }
+              className="relative"
+            >
+              <LandingFloat className="relative">
+                {heroImage ? (
+                  <Image
+                    src={heroImage}
+                    alt={heroPlan?.titre || rt("phoneImageAlt")}
+                    width={900}
+                    height={720}
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 55vw"
+                    className="h-[420px] w-full object-cover sm:h-[520px]"
+                  />
+                ) : (
+                  <div className="flex h-[420px] items-center justify-center bg-[var(--color-bg-card)] sm:h-[520px]">
+                    <Image
+                      src="/images/mascot.png"
+                      alt={rt("phoneImageAlt")}
+                      width={360}
+                      height={360}
+                      priority
+                      className="h-72 w-72 object-contain"
+                    />
+                  </div>
+                )}
+                <div className="absolute inset-x-0 bottom-0 bg-black/75 p-5 text-white sm:p-6">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
+                    {rt("phoneCategory")}
+                  </p>
+                  <h2 className="mt-2 text-xl font-bold sm:text-2xl">
+                    {heroPlan?.titre || rt("phoneFallbackTitle")}
+                  </h2>
+                  <p className="mt-1 text-sm text-white/75">
+                    {heroPlan?.ville || rt("phoneCity")}
+                  </p>
+                </div>
+              </LandingFloat>
             </motion.div>
           </div>
 
-          {/* Stats */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-            className="mx-auto mt-12 grid max-w-2xl grid-cols-2 gap-4 sm:grid-cols-4"
-          >
-            {stats.map((stat) => (
-              <div
-                key={stat.key}
-                className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]/50 px-4 py-4 text-center backdrop-blur-sm"
-              >
-                <p className="text-2xl font-bold text-[var(--color-primary)]">{stat.value}</p>
-                <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)]">
-                  {lt(`stats.${stat.key}`)}
-                </p>
-              </div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ═══ FEATURED PLANS ═══ */}
-      {featuredPlans.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-[var(--color-text-primary)]">
-              <Sparkles className="mr-2 inline h-5 w-5 text-[var(--color-primary)]" />
-              <span className="relative">
-                <svg
-                  width="219"
-                  height="24"
-                  viewBox="0 0 219 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="text-primary absolute inset-x-0 inset-y-5 -bottom-1 w-full"
-                >
-                  <path
-                    d="M0.5 2H218L21 12.5H182.5L48.5 21.5H151"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></path>
-                </svg>
-                <span className="relative">{t("featured")}</span>
-              </span>
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {featuredPlans.map((plan, i) => (
-              <div key={plan.id} className={i === 0 ? "sm:col-span-2 sm:row-span-2" : ""}>
-                <PlanCard plan={plan} />
-              </div>
-            ))}
+          <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-tertiary)]">
+              {rt("categoriesLabel")}
+            </p>
+            <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
           </div>
         </section>
-      )}
 
-      {/* ═══ FEATURES SECTION ═══ */}
-      <section
-        id="features"
-        className="border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/50 py-16"
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-2xl font-bold text-[var(--color-text-primary)] sm:text-3xl">
-              {lt("whyPlanoka")}
-            </h2>
-            <p className="mt-3 text-[var(--color-text-secondary)]">{lt("whyPlanokaDesc")}</p>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature, i) => {
-              const Icon = feature.icon;
-              return (
-                <motion.div
-                  key={feature.titleKey}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.05, duration: 0.3 }}
-                  className="group rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-6 transition-all hover:border-[var(--color-primary)]/30 hover:shadow-md"
-                >
-                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)] transition-colors group-hover:bg-[var(--color-primary)] group-hover:text-white">
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
-                    {lt(`features.${feature.titleKey}`)}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-tertiary)]">
-                    {lt(`features.${feature.descKey}`)}
-                  </p>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ PLANS GRID (Pinterest Masonry) ═══ */}
-      <section id="plans-grid" className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-[var(--color-text-primary)]">
-              {selectedCategory ? lt("filteredPlans") : t("latest")}
-            </h2>
-            <p className="mt-0.5 text-sm text-[var(--color-text-tertiary)]">
-              {lt("plansAvailable", { count: filteredPlans.length })}
-            </p>
-          </div>
-        </div>
-
-        <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
-
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredPlans.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} />
-          ))}
-        </div>
-
-        {filteredPlans.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-bg-surface)]">
-              <MapPin className="h-8 w-8 text-[var(--color-text-tertiary)]" />
-            </div>
-            <p className="text-[var(--color-text-secondary)]">{t("empty")}</p>
-          </div>
-        )}
-
-        {filteredPlans.length > 0 && (
-          <div className="mt-10 flex justify-center">
-            <Link href={`/${locale}/plans`}>
-              <Button variant="outline" size="lg" className="gap-2 rounded-full">
-                {t("loadMore")}
+        <section id="decouvrir" className="scroll-mt-24 py-16 sm:py-24">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <LandingReveal className="grid items-end gap-6 md:grid-cols-[1fr_auto]">
+              <div className="max-w-2xl">
+                <p className="text-sm font-semibold text-[var(--color-primary)]">
+                  {rt("discoverEyebrow")}
+                </p>
+                <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+                  {rt("discoverTitle")}{" "}
+                  <span className="text-[var(--color-primary)]">{rt("discoverHighlight")}</span>
+                </h2>
+                <p className="mt-4 leading-7 text-[var(--color-text-secondary)]">
+                  {rt("discoverDescription")}
+                </p>
+              </div>
+              <Link
+                href={`/${locale}/plans`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-[50%] border-b border-[var(--color-text-primary)] text-sm font-semibold text-[var(--color-text-primary)]"
+              >
+                {rt("viewAllPlans")}
                 <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-        )}
-      </section>
+              </Link>
+            </LandingReveal>
 
-      {/* ═══ DOWNLOAD SECTION ═══ */}
-      <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/50 py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center gap-8 lg:flex-row lg:justify-between">
-            <div className="max-w-lg text-center lg:text-left">
-              <h2 className="text-2xl font-bold text-[var(--color-text-primary)] sm:text-3xl">
-                <span className="relative">
-                  <svg
-                    width="219"
-                    height="24"
-                    viewBox="0 0 219 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="text-primary absolute inset-x-0 inset-y-9 -bottom-1 w-full"
-                  >
-                    <path
-                      d="M0.5 2H218L21 12.5H182.5L48.5 21.5H151"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></path>
-                  </svg>
-                  <span className="relative">{lt("downloadTitle")} </span>
-                </span>
-                {lt("downloadTitleEnd")}
-              </h2>
-              <p className="mt-7 text-[var(--color-text-secondary)]">{lt("downloadDesc")}</p>
-              <div className="mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
-                <a
-                  href="https://apps.apple.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 rounded-xl bg-[var(--color-text-primary)] px-5 py-3 text-white transition-all hover:opacity-90"
-                >
-                  <svg className="h-6 w-6 dark:text-black" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-                  </svg>
-                  <div className="text-left dark:text-black">
-                    <p className="text-[10px] opacity-80">{lt("downloadOn")}</p>
-                    <p className="text-sm font-semibold">{lt("appStore")}</p>
-                  </div>
-                </a>
-                <a
-                  href="https://play.google.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 rounded-xl bg-[var(--color-text-primary)] px-5 py-3 text-white transition-all hover:opacity-90"
-                >
-                  <svg className="h-6 w-6 dark:text-black" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.921V2.735a1 1 0 0 1 .609-.921zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.199l2.807 1.626a1 1 0 0 1 0 1.732l-2.807 1.626L15.206 12l2.492-2.492zM5.864 2.658L16.8 8.99l-2.302 2.302-8.634-8.634z" />
-                  </svg>
-                  <div className="text-left dark:text-black">
-                    <p className="text-[10px] opacity-80">{lt("availableOn")}</p>
-                    <p className="text-sm font-semibold">{lt("googlePlay")}</p>
-                  </div>
-                </a>
-              </div>
-            </div>
-            <div className="relative">
-              <div className="flex gap-4">
-                <div className="h-80 w-44 rounded-3xl border-4 border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-xl">
-                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[var(--color-primary-light)]">
-                    <Image
-                      src="/images/ios.png"
-                      alt="Download app"
-                      width={100}
-                      height={100}
-                      className="h-auto w-auto"
-                    />
-                  </div>
+            <LandingReveal id="plans-grid" className="mt-8 scroll-mt-24" delay={0.08}>
+              {filteredPlans.length > 0 ? (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredPlans.map((plan) => (
+                    <PlanCard key={plan.id} plan={plan} />
+                  ))}
                 </div>
-                <div className="mt-8 h-80 w-44 rounded-3xl border-4 border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-xl">
-                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[var(--color-primary-light)]">
-                    <Image
-                      src="/images/android.png"
-                      alt="Download app"
-                      width={100}
-                      height={100}
-                      className="h-auto w-auto"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ CTA SECTION ═══ */}
-      <section className="py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-3xl bg-[var(--color-primary)] px-8 py-12 text-center sm:px-16">
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/5 to-transparent" />
-            <h2 className="relative text-2xl font-bold text-white sm:text-3xl">
-              {isSignedIn ? lt("ctaTitleSignedIn") : lt("ctaTitle")}
-            </h2>
-            <p className="relative mx-auto mt-3 max-w-md text-white/80">
-              {isSignedIn ? lt("ctaDescSignedIn") : lt("ctaDesc")}
-            </p>
-            <div className="relative mt-6 flex flex-wrap justify-center gap-3">
-              {isSignedIn ? (
-                <>
-                  <Link href={`/${locale}/plans`}>
-                    <Button
-                      size="lg"
-                      className="rounded-full bg-white px-8 text-[var(--color-primary)] hover:bg-white/90"
-                    >
-                      {lt("explorePlans")}
-                      <ArrowUpRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Link href={`/${locale}/plans/new`}>
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="rounded-full border-white/30 px-8 text-white hover:bg-white/10"
-                    >
-                      {lt("sharePlan")}
-                    </Button>
-                  </Link>
-                </>
               ) : (
-                <>
-                  <Link href={`/${locale}/sign-up`}>
-                    <Button
-                      size="lg"
-                      className="rounded-full bg-white px-8 text-[var(--color-primary)] hover:bg-white/90"
-                    >
-                      {lt("getStarted")}
-                    </Button>
-                  </Link>
-                  <Link href={`/${locale}#features`}>
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="rounded-full border-white/30 px-8 text-white hover:bg-white/10"
-                    >
-                      {lt("learnMore")}
-                    </Button>
-                  </Link>
-                </>
+                <div className="border-y border-[var(--color-border)] py-14 text-center">
+                  <p className="font-semibold text-[var(--color-text-primary)]">
+                    {rt("noPlansTitle")}
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                    {rt("noPlansDescription")}
+                  </p>
+                </div>
               )}
+            </LandingReveal>
+          </div>
+        </section>
+
+        <section className="border-y border-[var(--color-border)] py-16 sm:py-24">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <LandingReveal className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+              <div>
+                <p className="text-sm font-semibold text-[var(--color-primary)]">
+                  {rt("features.aroundEyebrow")}
+                </p>
+                <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+                  {rt("features.aroundTitle")}{" "}
+                  <span className="text-[var(--color-primary)]">
+                    {rt("features.aroundHighlight")}
+                  </span>
+                </h2>
+                <p className="mt-4 leading-7 text-[var(--color-text-secondary)]">
+                  {rt("features.aroundDescription")}
+                </p>
+              </div>
+              <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
+                {[
+                  ["mapTitle", "mapDescription", "openMap", `/${locale}/search`],
+                  ["previewTitle", "previewDescription", "seePlans", `/${locale}/plans`],
+                  ["saveTitle", "saveDescription", "myFavorites", `/${locale}/profile/favorites`],
+                ].map(([title, description, link, href], index) => (
+                  <LandingFloat
+                    key={title}
+                    className="h-full"
+                    distance={3}
+                    duration={6.5 + index * 0.7}
+                    delay={index * 0.45}
+                  >
+                    <div className="h-full border-t border-[var(--color-border)] pt-5">
+                      <h3 className="text-xl font-bold text-[var(--color-text-primary)]">
+                        {rt(`features.${title}`)}
+                      </h3>
+                      <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">
+                        {rt(`features.${description}`)}
+                      </p>
+                      <Link
+                        href={href}
+                        className="mt-4 inline-flex items-center gap-2 rounded-[50%] text-sm font-semibold text-[var(--color-primary)]"
+                      >
+                        {rt(link)}
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </div>
+                  </LandingFloat>
+                ))}
+              </div>
+            </LandingReveal>
+          </div>
+        </section>
+
+        <section
+          id="pour-les-pros"
+          className="scroll-mt-24 bg-[var(--color-primary)] py-16 text-white sm:py-20"
+        >
+          <LandingReveal className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_auto] lg:items-end lg:px-8">
+            <div>
+              <p className="text-sm font-semibold text-white/75">{rt("prosEyebrow")}</p>
+              <h2 className="landing-display mt-3 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
+                {rt("prosTitle")}
+              </h2>
+              <p className="mt-4 max-w-2xl leading-7 text-white/85">
+                {rt("prosDescription")}
+              </p>
+            </div>
+            <Link
+              href={`/${locale}/plans/new`}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-white px-6 font-semibold text-white hover:bg-white hover:text-[var(--color-primary)]"
+            >
+              {rt("publishPlan")}
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </LandingReveal>
+        </section>
+
+        <section
+          id="comment-ca-marche"
+          className="scroll-mt-24 border-b border-[var(--color-border)] py-16 sm:py-24"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <p className="text-sm font-semibold text-[var(--color-primary)]">
+              {rt("stepsEyebrow")}
+            </p>
+            <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+              {rt("stepsTitle")}
+            </h2>
+            <LandingReveal className="mt-10 grid gap-8 md:grid-cols-3">
+              {["chooseCity", "discoverNearby", "goAndShare"].map((key, index) => (
+                <div key={key} className="border-t border-[var(--color-border)] pt-5">
+                  <span className="text-sm font-semibold text-[var(--color-primary)]">
+                    0{index + 1}
+                  </span>
+                  <h3 className="mt-3 text-xl font-bold text-[var(--color-text-primary)]">
+                    {rt(`steps.${key}`)}
+                  </h3>
+                </div>
+              ))}
+            </LandingReveal>
+          </div>
+        </section>
+
+        <PwaInstallSection />
+
+        <section id="faq" className="scroll-mt-24 py-16 sm:py-24">
+          <div className="mx-auto max-w-3xl px-4 sm:px-6">
+            <p className="text-sm font-semibold text-[var(--color-primary)]">
+              {rt("faqEyebrow")}
+            </p>
+            <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+              {rt("faqTitle")}{" "}
+              <span className="text-[var(--color-primary)]">{rt("faqHighlight")}</span>
+            </h2>
+            <div className="mt-8 border-t border-[var(--color-border)]">
+              {faqItems.map((item, index) => (
+                <details
+                  key={item}
+                  open={index === 0}
+                  className="group border-b border-[var(--color-border)] py-5"
+                >
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-left font-semibold text-[var(--color-text-primary)] marker:hidden">
+                    {rt(`faq.items.${item}.question`)}
+                    <ChevronDown className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="max-w-2xl pt-3 text-sm leading-7 text-[var(--color-text-secondary)]">
+                    {rt(`faq.items.${item}.answer`)}
+                  </p>
+                </details>
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ═══ REVIEWS CAROUSEL ═══ */}
-      <ReviewsCarousel />
+        <section className="border-t border-[var(--color-border)] py-16 sm:py-20">
+          <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
+            <h2 className="landing-display text-balance text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+              {rt("finalTitle")}{" "}
+              <span className="text-[var(--color-primary)]">{rt("finalHighlight")}</span>
+            </h2>
+            <p className="mt-4 text-[var(--color-text-secondary)]">{rt("finalDescription")}</p>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href={openAppHref}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-6 font-semibold text-white"
+              >
+                {rt("openPlanoka")}
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="#installer"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-6 font-semibold text-[var(--color-text-primary)]"
+              >
+                {rt("installApp")}
+                <ArrowDown className="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-[var(--color-border)] pb-24 pt-10 md:pb-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-8 md:grid-cols-[1fr_auto]">
+            <div className="max-w-md">
+              <Image
+                src="/icons/logo.png"
+                alt="Planoka"
+                width={128}
+                height={40}
+                className="h-8 w-auto"
+              />
+              <p className="mt-4 text-sm leading-6 text-[var(--color-text-secondary)]">
+                {rt("footerDescription")}
+              </p>
+              <a
+                href="mailto:bonjour@planoka.cm"
+                className="mt-3 inline-block text-sm font-semibold text-[var(--color-primary)]"
+              >
+                bonjour@planoka.cm
+              </a>
+            </div>
+            <nav aria-label={rt("footerLinksLabel")} className="flex flex-wrap gap-x-6 gap-y-3">
+              <a href="#decouvrir" className="text-sm text-[var(--color-text-secondary)]">
+                {rt("navigation.discover")}
+              </a>
+              <a href="#pour-les-pros" className="text-sm text-[var(--color-text-secondary)]">
+                {rt("navigation.forPros")}
+              </a>
+              <a href="#faq" className="text-sm text-[var(--color-text-secondary)]">
+                {rt("navigation.faq")}
+              </a>
+              <Link href={`/${locale}/privacy`} className="text-sm text-[var(--color-text-secondary)]">
+                {rt("privacy")}
+              </Link>
+              <Link href={`/${locale}/terms`} className="text-sm text-[var(--color-text-secondary)]">
+                {rt("terms")}
+              </Link>
+            </nav>
+          </div>
+          <p className="mt-8 border-t border-[var(--color-border)] pt-5 text-xs text-[var(--color-text-tertiary)]">
+            © 2026 Planoka. {rt("copyright")}
+          </p>
+        </div>
+      </footer>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:hidden">
+        <div className="mx-auto flex max-w-lg gap-2">
+          <Link
+            href={openAppHref}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+          >
+            {rt("openPlanoka")}
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+          <a
+            href="#installer"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-4 text-sm font-semibold text-[var(--color-text-primary)]"
+          >
+            {rt("installShort")}
+            <ArrowDown className="h-4 w-4" />
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

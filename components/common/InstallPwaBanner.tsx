@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Download, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PWA_INSTALL_EVENT } from "@/lib/pwa-install";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -18,6 +19,26 @@ export function InstallPwaBanner() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
+  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
+
+  const handleInstallClick = useCallback(async () => {
+    const prompt = deferredPromptRef.current;
+    if (!prompt) return;
+
+    deferredPromptRef.current = null;
+    setDeferredPrompt(null);
+
+    try {
+      await prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      if (outcome === "accepted") {
+        setShowBanner(false);
+        localStorage.setItem(DISMISS_KEY, "true");
+      }
+    } catch (error) {
+      console.error("[PWA] Install prompt failed:", error);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -27,13 +48,13 @@ export function InstallPwaBanner() {
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (isStandalone) return;
 
-    if (localStorage.getItem(DISMISS_KEY) === "true") return;
+    const wasDismissed = localStorage.getItem(DISMISS_KEY) === "true";
 
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
     let iosTimer: ReturnType<typeof setTimeout> | undefined;
 
-    if (isIosDevice) {
+    if (isIosDevice && !wasDismissed) {
       iosTimer = setTimeout(() => {
         setIsIos(true);
         setShowBanner(true);
@@ -42,28 +63,33 @@ export function InstallPwaBanner() {
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setShowBanner(true);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      deferredPromptRef.current = promptEvent;
+      setDeferredPrompt(promptEvent);
+      if (!wasDismissed) setShowBanner(true);
+    };
+
+    const handleInstallRequest = () => {
+      void handleInstallClick();
+    };
+    const handleAppInstalled = () => {
+      deferredPromptRef.current = null;
+      setDeferredPrompt(null);
+      setShowBanner(false);
+      localStorage.setItem(DISMISS_KEY, "true");
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener(PWA_INSTALL_EVENT, handleInstallRequest);
+    window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
       if (iosTimer) clearTimeout(iosTimer);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener(PWA_INSTALL_EVENT, handleInstallRequest);
+      window.removeEventListener("appinstalled", handleAppInstalled);
     };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") {
-      setShowBanner(false);
-      localStorage.setItem(DISMISS_KEY, "true");
-    }
-    setDeferredPrompt(null);
-  };
+  }, [handleInstallClick]);
 
   const handleDismiss = () => {
     setShowBanner(false);
