@@ -3,7 +3,6 @@
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
-import { Footer } from "./Footer";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
 import { NavigationProgressBar } from "@/components/common/NavigationProgressBar";
@@ -42,6 +41,17 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
     );
   }
 
+  if (isHome) {
+    return (
+      <>
+        <Suspense fallback={null}>
+          <NavigationProgressBar />
+        </Suspense>
+        {children}
+      </>
+    );
+  }
+
   return (
     <>
       <Suspense fallback={null}>
@@ -55,7 +65,7 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
       >
         {children}
       </main>
-      {!hideFooter && (isHome ? <Footer /> : <FooterMinimal />)}
+      {!hideFooter && <FooterMinimal />}
       {!hideTabBar && <TabBarMobile />}
     </>
   );

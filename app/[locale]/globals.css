@@ -180,6 +180,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  .landing-display {
+    font-family: var(--font-outfit), sans-serif;
+  }
   body {
     @apply bg-background text-foreground;
   }
@@ -207,6 +211,10 @@ body {
     sans-serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 /* Évite le zoom automatique iOS Safari/PWA sur focus d'un champ texte */
 @media (max-width: 767px) {
   input,
@@ -217,6 +225,10 @@ body {
 }
 /* Respect des préférences animations */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -229,6 +241,11 @@ body {
 *:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.landing-search-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 input:focus:not(:focus-visible),
