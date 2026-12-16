@@ -207,7 +207,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
 
   const optimizedVideoSrc = getCloudinaryVideoUrl(plan.video_url);
   const optimizedImageSrc = getCloudinaryImageUrl(plan.image_url, 720);
-  const videoPoster = optimizedImageSrc ?? getCloudinaryVideoPoster(plan.video_url);
+  const videoPoster =
+    optimizedImageSrc ??
+    getCloudinaryVideoPoster(plan.video_url) ??
+    "/images/mascotte-introuvable.png";
   const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 80, "fill");
 
   return (

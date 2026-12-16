@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useAuth } from "@clerk/nextjs";
 import { Home, Compass, Clapperboard, Heart, User, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { handleHomeIconClick } from "@/lib/home-navigation";
 
 const tabs = [
   { key: "home", href: "/plans", icon: Home },
@@ -19,6 +21,8 @@ const tabs = [
 export function TabBarMobile() {
   const pathname = usePathname();
   const locale = useLocale();
+  const { isSignedIn } = useAuth();
+  const homeDestination = isSignedIn ? `/${locale}/plans` : `/${locale}`;
   const t = useTranslations("nav");
   const [pendingTab, setPendingTab] = useState<{ from: string; key: string } | null>(null);
   const activePendingKey = pendingTab && pendingTab.from === pathname ? pendingTab.key : null;
@@ -33,12 +37,7 @@ export function TabBarMobile() {
         let isCurrentPath = false;
 
         if (tab.key === "home") {
-          // Accueil → /plans
-          isCurrentPath =
-            pathname === `/${locale}/plans` ||
-            pathname === `/${locale}/plans/` ||
-            pathname === `/${locale}` ||
-            pathname === `/${locale}/`;
+          isCurrentPath = pathname === homeDestination || pathname === `${homeDestination}/`;
         } else if (tab.key === "explore") {
           isCurrentPath =
             pathname.startsWith(`/${locale}/search`) &&
@@ -79,9 +78,12 @@ export function TabBarMobile() {
         return (
           <Link
             key={tab.key}
-            href={`/${locale}${tab.href}`}
+            href={tab.key === "home" ? homeDestination : `/${locale}${tab.href}`}
             prefetch={true}
-            onClick={() => {
+            onClick={(event) => {
+              if (tab.key === "home") {
+                handleHomeIconClick(event, isCurrentPath);
+              }
               if (!isCurrentPath) {
                 setPendingTab({ from: pathname, key: tab.key });
               }

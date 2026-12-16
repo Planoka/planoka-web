@@ -18,6 +18,7 @@ import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/ne
 import { Button } from "@/components/ui/button";
 import { getClerkPaths } from "@/lib/clerk-paths";
 import { cn } from "@/lib/utils";
+import { handleHomeIconClick } from "@/lib/home-navigation";
 import { useStore } from "@/store/useStore";
 import { useEffect, useState } from "react";
 
@@ -202,7 +203,10 @@ export function Navbar() {
                 key={link.key}
                 href={href}
                 prefetch
-                onClick={() => {
+                onClick={(event) => {
+                  if (link.key === "home") {
+                    handleHomeIconClick(event, isCurrentPath);
+                  }
                   if (!isCurrentPath) setPendingNav({ from: pathname, href });
                 }}
                 aria-current={isActive ? "page" : undefined}

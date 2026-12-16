@@ -11,9 +11,11 @@ import {
 } from "../lib/media-builder.ts";
 import {
   extractPlansArray,
+  mapPlanMedia,
   normalizePlan,
   normalizeReelsFeedResponse,
 } from "../lib/api-adapters.ts";
+import { getPlayableVideoSource } from "../lib/utils.ts";
 
 describe("Feed Session & Headers", () => {
   it("génère un UUID v4 valide et extrait X-Feed-Session-Id", () => {
@@ -121,6 +123,41 @@ describe("Adaptateurs API ({ success, data, timestamp })", () => {
       description: "Description legacy",
       ville: "Yaoundé",
       images: ["https://cdn.test/legacy.jpg"],
+    });
+
+    it("mappe media[] une seule fois et préfère la source vidéo originale au HLS", () => {
+      const rawVideo = {
+        type: "VIDEO",
+        position: 0,
+        url: "https://res.cloudinary.com/demo/video/upload/v1/plan.mp4",
+        streamUrl: "https://res.cloudinary.com/demo/video/upload/v1/plan.m3u8",
+        posterUrl: "https://res.cloudinary.com/demo/video/upload/v1/plan.jpg",
+        processingStatus: "READY",
+      };
+      const media = mapPlanMedia([rawVideo]);
+      const plan = normalizePlan({ id: "video-plan", media: [rawVideo], reelFormat: "VIDEO" });
+
+      assert.equal(media?.[0].type, "VIDEO");
+      assert.equal(plan.video_url, rawVideo.url);
+      assert.equal(plan.media?.[0].streamUrl, rawVideo.streamUrl);
+      assert.equal(
+        getPlayableVideoSource(media?.[0]),
+        "https://res.cloudinary.com/demo/video/upload/f_mp4,q_auto,vc_h264,w_720,c_limit/v1/plan.mp4"
+      );
+    });
+
+    it("ne transmet jamais un HLS non pris en charge au lecteur vidéo natif", () => {
+      assert.equal(
+        getPlayableVideoSource({
+          url: "https://cdn.test/reel.m3u8",
+          streamUrl: "https://cdn.test/reel.mp4",
+        }),
+        "https://cdn.test/reel.mp4"
+      );
+      assert.equal(
+        getPlayableVideoSource({ url: "https://cdn.test/reel.m3u8" }),
+        undefined
+      );
     });
     assert.equal(legacy.image_url, "https://cdn.test/legacy.jpg");
     assert.equal(legacy.media_type, "image");

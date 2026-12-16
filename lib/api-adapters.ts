@@ -98,7 +98,7 @@ function normalizeProcessingStatus(val: unknown): VideoProcessingStatus | undefi
   return undefined;
 }
 
-function normalizePlanMediaArray(rawMedia: unknown): PlanMediaItem[] | undefined {
+export function mapPlanMedia(rawMedia: unknown): PlanMediaItem[] | undefined {
   if (!Array.isArray(rawMedia) || rawMedia.length === 0) return undefined;
   const items: PlanMediaItem[] = [];
   rawMedia.forEach((entry, idx) => {
@@ -148,7 +148,7 @@ export function normalizePlan(raw: unknown): Plan {
   const rawAuthor = p.user ?? p.author ?? null;
   const author = rawAuthor ? normalizeUser(rawAuthor) : undefined;
 
-  const normalizedMedia = normalizePlanMediaArray(p.media);
+  const normalizedMedia = mapPlanMedia(p.media);
   const mediaPhotos = normalizedMedia?.filter((m) => m.type === "PHOTO").map((m) => m.url) ?? [];
   const mediaVideo = normalizedMedia?.find((m) => m.type === "VIDEO");
 
@@ -173,8 +173,7 @@ export function normalizePlan(raw: unknown): Plan {
           ? [fallbackImage]
           : undefined;
   const imageUrl = (images?.[0] ?? fallbackImage ?? null) as string | null;
-  const videoUrl = (mediaVideo?.streamUrl ??
-    mediaVideo?.url ??
+  const videoUrl = (mediaVideo?.url ??
     p.videoUrl ??
     p.video_url ??
     null) as string | null;
@@ -236,25 +235,17 @@ export function normalizePlan(raw: unknown): Plan {
 /** Normalise un item Reel renvoyé par GET /api/reels/feed */
 export function normalizeReelItem(raw: unknown): ReelItem {
   const r = (raw ?? {}) as RawRecord;
-  const rawMedia = Array.isArray(r.media) ? r.media : [];
-  const media: ReelMediaItem[] = rawMedia
-    .map((m): ReelMediaItem | null => {
-      if (!m || typeof m !== "object") return null;
-      const item = m as RawRecord;
-      const url = String(item.url ?? "").trim();
-      if (!url) return null;
-      const type = String(item.type ?? "").toUpperCase() === "VIDEO" ? "VIDEO" : "PHOTO";
-      return {
-        url,
-        type,
-        width: typeof item.width === "number" ? item.width : undefined,
-        height: typeof item.height === "number" ? item.height : undefined,
-        posterUrl: typeof item.posterUrl === "string" ? item.posterUrl : undefined,
-        streamUrl: typeof item.streamUrl === "string" ? item.streamUrl : undefined,
-        durationMs: typeof item.durationMs === "number" ? item.durationMs : undefined,
-      };
+  const media: ReelMediaItem[] = (mapPlanMedia(r.media) ?? []).map(
+    ({ url, type, width, height, posterUrl, streamUrl, durationMs }) => ({
+      url,
+      type,
+      width,
+      height,
+      posterUrl,
+      streamUrl,
+      durationMs,
     })
-    .filter((m): m is ReelMediaItem => m !== null);
+  );
 
   const rawCategories = Array.isArray(r.categories) ? r.categories : [];
   const categories = rawCategories

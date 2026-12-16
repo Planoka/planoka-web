@@ -30,11 +30,11 @@ import {
   cn,
   getCloudinaryImageUrl,
   getCloudinaryVideoPoster,
-  getCloudinaryVideoUrl,
+  getPlayableVideoSource,
 } from "@/lib/utils";
 import { getApiErrorMessage, IS_MOCK_MODE, plansApi } from "@/lib/api";
 import { DEFAULT_PHOTO_SLIDE_DURATION_MS } from "@/lib/constants";
-import { getOrCreateFeedSessionId } from "@/lib/feed-session";
+import { getOrCreateReelsSessionId } from "@/lib/feed-session";
 import { reelsTracker } from "@/lib/reels-tracker";
 import { useCategories } from "@/hooks/useCategories";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
@@ -47,6 +47,7 @@ interface DiscoverFeedProps {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
+  onNewSession: () => void;
   onBack: () => void;
 }
 
@@ -59,7 +60,7 @@ function reelToCommentPlan(item: ReelItem): Plan {
     description: "",
     ville: item.ville,
     image_url: item.media[0]?.posterUrl ?? item.media[0]?.url ?? null,
-    video_url: item.reelFormat === "VIDEO" ? (item.media[0]?.streamUrl ?? item.media[0]?.url ?? null) : null,
+    video_url: item.reelFormat === "VIDEO" ? (item.media.find((media) => media.type === "VIDEO")?.url ?? null) : null,
     media_type: item.reelFormat === "VIDEO" ? "video" : "image",
     boosts_count: item.counters.boosts,
     comments_count: item.counters.comments,
@@ -79,6 +80,7 @@ export function DiscoverFeed({
   hasMore = false,
   isLoadingMore = false,
   onLoadMore,
+  onNewSession,
   onBack,
 }: DiscoverFeedProps) {
   const t = useTranslations("explore");
@@ -99,6 +101,13 @@ export function DiscoverFeed({
   const [heartBurstPlanId, setHeartBurstPlanId] = useState<string | null>(null);
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
   const [pageVisible, setPageVisible] = useState(true);
+  const playVideo = useCallback((video: HTMLVideoElement, planId: string) => {
+    void video.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setVideoLoading(false);
+      setVideoErrorPlanId(planId);
+    });
+  }, []);
   const motionLevel = useMotionLevel();
   const prefersReducedMotion = motionLevel === "off";
 
@@ -142,7 +151,7 @@ export function DiscoverFeed({
   useEffect(() => {
     if (!currentReel) return;
     activeStartMsRef.current = Date.now();
-    const sessionId = getOrCreateFeedSessionId();
+    const sessionId = getOrCreateReelsSessionId();
 
     if (!impressedRef.current.has(currentReel.planId)) {
       impressedRef.current.add(currentReel.planId);
@@ -176,7 +185,7 @@ export function DiscoverFeed({
     );
     const activeMedia = currentReel.media[currentSlideIdx];
     const slideDuration = activeMedia?.durationMs ?? DEFAULT_PHOTO_SLIDE_DURATION_MS;
-    const sessionId = getOrCreateFeedSessionId();
+    const sessionId = getOrCreateReelsSessionId();
 
     const timer = setTimeout(() => {
       const nextIdx = currentSlideIdx + 1;
@@ -223,9 +232,9 @@ export function DiscoverFeed({
     if (!pageVisible || paused) {
       video.pause();
     } else if (currentReel?.reelFormat === "VIDEO") {
-      void video.play().catch(() => {});
+      playVideo(video, currentReel.planId);
     }
-  }, [currentReel, pageVisible, paused]);
+  }, [currentReel, pageVisible, paused, playVideo]);
 
   const emitSkipIfApplicable = useCallback(
     (fromIndex: number, toIndex: number) => {
@@ -250,7 +259,7 @@ export function DiscoverFeed({
       reelsTracker.track({
         planId: skippedItem.planId,
         type: "SKIP",
-        sessionId: getOrCreateFeedSessionId(),
+        sessionId: getOrCreateReelsSessionId(),
         watchMs: Date.now() - activeStartMsRef.current,
         durationMs,
         mediaIndex: slideByPlan[skippedItem.planId] ?? 0,
@@ -299,7 +308,7 @@ export function DiscoverFeed({
       const next = (cur + delta + reel.media.length) % reel.media.length;
       setSlideByPlan((prev) => ({ ...prev, [reel.planId]: next }));
 
-      const sessionId = getOrCreateFeedSessionId();
+      const sessionId = getOrCreateReelsSessionId();
       reelsTracker.track({
         planId: reel.planId,
         type: "SLIDE_ADVANCE",
@@ -345,7 +354,7 @@ export function DiscoverFeed({
         e.preventDefault();
         if (currentReel?.reelFormat === "VIDEO" && activeVideoRef.current) {
           if (activeVideoRef.current.paused) {
-            activeVideoRef.current.play().catch(() => {});
+            playVideo(activeVideoRef.current, currentReel.planId);
             setPaused(false);
           } else {
             activeVideoRef.current.pause();
@@ -361,7 +370,7 @@ export function DiscoverFeed({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changePhotoSlide, commentsPlan, currentIndex, currentReel, scrollToReelIndex]);
+  }, [changePhotoSlide, commentsPlan, currentIndex, currentReel, playVideo, scrollToReelIndex]);
 
   const getEffectiveState = useCallback(
     (item: ReelItem) => {
@@ -405,7 +414,7 @@ export function DiscoverFeed({
           reelsTracker.track({
             planId: item.planId,
             type: "BOOST",
-            sessionId: getOrCreateFeedSessionId(),
+            sessionId: getOrCreateReelsSessionId(),
             source: item.source,
           });
         }
@@ -450,7 +459,7 @@ export function DiscoverFeed({
           reelsTracker.track({
             planId: item.planId,
             type: "FAVORITE",
-            sessionId: getOrCreateFeedSessionId(),
+            sessionId: getOrCreateReelsSessionId(),
             source: item.source,
           });
         }
@@ -480,7 +489,7 @@ export function DiscoverFeed({
           reelsTracker.track({
             planId: item.planId,
             type: "SHARE",
-            sessionId: getOrCreateFeedSessionId(),
+            sessionId: getOrCreateReelsSessionId(),
             source: item.source,
           });
         } catch (err) {
@@ -541,7 +550,7 @@ export function DiscoverFeed({
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
       singleTapTimerRef.current = setTimeout(() => {
         if (videoEl.paused) {
-          videoEl.play().catch(() => {});
+          playVideo(videoEl, item.planId);
           setPaused(false);
         } else {
           videoEl.pause();
@@ -561,13 +570,22 @@ export function DiscoverFeed({
         <p className="text-center text-sm text-[var(--color-text-tertiary)]">
           {t("noMorePlansDesc")}
         </p>
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-4 cursor-pointer rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-bold text-white"
-        >
-          {t("backToMap")}
-        </button>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={onNewSession}
+            className="cursor-pointer rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-bold text-white"
+          >
+            {t("retry")}
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="cursor-pointer rounded-xl border border-[var(--color-border)] px-6 py-3 text-sm font-bold text-[var(--color-text-primary)]"
+          >
+            {t("backToMap")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -654,12 +672,15 @@ export function DiscoverFeed({
           const isCurrent = index === currentIndex;
           const isVisible = Math.abs(index - currentIndex) <= 1;
 
-          const primaryVideo = item.reelFormat === "VIDEO" ? item.media[0] : undefined;
-          const videoSrc = primaryVideo
-            ? primaryVideo.streamUrl || getCloudinaryVideoUrl(primaryVideo.url) || primaryVideo.url
-            : undefined;
+          const primaryVideo =
+            item.reelFormat === "VIDEO"
+              ? item.media.find((media) => media.type === "VIDEO")
+              : undefined;
+          const videoSrc = primaryVideo ? getPlayableVideoSource(primaryVideo) : undefined;
           const videoPoster = primaryVideo
-            ? primaryVideo.posterUrl || getCloudinaryVideoPoster(primaryVideo.url)
+            ? primaryVideo.posterUrl ||
+              getCloudinaryVideoPoster(primaryVideo.url) ||
+              "/images/mascotte-introuvable.png"
             : undefined;
 
           const activePhotoIdx = Math.min(
@@ -755,7 +776,7 @@ export function DiscoverFeed({
                             reelsTracker.track({
                               planId: item.planId,
                               type: "VIEW",
-                              sessionId: getOrCreateFeedSessionId(),
+                              sessionId: getOrCreateReelsSessionId(),
                               durationMs: primaryVideo?.durationMs,
                               source: item.source,
                             });
@@ -772,7 +793,7 @@ export function DiscoverFeed({
                             reelsTracker.track({
                               planId: item.planId,
                               type: "COMPLETE",
-                              sessionId: getOrCreateFeedSessionId(),
+                              sessionId: getOrCreateReelsSessionId(),
                               watchMs: durationMs ?? Date.now() - activeStartMsRef.current,
                               durationMs,
                               source: item.source,
@@ -781,7 +802,7 @@ export function DiscoverFeed({
                             reelsTracker.track({
                               planId: item.planId,
                               type: "REPLAY",
-                              sessionId: getOrCreateFeedSessionId(),
+                              sessionId: getOrCreateReelsSessionId(),
                               durationMs,
                               source: item.source,
                             });
@@ -789,7 +810,7 @@ export function DiscoverFeed({
 
                           if (videoEl) {
                             videoEl.currentTime = 0;
-                            videoEl.play().catch(() => {});
+                            playVideo(videoEl, item.planId);
                           }
                         }}
                         onError={() => {
@@ -802,31 +823,31 @@ export function DiscoverFeed({
                       />
                     ) : null}
 
-                    {isCurrent && videoLoading && videoErrorPlanId !== item.planId && (
+                    {isCurrent && videoSrc && videoLoading && videoErrorPlanId !== item.planId && (
                       <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                         <Loader2 className="h-10 w-10 animate-spin text-white/80" />
                       </div>
                     )}
 
-                    {isCurrent && videoErrorPlanId === item.planId && (
+                    {isCurrent && (!videoSrc || videoErrorPlanId === item.planId) && (
                       <div
                         onClick={(e) => e.stopPropagation()}
                         className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/75 px-6 text-center text-white"
                       >
                         <AlertCircle className="h-9 w-9 text-red-400" />
                         <p className="text-sm font-medium text-white/85">
-                          {locale === "en"
-                            ? "Unable to play this video."
-                            : "Impossible de lire cette vidéo."}
+                          {t("videoPlaybackFailed")}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => setVideoErrorPlanId(null)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white"
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                          {locale === "en" ? "Retry" : "Réessayer"}
-                        </button>
+                        {videoSrc && (
+                          <button
+                            type="button"
+                            onClick={() => setVideoErrorPlanId(null)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            {t("retry")}
+                          </button>
+                        )}
                       </div>
                     )}
                   </>
@@ -1078,7 +1099,7 @@ export function DiscoverFeed({
                       reelsTracker.track({
                         planId: item.planId,
                         type: "PLAN_CLICK",
-                        sessionId: getOrCreateFeedSessionId(),
+                        sessionId: getOrCreateReelsSessionId(),
                         mediaIndex: activePhotoIdx,
                         source: item.source,
                       });

@@ -6,22 +6,18 @@ let activeVideoEl: HTMLVideoElement | null = null;
 
 export function requestFeedVideoPlay(video: HTMLVideoElement): void {
   if (activeVideoEl && activeVideoEl !== video) {
-    try {
-      activeVideoEl.pause();
-    } catch {
-      // Ignorer erreur navigateur
-    }
+    activeVideoEl.pause();
   }
   activeVideoEl = video;
-  video.play().catch(() => {});
+  void video.play().catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === "AbortError") return;
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    console.error("Feed video playback failed", errorName);
+  });
 }
 
 export function releaseFeedVideoPlay(video: HTMLVideoElement): void {
-  try {
-    video.pause();
-  } catch {
-    // Ignorer erreur navigateur
-  }
+  video.pause();
   if (activeVideoEl === video) {
     activeVideoEl = null;
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -18,7 +18,6 @@ import {
   Plus,
   Heart,
   MapPin,
-  RefreshCw,
 } from "lucide-react";
 import { CategoryStoriesBar } from "@/components/feed/CategoryStoriesBar";
 import { InstagramPlanPost } from "@/components/plans/InstagramPlanPost";
@@ -30,6 +29,7 @@ import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { getApiErrorMessage } from "@/lib/api";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
+import { FEED_REFRESH_EVENT } from "@/lib/home-navigation";
 import type { Plan } from "@/types";
 import { dur, ease, spring, stagger, useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
@@ -64,8 +64,12 @@ function PlansPageContent() {
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
   const [animateFirstBatch, setAnimateFirstBatch] = useState(false);
   const [sortTransition, setSortTransition] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const [refreshAnnouncement, setRefreshAnnouncement] = useState("");
   const sortTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const motionLevel = useMotionLevel();
   const { ref: reelsCardRef, isVisible: isReelsCardVisible } =
     useMotionVisibility<HTMLSpanElement>();
@@ -88,7 +92,6 @@ function PlansPageContent() {
   const {
     plans,
     isLoading,
-    isFetching,
     isFetchingNextPage,
     isError,
     error,
@@ -155,6 +158,98 @@ function PlansPageContent() {
     setSortBy(sort);
   };
 
+  const refreshWithFeedback = useCallback(async () => {
+    setIsPullRefreshing(true);
+    setRefreshAnnouncement("");
+    try {
+      const refreshed = await refreshFeed();
+      setRefreshAnnouncement(t(refreshed ? "refreshed" : "refreshFailed"));
+    } catch (error) {
+      console.error("Feed refresh failed", error);
+      setRefreshAnnouncement(t("refreshFailed"));
+    } finally {
+      setIsPullRefreshing(false);
+      setPullDistance(0);
+    }
+  }, [refreshFeed, t]);
+
+  useEffect(() => {
+    const handleRefreshRequest = () => {
+      if (window.scrollY <= 0) void refreshWithFeedback();
+      else {
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      }
+    };
+    window.addEventListener(FEED_REFRESH_EVENT, handleRefreshRequest);
+    return () => window.removeEventListener(FEED_REFRESH_EVENT, handleRefreshRequest);
+  }, [refreshWithFeedback]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousValue = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = "contain";
+    return () => {
+      root.style.overscrollBehaviorY = previousValue;
+    };
+  }, []);
+
+  const handlePullTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (
+      isPullRefreshing ||
+      commentsPlan ||
+      document.querySelector("[role='dialog'],[data-radix-dialog-content]") ||
+      window.scrollY > 0
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(
+        "input,textarea,select,button,a,[role='dialog'],[data-radix-dialog-content],[data-pull-refresh-ignore]"
+      )
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+
+  const handlePullTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    const touch = event.touches[0];
+    if (!start || !touch || window.scrollY > 0) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (deltaY <= 0 || Math.abs(deltaX) > Math.abs(deltaY)) {
+      setPullDistance(0);
+      return;
+    }
+    if (deltaY < 8) return;
+    if (event.cancelable) event.preventDefault();
+    setPullDistance(Math.min(96, deltaY * 0.55));
+  };
+
+  const handlePullTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    const touch = event.changedTouches[0];
+    const deltaY = start && touch ? touch.clientY - start.y : 0;
+    const deltaX = start && touch ? touch.clientX - start.x : 0;
+    const shouldRefresh = Boolean(start && touch) && deltaY > 64 && Math.abs(deltaX) < deltaY;
+    touchStartRef.current = null;
+    setPullDistance(0);
+    if (shouldRefresh && !isPullRefreshing) void refreshWithFeedback();
+  };
+
+  const handlePullTouchCancel = () => {
+    touchStartRef.current = null;
+    setPullDistance(0);
+  };
+
   useEffect(() => () => {
     if (sortTimerRef.current) clearTimeout(sortTimerRef.current);
   }, []);
@@ -177,12 +272,41 @@ function PlansPageContent() {
   }, [fetchNextPage, hasNextPage, isFetchingNextPage, isSearching]);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-page)] pt-4 pb-10 sm:pt-6">
+    <div
+      className="min-h-screen overscroll-y-contain bg-[var(--color-bg-page)] pt-4 pb-10 sm:pt-6"
+      onTouchStart={handlePullTouchStart}
+      onTouchMove={handlePullTouchMove}
+      onTouchEnd={handlePullTouchEnd}
+      onTouchCancel={handlePullTouchCancel}
+      aria-busy={isPullRefreshing}
+    >
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {refreshAnnouncement}
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-1/2 z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-card)] shadow-lg transition-opacity motion-reduce:transition-none"
+        style={{
+          top: "calc(env(safe-area-inset-top) + 3.5rem)",
+          opacity: pullDistance > 0 || isPullRefreshing ? 1 : 0,
+          transform: `translate(-50%, ${isPullRefreshing ? 12 : pullDistance}px)`,
+        }}
+      >
+        <Loader2
+          className={cn(
+            "h-5 w-5 text-[var(--color-primary)]",
+            isPullRefreshing && motionLevel !== "off" && "animate-spin"
+          )}
+        />
+      </div>
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 px-3 sm:px-6 lg:grid-cols-[minmax(0,600px)_320px] lg:justify-center lg:px-8">
         {/* ═══ MAIN INSTAGRAM-STYLE FEED COLUMN ═══ */}
         <div className="min-w-0">
           {/* Stories / Categories Bar */}
-          <div className="mb-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-3 shadow-xs">
+          <div
+            data-pull-refresh-ignore
+            className="mb-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-3 shadow-xs"
+          >
             <CategoryStoriesBar selected={selectedCategory} onSelect={handleCategoryChange} />
           </div>
 
@@ -247,19 +371,6 @@ function PlansPageContent() {
                   <span className="relative z-10 hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => refreshFeed()}
-                disabled={isFetching && !isFetchingNextPage}
-                aria-label={locale === "en" ? "Refresh feed" : "Actualiser le fil"}
-                title={locale === "en" ? "Refresh feed" : "Actualiser le fil"}
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition-all hover:text-[var(--color-primary)] active:scale-90 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={cn("h-4 w-4", isFetching && !isFetchingNextPage && "animate-spin")}
-                />
-              </button>
             </div>
           </div>
 

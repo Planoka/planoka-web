@@ -667,7 +667,11 @@ function PlanDetailContent() {
             >
               <video
                 src={getCloudinaryVideoUrl(plan.video_url)}
-                poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
+                poster={
+                  plan.image_url ??
+                  getCloudinaryVideoPoster(plan.video_url) ??
+                  "/images/mascotte-introuvable.png"
+                }
                 controls
                 playsInline
                 autoPlay

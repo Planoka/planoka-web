@@ -1,8 +1,10 @@
 const FEED_SESSION_STORAGE_KEY = "planoka_feed_session_id";
+const REELS_SESSION_STORAGE_KEY = "planoka_reels_session_id";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 let memorySessionId: string | null = null;
+let memoryReelsSessionId: string | null = null;
 
 export function isValidUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_REGEX.test(value.trim());
@@ -53,6 +55,43 @@ export function setFeedSessionId(sessionId: string): void {
 export function resetFeedSessionId(): string {
   const next = generateUuid();
   setFeedSessionId(next);
+  return next;
+}
+
+export function getOrCreateReelsSessionId(): string {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = window.sessionStorage.getItem(REELS_SESSION_STORAGE_KEY);
+      if (isValidUuid(stored)) {
+        memoryReelsSessionId = stored;
+        return stored;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  if (isValidUuid(memoryReelsSessionId)) return memoryReelsSessionId;
+
+  const created = generateUuid();
+  setReelsSessionId(created);
+  return created;
+}
+
+export function setReelsSessionId(sessionId: string): void {
+  if (!isValidUuid(sessionId)) return;
+  memoryReelsSessionId = sessionId;
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(REELS_SESSION_STORAGE_KEY, sessionId);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+}
+
+export function resetReelsSessionId(): string {
+  const next = generateUuid();
+  setReelsSessionId(next);
   return next;
 }
 

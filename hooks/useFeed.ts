@@ -117,9 +117,11 @@ export function useRecommendedFeed(limit = FEED_PAGE_SIZE) {
   const refreshFeed = useCallback(async () => {
     resetFeedSessionId();
     refreshNextRef.current = true;
-    await queryClient.resetQueries({
-      queryKey: isSignedIn ? queryKeys.feed.recommendedInfinite : queryKeys.feed.top,
-    });
+    const queryKey = isSignedIn
+      ? queryKeys.feed.recommendedInfinite
+      : queryKeys.feed.top;
+    await queryClient.resetQueries({ queryKey });
+    return queryClient.getQueryState(queryKey)?.status !== "error";
   }, [isSignedIn, queryClient]);
 
   return {

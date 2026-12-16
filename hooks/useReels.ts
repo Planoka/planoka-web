@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { feedApi, IS_MOCK_MODE } from "@/lib/api";
@@ -8,8 +8,9 @@ import { normalizeReelsFeedResponse } from "@/lib/api-adapters";
 import { REELS_PAGE_SIZE } from "@/lib/constants";
 import {
   extractFeedSessionHeader,
-  getOrCreateFeedSessionId,
-  setFeedSessionId,
+  generateUuid,
+  resetReelsSessionId,
+  setReelsSessionId,
 } from "@/lib/feed-session";
 import { queryKeys } from "@/lib/queryKeys";
 import type { ReelItem, ReelsFeedResponse } from "@/types";
@@ -29,15 +30,22 @@ export function deduplicateReelsByPlanId(pages: ReelItem[][]): ReelItem[] {
 }
 
 export function useReelsFeed(limit = REELS_PAGE_SIZE) {
-  const { isLoaded } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const [sessionId, setSessionId] = useState(() => generateUuid());
+
+  const startNewSession = useCallback(() => {
+    setSessionId(resetReelsSessionId());
+  }, []);
+
+  useEffect(() => {
+    setReelsSessionId(sessionId);
+  }, [sessionId]);
 
   const query = useInfiniteQuery<ReelsFeedResponse>({
-    queryKey: queryKeys.feed.reels,
+    queryKey: [...queryKeys.feed.reels, userId ?? "signed-out", sessionId],
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const page = typeof pageParam === "number" ? pageParam : 1;
-      const sessionId = getOrCreateFeedSessionId();
-
       if (IS_MOCK_MODE) {
         const { getPlansWithDetails } = await import("@/lib/mock-data");
         const all = getPlansWithDetails().filter((p) => p.video_url || p.image_url);
@@ -83,7 +91,7 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
       const headerSession = extractFeedSessionHeader(res.headers);
       const parsed = normalizeReelsFeedResponse(res.data, headerSession);
       if (parsed.sessionId) {
-        setFeedSessionId(parsed.sessionId);
+        setReelsSessionId(parsed.sessionId);
       }
       return parsed;
     },
@@ -93,7 +101,7 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
       }
       return allPages.length + 1;
     },
-    enabled: IS_MOCK_MODE || isLoaded,
+    enabled: Boolean(sessionId) && (IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn))),
     staleTime: 1000 * 60,
     refetchInterval: false,
   });
@@ -102,16 +110,19 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
     () => deduplicateReelsByPlanId((query.data?.pages ?? []).map((p) => p.items)),
     [query.data?.pages]
   );
+  const authRequired = !IS_MOCK_MODE && isLoaded && !isSignedIn;
 
   return {
     items,
-    isLoading: query.isLoading,
+    isLoading: (!IS_MOCK_MODE && !isLoaded) || (!authRequired && query.isLoading),
+    authRequired,
     isError: query.isError,
     error: query.error,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,
     refetch: query.refetch,
+    startNewSession,
   };
 }
 

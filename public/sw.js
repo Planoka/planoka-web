@@ -47,9 +47,9 @@ if (typeof workbox !== "undefined") {
   workbox.core.clientsClaim();
 
   const CACHE_NAMES = {
-    static: "planoka-static-v2",
-    images: "planoka-images-v2",
-    tiles: "planoka-map-tiles-v2",
+    static: "planoka-static-v3",
+    images: "planoka-images-v3",
+    tiles: "planoka-map-tiles-v3",
   };
 
   /* Purge les anciens caches (ex: planoka-pages-v1, planoka-static-v1) pour éviter les ChunkLoadError */

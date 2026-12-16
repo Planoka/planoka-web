@@ -57,6 +57,7 @@ export function AuthSync() {
       queryClient.removeQueries({ queryKey: queryKeys.auth.me });
       queryClient.removeQueries({ queryKey: queryKeys.auth.favorites });
       queryClient.removeQueries({ queryKey: queryKeys.feed.recommended });
+      queryClient.removeQueries({ queryKey: queryKeys.feed.reels });
       queryClient.removeQueries({ queryKey: queryKeys.users.all });
       return;
     }

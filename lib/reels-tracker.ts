@@ -1,5 +1,5 @@
 import { feedApi, IS_MOCK_MODE } from "@/lib/api";
-import { generateUuid, getOrCreateFeedSessionId } from "@/lib/feed-session";
+import { generateUuid, getOrCreateReelsSessionId } from "@/lib/feed-session";
 import type { FeedSource, ReelEventPayload, ReelEventType } from "@/types";
 
 const MAX_BATCH_SIZE = 100;
@@ -36,7 +36,7 @@ export function buildReelEvent(input: TrackReelEventInput): ReelEventPayload {
     clientEventId: generateUuid(),
     planId: input.planId,
     type: input.type,
-    sessionId: input.sessionId || getOrCreateFeedSessionId(),
+    sessionId: input.sessionId || getOrCreateReelsSessionId(),
     ...(safeWatch !== undefined ? { watchMs: safeWatch } : {}),
     ...(safeDuration !== undefined ? { durationMs: safeDuration } : {}),
     ...(typeof input.mediaIndex === "number" && input.mediaIndex >= 0

@@ -103,11 +103,13 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         : [];
   const safeSlideIndex = Math.min(slideIndex, Math.max(0, gallery.length - 1));
 
-  const optimizedVideoSrc =
-    plan.reel_format === "NONE" ? undefined : getCloudinaryVideoUrl(plan.video_url);
+  const optimizedVideoSrc = getCloudinaryVideoUrl(plan.video_url);
   const currentGalleryImage =
     gallery.length > 0 ? getCloudinaryImageUrl(gallery[safeSlideIndex], 1080) : null;
-  const videoPoster = getCloudinaryImageUrl(plan.image_url, 1080) ?? getCloudinaryVideoPoster(plan.video_url);
+  const videoPoster =
+    getCloudinaryImageUrl(plan.image_url, 1080) ??
+    getCloudinaryVideoPoster(plan.video_url) ??
+    "/images/mascotte-introuvable.png";
   const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 96, "fill");
 
   const sourceLabel =

@@ -74,13 +74,37 @@ export function getCloudinaryImageUrl(
 export function getCloudinaryVideoUrl(videoUrl?: string | null): string | undefined {
   if (!videoUrl) return undefined;
   if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
-    if (videoUrl.includes("/video/upload/f_auto")) return videoUrl;
-    return videoUrl.replace(
-      "/video/upload/",
-      "/video/upload/f_auto,q_auto,vc_auto,w_720,c_limit/"
-    );
+    const mp4Url = videoUrl
+      .replace(
+        "/video/upload/",
+        videoUrl.includes("/video/upload/f_mp4")
+          ? "/video/upload/"
+          : "/video/upload/f_mp4,q_auto,vc_h264,w_720,c_limit/"
+      )
+      .replace(/\.(?:m3u8|mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".mp4$1");
+    return mp4Url;
   }
   return videoUrl;
+}
+
+export function getPlayableVideoSource(media?: {
+  url?: string | null;
+  streamUrl?: string | null;
+}): string | undefined {
+  const sourceUrl = media?.url?.trim();
+  if (sourceUrl) {
+    if (
+      sourceUrl.includes("res.cloudinary.com") &&
+      sourceUrl.includes("/video/upload/")
+    ) {
+      return getCloudinaryVideoUrl(sourceUrl);
+    }
+    if (!/\.m3u8(?:[?#].*)?$/i.test(sourceUrl)) return sourceUrl;
+  }
+
+  const streamUrl = media?.streamUrl?.trim();
+  if (streamUrl && !/\.m3u8(?:[?#].*)?$/i.test(streamUrl)) return streamUrl;
+  return undefined;
 }
 
 /** Extrait automatiquement une miniature JPG de la 1ère frame d'une vidéo Cloudinary */
@@ -89,7 +113,7 @@ export function getCloudinaryVideoPoster(videoUrl?: string | null): string | und
   if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
     return videoUrl
       .replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto,w_720,c_limit/")
-      .replace(/\.(mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".jpg$2");
+      .replace(/\.(m3u8|mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".jpg$2");
   }
   return undefined;
 }
