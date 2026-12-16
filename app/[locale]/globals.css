@@ -121,13 +121,31 @@
   --radius-2xl: 24px;
   --radius-full: 9999px;
   /* Dimensions */
-  --height-navbar: 64px;
-  --height-tabbar: 72px;
-  --height-sidebar: 240px;
+  --layout-topbar-height: 56px;
+  --layout-topbar-height-mobile: 52px;
+  --layout-sidebar-width: 244px;
+  --layout-sidebar-width-compact: 72px;
+  --layout-bottom-bar-height: 56px;
+  --layout-feed-width: 470px;
+  --layout-right-rail-width: 320px;
+  --size-icon: 24px;
+  --size-avatar: 32px;
+  --radius-media: 8px;
+  --radius-card: 12px;
+  --radius-control: 9999px;
+  --text-base: 14px;
+  --text-meta: 12px;
+  --text-nav: 16px;
   /* Transitions */
   --transition-fast: 150ms ease-out;
   --transition-base: 200ms ease-out;
   --transition-slow: 300ms ease-out;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --layout-topbar-height: var(--layout-topbar-height-mobile);
+  }
 }
 
 .dark {
