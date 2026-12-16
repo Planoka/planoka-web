@@ -10,6 +10,7 @@ export type EventType = "view" | "boost" | "favorite" | "share" | "comment";
 export type ReportReason = "SPAM" | "CONTENU_INAPPROPRIE" | "FAUSSE_INFO" | "AUTRE";
 export type ReportStatus = "pending" | "resolved" | "dismissed";
 export type MediaType = "image" | "video" | "none";
+export type LocationSource = "GPS" | "CITY";
 export type FeedSource = "INTEREST" | "FOLLOWING" | "DISCOVERY";
 export type PlanMediaType = "PHOTO" | "VIDEO";
 export type VideoProcessingStatus = "PROCESSING" | "READY" | "FAILED";
@@ -78,6 +79,7 @@ export interface Plan {
     /** Géolocalisation */
     latitude?: number | null;
     longitude?: number | null;
+    location_source?: LocationSource;
 
     /** Relations */
     author?: User;

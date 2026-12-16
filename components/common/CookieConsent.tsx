@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useLocale } from "next-intl";
-import { motion, AnimatePresence } from "motion/react";
+import { m, AnimatePresence } from "motion/react";
 import { Cookie, Settings, X, Check, Shield, BarChart3, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { dur, spring, useMotionLevel } from "@/lib/motion";
 
 type CookiePrefs = {
   essential: boolean;
@@ -20,6 +21,35 @@ const COOKIE_CATEGORIES = [
   { key: "marketing" as const, icon: Target, required: false, color: "#DC2626" },
   { key: "personalization" as const, icon: Settings, required: false, color: "#7C3AED" },
 ] as const;
+
+function parseCookiePrefs(value: string | null): CookiePrefs | null {
+  if (!value) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("analytics" in parsed) ||
+      !("marketing" in parsed) ||
+      !("personalization" in parsed) ||
+      typeof parsed.analytics !== "boolean" ||
+      typeof parsed.marketing !== "boolean" ||
+      typeof parsed.personalization !== "boolean"
+    ) {
+      return null;
+    }
+
+    return {
+      essential: true,
+      analytics: parsed.analytics,
+      marketing: parsed.marketing,
+      personalization: parsed.personalization,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const COPY = {
   fr: {
@@ -58,6 +88,7 @@ const COPY = {
 
 export function CookieConsent() {
   const locale = useLocale();
+  const reduceMotion = useMotionLevel() === "off";
   const copy = locale === "en" ? COPY.en : COPY.fr;
   const [showBanner, setShowBanner] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -65,15 +96,28 @@ export function CookieConsent() {
     essential: true,
     analytics: false,
     marketing: false,
-    personalization: true,
+    personalization: false,
   });
 
   useEffect(() => {
-    const saved = localStorage.getItem("planoka-cookies");
+    const openPreferences = () => {
+      const saved = parseCookiePrefs(localStorage.getItem("planoka-cookies"));
+      if (saved) setPrefs(saved);
+      setShowDetails(true);
+      setShowBanner(true);
+    };
+
+    window.addEventListener("planoka:open-cookie-preferences", openPreferences);
+    const saved = parseCookiePrefs(localStorage.getItem("planoka-cookies"));
+    let timer: ReturnType<typeof setTimeout> | undefined;
     if (!saved) {
-      const timer = setTimeout(() => setShowBanner(true), 1500);
-      return () => clearTimeout(timer);
+      timer = setTimeout(() => setShowBanner(true), 1500);
     }
+
+    return () => {
+      window.removeEventListener("planoka:open-cookie-preferences", openPreferences);
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
   const handleAcceptAll = () => {
@@ -102,19 +146,19 @@ export function CookieConsent() {
     <AnimatePresence>
       {showBanner && (
         <>
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? dur.micro : dur.base }}
             className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm"
-            onClick={handleRejectOptional}
           />
 
-          <motion.div
-            initial={{ opacity: 0, y: 100, scale: 0.95 }}
+          <m.div
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 100, scale: reduceMotion ? 1 : 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 100, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            exit={{ opacity: 0, y: reduceMotion ? 0 : 100, scale: reduceMotion ? 1 : 0.95 }}
+            transition={reduceMotion ? { duration: dur.micro } : spring.soft}
             className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-[101] mx-auto max-w-lg sm:right-auto sm:bottom-4 sm:left-4"
           >
             <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5 shadow-2xl">
@@ -133,6 +177,7 @@ export function CookieConsent() {
                   size="icon"
                   className="h-8 w-8 shrink-0"
                   onClick={handleRejectOptional}
+                  aria-label={copy.rejectOptional}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -140,11 +185,11 @@ export function CookieConsent() {
 
               <AnimatePresence>
                 {showDetails && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
+                  <m.div
+                    initial={reduceMotion ? false : { height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3 }}
+                    exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                    transition={{ duration: reduceMotion ? dur.micro : 0.3 }}
                     className="overflow-hidden"
                   >
                     <div className="mt-4 space-y-3">
@@ -190,16 +235,16 @@ export function CookieConsent() {
                               cat.required && "cursor-not-allowed opacity-60"
                             )}
                           >
-                            <motion.div
+                            <m.div
                               animate={{ x: prefs[cat.key] ? 20 : 2 }}
-                              transition={{ type: "spring", stiffness: 400, damping: 20 }}
+                              transition={reduceMotion ? { duration: 0 } : spring.soft}
                               className="absolute top-1 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm"
                             />
                           </button>
                         </div>
                       ))}
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
 
@@ -235,7 +280,7 @@ export function CookieConsent() {
                 )}
               </div>
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

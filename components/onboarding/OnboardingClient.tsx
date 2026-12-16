@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useUpdateInterests, useUpdateProfile } from "@/hooks/useCurrentUser";
 import { StepWelcome } from "./StepWelcome";
@@ -55,19 +56,21 @@ export function OnboardingClient() {
         budgetRange,
         completed: true,
       };
-      localStorage.setItem("planoka-onboarding", JSON.stringify(onboardingData));
 
-      if (isSignedIn) {
-        try {
+      try {
+        if (isSignedIn) {
           if (selectedCategories.length > 0) {
             await updateInterests.mutateAsync(selectedCategories);
           }
           if (selectedCity) {
             await updateProfile.mutateAsync({ ville: selectedCity });
           }
-        } catch (err) {
-          console.warn("Erreur sauvegarde onboarding backend:", err);
         }
+        localStorage.setItem("planoka-onboarding", JSON.stringify(onboardingData));
+      } catch (error) {
+        console.error("Onboarding save failed", error);
+        toast.error(t("saveFailed"));
+        return;
       }
 
       router.push(`/${locale}/plans`);
@@ -194,7 +197,9 @@ export function OnboardingClient() {
 
           <Button
             onClick={handleNext}
-            disabled={!canProceed()}
+            disabled={
+              !canProceed() || updateInterests.isPending || updateProfile.isPending
+            }
             className={cn(
               "gap-1.5 h-11 min-w-[140px] flex-1 max-w-[200px] rounded-xl text-sm font-semibold transition-all",
               "bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)]",

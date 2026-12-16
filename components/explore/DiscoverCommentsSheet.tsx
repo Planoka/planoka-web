@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
-import { motion, AnimatePresence } from "motion/react";
+import { m, AnimatePresence } from "motion/react";
 import { X, MessageCircle, Send, Trash2, Reply, Loader2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
@@ -14,6 +14,7 @@ import { IS_MOCK_MODE } from "@/lib/api";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type { Plan } from "@/types";
+import { dur, ease, spring, useMotionLevel } from "@/lib/motion";
 
 interface DiscoverCommentsSheetProps {
   plan: Plan | null;
@@ -24,6 +25,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
   const t = useTranslations("explore");
   const locale = useLocale();
   const dateLocale = locale === "fr" ? fr : enUS;
+  const reduceMotion = useMotionLevel() === "off";
   const { isSignedIn } = useAuth();
   const { data: currentUser } = useCurrentUser();
   const planId = plan?.id ?? "";
@@ -61,21 +63,22 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
       {plan && (
         <>
           {/* Backdrop overlay */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? dur.micro : dur.base }}
             onClick={onClose}
             className="fixed inset-0 z-[2000] bg-black/60 backdrop-blur-sm"
             aria-hidden="true"
           />
 
           {/* Bottom Sheet */}
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+          <m.div
+            initial={{ y: reduceMotion ? 0 : "100%", opacity: reduceMotion ? 0 : 1 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { y: "100%" }}
+            transition={reduceMotion ? { duration: dur.micro, ease: ease.standard } : spring.soft}
             className="fixed inset-x-0 bottom-0 z-[2001] flex max-h-[85dvh] min-h-[50dvh] flex-col rounded-t-[32px] bg-[var(--color-bg-card)] shadow-2xl md:left-1/2 md:w-[500px] md:-translate-x-1/2"
             role="dialog"
             aria-modal="true"
@@ -274,7 +277,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                 </button>
               </form>
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

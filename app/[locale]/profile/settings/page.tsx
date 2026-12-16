@@ -18,6 +18,7 @@ import {
   HelpCircle,
   MessageSquareText,
   FileText,
+  Cookie,
   ChevronRight,
   LogOut,
   Loader2,
@@ -65,6 +66,13 @@ function SettingsRow({
     <div
       className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-[var(--color-bg-surface)] active:bg-[var(--color-bg-surface)]"
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (onClick && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          onClick();
+        }
+      }}
+      tabIndex={onClick ? 0 : undefined}
       role={onClick ? "button" : undefined}
     >
       <Icon
@@ -242,6 +250,12 @@ export default function SettingsPage() {
           />
           <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow icon={FileText} label={t("items.privacy")} href={`/${locale}/privacy`} />
+          <div className="mx-5 h-px bg-[var(--color-border)]" />
+          <SettingsRow
+            icon={Cookie}
+            label={t("items.cookiePreferences")}
+            onClick={() => window.dispatchEvent(new Event("planoka:open-cookie-preferences"))}
+          />
         </div>
 
         {/* ── SIGN OUT ── */}

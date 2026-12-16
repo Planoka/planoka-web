@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth, useUser } from "@clerk/nextjs";
-import { motion, AnimatePresence } from "motion/react";
+import { m, motion, AnimatePresence } from "motion/react";
+import { useMotionLevel } from "@/lib/motion";
 import {
   ArrowLeft,
   MoreHorizontal,
@@ -448,6 +449,7 @@ function PlanDetailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const locale = useLocale();
+  const motionLevel = useMotionLevel();
   const t = useTranslations("plan.detail");
   const planId = params.id as string;
   const { isSignedIn } = useAuth();
@@ -659,16 +661,25 @@ function PlanDetailContent() {
         )}
         <div className="relative z-10 mx-auto flex h-full w-full max-w-4xl items-center justify-center">
           {plan.video_url ? (
-            <video
-              src={getCloudinaryVideoUrl(plan.video_url)}
-              poster={plan.image_url ?? getCloudinaryVideoPoster(plan.video_url)}
-              controls
-              playsInline
-              autoPlay
-              muted
-              preload="metadata"
-              className="h-full w-full object-contain object-center"
-            />
+            <m.div
+              layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
+              className="absolute inset-0"
+            >
+              <video
+                src={getCloudinaryVideoUrl(plan.video_url)}
+                poster={
+                  plan.image_url ??
+                  getCloudinaryVideoPoster(plan.video_url) ??
+                  "/images/mascotte-introuvable.png"
+                }
+                controls
+                playsInline
+                autoPlay
+                muted
+                preload="metadata"
+                className="h-full w-full object-contain object-center"
+              />
+            </m.div>
           ) : (
             (() => {
               const gallery =
@@ -688,14 +699,19 @@ function PlanDetailContent() {
               const safeIdx = Math.min(slideIndex, gallery.length - 1);
               return (
                 <>
-                  <Image
-                    src={getCloudinaryImageUrl(gallery[safeIdx], 1200)!}
-                    alt={`${plan.titre} (${safeIdx + 1}/${gallery.length})`}
-                    fill
-                    priority
-                    className="object-contain object-center"
-                    sizes="(max-width: 896px) 100vw, 896px"
-                  />
+                  <m.div
+                    layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
+                    className="absolute inset-0"
+                  >
+                    <Image
+                      src={getCloudinaryImageUrl(gallery[safeIdx], 1200)!}
+                      alt={`${plan.titre} (${safeIdx + 1}/${gallery.length})`}
+                      fill
+                      priority
+                      className="object-contain object-center"
+                      sizes="(max-width: 896px) 100vw, 896px"
+                    />
+                  </m.div>
                   {gallery.length > 1 && (
                     <>
                       <button
@@ -881,6 +897,11 @@ function PlanDetailContent() {
               <span className="flex items-center gap-1.5">
                 <MapPin size={14} className="text-[var(--color-primary)]" />
                 <span className="font-medium">{plan.ville}</span>
+                {plan.location_source === "CITY" && (
+                  <span className="text-xs">
+                    {locale === "en" ? "(approximate area)" : "(zone approximative)"}
+                  </span>
+                )}
               </span>
               {plan.latitude != null && plan.longitude != null && (
                 <a

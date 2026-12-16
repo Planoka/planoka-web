@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { AnimatePresence, m } from "motion/react";
 import {
   Search,
   Flame,
@@ -17,7 +18,6 @@ import {
   Plus,
   Heart,
   MapPin,
-  RefreshCw,
 } from "lucide-react";
 import { CategoryStoriesBar } from "@/components/feed/CategoryStoriesBar";
 import { InstagramPlanPost } from "@/components/plans/InstagramPlanPost";
@@ -29,7 +29,9 @@ import { EmptyStateCard } from "@/components/common/EmptyStateCard";
 import { getApiErrorMessage } from "@/lib/api";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
+import { FEED_REFRESH_EVENT } from "@/lib/home-navigation";
 import type { Plan } from "@/types";
+import { dur, ease, spring, stagger, useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
 function FeedPostSkeleton() {
   return (
@@ -60,12 +62,36 @@ function PlansPageContent() {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
+  const [animateFirstBatch, setAnimateFirstBatch] = useState(false);
+  const [sortTransition, setSortTransition] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const [refreshAnnouncement, setRefreshAnnouncement] = useState("");
+  const sortTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const motionLevel = useMotionLevel();
+  const { ref: reelsCardRef, isVisible: isReelsCardVisible } =
+    useMotionVisibility<HTMLSpanElement>();
+
+  useEffect(() => {
+    const key = "planoka:plans:initial-motion-played";
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, "1");
+    let stopTimer: number | null = null;
+    const startTimer = window.setTimeout(() => {
+      setAnimateFirstBatch(true);
+      stopTimer = window.setTimeout(() => setAnimateFirstBatch(false), 1200);
+    }, 0);
+    return () => {
+      window.clearTimeout(startTimer);
+      if (stopTimer) window.clearTimeout(stopTimer);
+    };
+  }, []);
 
   const {
     plans,
     isLoading,
-    isFetching,
     isFetchingNextPage,
     isError,
     error,
@@ -125,8 +151,108 @@ function PlansPageContent() {
   };
 
   const handleSortChange = (sort: "recent" | "popular") => {
+    if (sort === sortBy) return;
+    setSortTransition(true);
+    if (sortTimerRef.current) clearTimeout(sortTimerRef.current);
+    sortTimerRef.current = setTimeout(() => setSortTransition(false), 180);
     setSortBy(sort);
   };
+
+  const refreshWithFeedback = useCallback(async () => {
+    setIsPullRefreshing(true);
+    setRefreshAnnouncement("");
+    try {
+      const refreshed = await refreshFeed();
+      setRefreshAnnouncement(t(refreshed ? "refreshed" : "refreshFailed"));
+    } catch (error) {
+      console.error("Feed refresh failed", error);
+      setRefreshAnnouncement(t("refreshFailed"));
+    } finally {
+      setIsPullRefreshing(false);
+      setPullDistance(0);
+    }
+  }, [refreshFeed, t]);
+
+  useEffect(() => {
+    const handleRefreshRequest = () => {
+      if (window.scrollY <= 0) void refreshWithFeedback();
+      else {
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      }
+    };
+    window.addEventListener(FEED_REFRESH_EVENT, handleRefreshRequest);
+    return () => window.removeEventListener(FEED_REFRESH_EVENT, handleRefreshRequest);
+  }, [refreshWithFeedback]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousValue = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = "contain";
+    return () => {
+      root.style.overscrollBehaviorY = previousValue;
+    };
+  }, []);
+
+  const handlePullTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (
+      isPullRefreshing ||
+      commentsPlan ||
+      document.querySelector("[role='dialog'],[data-radix-dialog-content]") ||
+      window.scrollY > 0
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(
+        "input,textarea,select,button,a,[role='dialog'],[data-radix-dialog-content],[data-pull-refresh-ignore]"
+      )
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+
+  const handlePullTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    const touch = event.touches[0];
+    if (!start || !touch || window.scrollY > 0) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (deltaY <= 0 || Math.abs(deltaX) > Math.abs(deltaY)) {
+      setPullDistance(0);
+      return;
+    }
+    if (deltaY < 8) return;
+    if (event.cancelable) event.preventDefault();
+    setPullDistance(Math.min(96, deltaY * 0.55));
+  };
+
+  const handlePullTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    const touch = event.changedTouches[0];
+    const deltaY = start && touch ? touch.clientY - start.y : 0;
+    const deltaX = start && touch ? touch.clientX - start.x : 0;
+    const shouldRefresh = Boolean(start && touch) && deltaY > 64 && Math.abs(deltaX) < deltaY;
+    touchStartRef.current = null;
+    setPullDistance(0);
+    if (shouldRefresh && !isPullRefreshing) void refreshWithFeedback();
+  };
+
+  const handlePullTouchCancel = () => {
+    touchStartRef.current = null;
+    setPullDistance(0);
+  };
+
+  useEffect(() => () => {
+    if (sortTimerRef.current) clearTimeout(sortTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const node = loadMoreRef.current;
@@ -146,12 +272,41 @@ function PlansPageContent() {
   }, [fetchNextPage, hasNextPage, isFetchingNextPage, isSearching]);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-page)] pt-4 pb-10 sm:pt-6">
+    <div
+      className="min-h-screen overscroll-y-contain bg-[var(--color-bg-page)] pt-4 pb-10 sm:pt-6"
+      onTouchStart={handlePullTouchStart}
+      onTouchMove={handlePullTouchMove}
+      onTouchEnd={handlePullTouchEnd}
+      onTouchCancel={handlePullTouchCancel}
+      aria-busy={isPullRefreshing}
+    >
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {refreshAnnouncement}
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-1/2 z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-card)] shadow-lg transition-opacity motion-reduce:transition-none"
+        style={{
+          top: "calc(env(safe-area-inset-top) + 3.5rem)",
+          opacity: pullDistance > 0 || isPullRefreshing ? 1 : 0,
+          transform: `translate(-50%, ${isPullRefreshing ? 12 : pullDistance}px)`,
+        }}
+      >
+        <Loader2
+          className={cn(
+            "h-5 w-5 text-[var(--color-primary)]",
+            isPullRefreshing && motionLevel !== "off" && "animate-spin"
+          )}
+        />
+      </div>
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 px-3 sm:px-6 lg:grid-cols-[minmax(0,600px)_320px] lg:justify-center lg:px-8">
         {/* ═══ MAIN INSTAGRAM-STYLE FEED COLUMN ═══ */}
         <div className="min-w-0">
           {/* Stories / Categories Bar */}
-          <div className="mb-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-3 shadow-xs">
+          <div
+            data-pull-refresh-ignore
+            className="mb-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-3 shadow-xs"
+          >
             <CategoryStoriesBar selected={selectedCategory} onSelect={handleCategoryChange} />
           </div>
 
@@ -176,43 +331,46 @@ function PlansPageContent() {
                 <button
                   type="button"
                   onClick={() => handleSortChange("recent")}
+                  aria-pressed={sortBy === "recent"}
                   className={cn(
-                    "flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
+                    "relative flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
                     sortBy === "recent"
-                      ? "bg-[var(--color-primary)] text-white"
+                      ? "text-white"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-card)]"
                   )}
                 >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{locale === "en" ? "Recent" : "Récents"}</span>
+                  {sortBy === "recent" && (
+                    <m.span
+                      layoutId={motionLevel === "off" ? undefined : "feed-sort-indicator"}
+                      className="absolute inset-0 rounded-xl bg-[var(--color-primary)]"
+                      transition={spring.soft}
+                    />
+                  )}
+                  <Clock className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10 hidden sm:inline">{locale === "en" ? "Recent" : "Récents"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSortChange("popular")}
+                  aria-pressed={sortBy === "popular"}
                   className={cn(
-                    "flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
+                    "relative flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
                     sortBy === "popular"
-                      ? "bg-[var(--color-primary)] text-white"
+                      ? "text-white"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-card)]"
                   )}
                 >
-                  <Flame className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
+                  {sortBy === "popular" && (
+                    <m.span
+                      layoutId={motionLevel === "off" ? undefined : "feed-sort-indicator"}
+                      className="absolute inset-0 rounded-xl bg-[var(--color-primary)]"
+                      transition={spring.soft}
+                    />
+                  )}
+                  <Flame className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10 hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => refreshFeed()}
-                disabled={isFetching && !isFetchingNextPage}
-                aria-label={locale === "en" ? "Refresh feed" : "Actualiser le fil"}
-                title={locale === "en" ? "Refresh feed" : "Actualiser le fil"}
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition-all hover:text-[var(--color-primary)] active:scale-90 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={cn("h-4 w-4", isFetching && !isFetchingNextPage && "animate-spin")}
-                />
-              </button>
             </div>
           </div>
 
@@ -260,16 +418,38 @@ function PlansPageContent() {
             />
           ) : visiblePlans.length > 0 ? (
             <>
-              <div className="space-y-6">
-                {visiblePlans.map((plan, idx) => (
-                  <InstagramPlanPost
-                    key={plan.id}
-                    plan={plan}
-                    priority={idx === 0}
-                    onOpenComments={setCommentsPlan}
-                  />
-                ))}
-              </div>
+              <m.div
+                animate={{ opacity: sortTransition ? 0.72 : 1 }}
+                transition={{ duration: motionLevel === "off" ? dur.micro : dur.base }}
+                className="space-y-6"
+              >
+                <AnimatePresence initial={false} mode="sync">
+                  {visiblePlans.map((plan, idx) => (
+                    <m.div
+                      key={plan.id}
+                      layout={motionLevel !== "off"}
+                      initial={
+                        animateFirstBatch && motionLevel !== "off"
+                          ? { opacity: 0, y: 16 }
+                          : false
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                      transition={{
+                        duration: motionLevel === "off" ? dur.micro : dur.base,
+                        ease: ease.standard,
+                        delay: animateFirstBatch ? Math.min(idx * stagger, 0.28) : 0,
+                      }}
+                    >
+                      <InstagramPlanPost
+                        plan={plan}
+                        priority={idx === 0}
+                        onOpenComments={setCommentsPlan}
+                      />
+                    </m.div>
+                  ))}
+                </AnimatePresence>
+              </m.div>
               <div ref={loadMoreRef} className="h-4" aria-hidden="true" />
             </>
           ) : (
@@ -296,7 +476,13 @@ function PlansPageContent() {
               className="group relative block overflow-hidden rounded-3xl bg-gradient-to-br from-neutral-950 via-neutral-900 to-[#E8610A] p-5 text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99]"
             >
               <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md">
-                <Clapperboard className="h-5 w-5 text-white" />
+                <m.span
+                  ref={reelsCardRef}
+                  animate={motionLevel === "full" && isReelsCardVisible ? { scale: [1, 1.08, 1] } : undefined}
+                  transition={{ duration: 2.8, repeat: Infinity, ease: ease.inOut }}
+                >
+                  <Clapperboard className="h-5 w-5 text-white" />
+                </m.span>
               </div>
               <h2 className="text-base font-bold">
                 {locale === "en" ? "Planoka Reels" : "Découvrir en Reels"}

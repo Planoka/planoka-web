@@ -2,6 +2,7 @@
   "nav": {
     "home": "Accueil",
     "explore": "Explorer",
+    "reels": "Reels",
     "favorites": "Favoris",
     "profile": "Profil",
     "addPlan": "Ajouter un plan",
@@ -30,6 +31,10 @@
     "noMorePlans": "Plus de plans à découvrir",
     "noMorePlansDesc": "Changez de catégorie ou revenez plus tard",
     "backToMap": "Retour à la carte",
+    "signInToDiscoverReels": "Connectez-vous pour découvrir les Reels.",
+    "signIn": "Se connecter",
+    "reelsLoadFailed": "Impossible de charger les Reels.",
+    "videoPlaybackFailed": "Impossible de lire cette vidéo.",
     "filterBy": "Filtrer par",
     "plansFound": "{count} plan(s) trouvé(s)",
     "nearMe": "À proximité",
@@ -81,6 +86,8 @@
     "shareAll": "Partager ma collection"
   },
   "feed": {
+    "refreshed": "Fil actualisé",
+    "refreshFailed": "Impossible d’actualiser le fil. Réessayez.",
     "title": "Les meilleurs plans près de chez vous",
     "subtitle": "Découvrez les bons plans partagés par la communauté camerounaise",
     "featured": "En vedette",
@@ -238,6 +245,7 @@
     "sport": "Sport"
   },
   "onboarding": {
+    "saveFailed": "Impossible d’enregistrer vos préférences. Réessayez.",
     "title": "Bienvenue sur Planoka !",
     "subtitle": "Configurez votre profil pour découvrir les meilleurs bons plans près de chez vous.",
     "continue": "Commencer à explorer",
@@ -355,7 +363,8 @@
         "darkMode": "Mode Sombre",
         "help": "Centre d'aide et FAQ",
         "contact": "Nous contacter",
-        "privacy": "Politique de confidentialité"
+        "privacy": "Politique de confidentialité",
+        "cookiePreferences": "Préférences de cookies"
       },
       "signOut": "Déconnexion",
       "signOutSuccess": "Déconnexion réussie",

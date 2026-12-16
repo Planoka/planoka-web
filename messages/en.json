@@ -2,6 +2,7 @@
   "nav": {
     "home": "Home",
     "explore": "Explore",
+    "reels": "Reels",
     "favorites": "Favorites",
     "profile": "Profile",
     "addPlan": "Add a plan",
@@ -30,6 +31,10 @@
     "noMorePlans": "No more plans to discover",
     "noMorePlansDesc": "Change category or come back later",
     "backToMap": "Back to map",
+    "signInToDiscoverReels": "Sign in to discover Reels.",
+    "signIn": "Sign in",
+    "reelsLoadFailed": "Unable to load Reels.",
+    "videoPlaybackFailed": "Unable to play this video.",
     "filterBy": "Filter by",
     "plansFound": "{count} plan(s) found",
     "nearMe": "Near me",
@@ -81,6 +86,8 @@
     "shareAll": "Share my collection"
   },
   "feed": {
+    "refreshed": "Feed refreshed",
+    "refreshFailed": "Unable to refresh the feed. Try again.",
     "title": "The best plans near you",
     "subtitle": "Discover good deals shared by the Cameroonian community",
     "featured": "Featured",
@@ -238,6 +245,7 @@
     "sport": "Sport"
   },
   "onboarding": {
+    "saveFailed": "Unable to save your preferences. Please try again.",
     "title": "Welcome to Planoka!",
     "subtitle": "Set up your profile to discover the best local deals near you.",
     "continue": "Start exploring",
@@ -355,7 +363,8 @@
         "darkMode": "Dark Mode",
         "help": "Help Center & FAQ",
         "contact": "Contact us",
-        "privacy": "Privacy Policy"
+        "privacy": "Privacy Policy",
+        "cookiePreferences": "Cookie preferences"
       },
       "signOut": "Sign out",
       "signOutSuccess": "Successfully signed out",
