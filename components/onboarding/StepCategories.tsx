@@ -1,8 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { motion } from "motion/react";
-import { Heart } from "lucide-react";
+import { Heart, RotateCw, Tag } from "lucide-react";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
@@ -13,9 +12,9 @@ type StepCategoriesProps = {
 };
 
 export function StepCategories({ selected, onSelect }: StepCategoriesProps) {
-  const t = useTranslations();
+  const t = useTranslations("onboarding");
   const locale = useLocale();
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [], isLoading, isError, refetch } = useCategories();
 
   const toggle = (catId: string) => {
     if (selected.includes(catId)) {
@@ -27,91 +26,95 @@ export function StepCategories({ selected, onSelect }: StepCategoriesProps) {
 
   return (
     <div>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center mb-8"
-      >
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
-          className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--color-primary-light)]"
-        >
-          <Heart className="h-10 w-10 text-[var(--color-primary)]" />
-        </motion.div>
+      <div className="mb-6 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--color-primary-light)]">
+          <Heart className="h-6 w-6 text-[var(--color-primary)]" aria-hidden="true" />
+        </div>
 
         <h2 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
-          {t("onboarding.step1")}
+          {t("step1")}
         </h2>
         <p className="mt-2 text-base text-[var(--color-text-secondary)] leading-relaxed">
-          {t("onboarding.minCategories")} &bull; {t("onboarding.maxCategories")}
+          {t("minCategories")} · {t("maxCategories")}
         </p>
-      </motion.div>
+      </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {categories.map((cat, i) => {
+      {isLoading && categories.length === 0 ? (
+        <p className="py-10 text-center text-sm text-[var(--color-text-secondary)]" role="status">
+          {t("categoriesLoading")}
+        </p>
+      ) : categories.length === 0 ? (
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5 text-center">
+          <Tag className="mx-auto mb-2 h-6 w-6 text-[var(--color-text-tertiary)]" aria-hidden="true" />
+          <p
+            className="text-sm text-[var(--color-text-secondary)]"
+            role={isError ? "alert" : undefined}
+          >
+            {isError ? t("categoriesLoadError") : t("categoriesEmpty")}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-3 inline-flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+          >
+            <RotateCw className="h-4 w-4" aria-hidden="true" />
+            {t("retry")}
+          </button>
+        </div>
+      ) : (
+      <>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {categories.map((cat) => {
           const Icon = getCategoryIcon(cat.slug);
           const isSelected = selected.includes(cat.id);
           return (
-            <motion.button
+            <button
               key={cat.id}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: i * 0.05, type: "spring", stiffness: 300 }}
-              whileHover={{ scale: 1.04, y: -2 }}
-              whileTap={{ scale: 0.96 }}
+              type="button"
               onClick={() => toggle(cat.id)}
+              aria-pressed={isSelected}
               className={cn(
-                "relative flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center transition-all",
+                "relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border p-3 text-center",
                 isSelected
-                  ? "border-transparent text-white shadow-lg"
-                  : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]/30 hover:shadow-md",
+                  ? "border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-text-primary)]"
+                  : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]",
               )}
-              style={isSelected ? { backgroundColor: cat.couleur, boxShadow: `0 8px 20px ${cat.couleur}40` } : undefined}
             >
               <div
                 className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-xl transition-colors",
-                  isSelected ? "bg-white/20" : "bg-[var(--color-bg-surface)]",
+                  "flex h-10 w-10 items-center justify-center rounded-md",
+                  isSelected
+                    ? "bg-[var(--color-bg-card)] text-[var(--color-primary)]"
+                    : "bg-[var(--color-bg-surface)]",
                 )}
               >
-                <Icon className="h-6 w-6" />
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </div>
               <span className="text-xs font-medium">{getCategoryLabel(cat, locale)}</span>
               {isSelected && (
-                <motion.div
-                  initial={{ scale: 0, y: -10 }}
-                  animate={{ scale: 1, y: 0 }}
-                  className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[10px] font-bold"
-                  style={{ color: cat.couleur }}
+                <span
+                  className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-[10px] font-bold text-white"
                 >
                   {selected.indexOf(cat.id) + 1}
-                </motion.div>
+                </span>
               )}
-            </motion.button>
+            </button>
           );
         })}
       </div>
 
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.4 }}
-        className="mt-6 text-center"
-      >
-        <div className="mx-auto flex items-center justify-center gap-2">
-          <div className="h-2 w-2 rounded-full bg-[var(--color-primary)]" />
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">
-            {selected.length}/8 sélectionné{selected.length !== 1 ? "s" : ""}
-          </p>
-        </div>
+      <div className="mt-5 text-center">
+        <p className="text-sm font-medium text-[var(--color-text-primary)]">
+          {t("selectedCategories", { count: selected.length })}
+        </p>
         {selected.length < 3 && (
           <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
-            Sélectionnez au moins 3 pour continuer
+            {t("selectAtLeastThree")}
           </p>
         )}
-      </motion.div>
+      </div>
+      </>
+      )}
     </div>
   );
 }

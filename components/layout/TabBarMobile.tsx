@@ -1,112 +1,78 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useAuth } from "@clerk/nextjs";
-import { Home, Compass, Clapperboard, Heart, User, Plus } from "lucide-react";
+import { Home, Map, Search, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 
 const tabs = [
   { key: "home", href: "/plans", icon: Home },
-  { key: "explore", href: "/search", icon: Compass },
-  { key: "reels", href: "/search/discover", icon: Clapperboard },
-  { key: "add", href: "/plans/new", icon: Plus, isCenter: true },
-  { key: "favorites", href: "/profile/favorites", icon: Heart },
-  { key: "profile", href: "/profile", icon: User },
+  { key: "explore", href: "/explore", icon: Map },
+  { key: "reels", href: "/reels", icon: Video },
+  { key: "search", href: "/search", icon: Search },
 ] as const;
 
 export function TabBarMobile() {
   const pathname = usePathname();
   const locale = useLocale();
-  const { isSignedIn } = useAuth();
-  const homeDestination = isSignedIn ? `/${locale}/plans` : `/${locale}`;
   const t = useTranslations("nav");
-  const [pendingTab, setPendingTab] = useState<{ from: string; key: string } | null>(null);
-  const activePendingKey = pendingTab && pendingTab.from === pathname ? pendingTab.key : null;
+  const homeDestination = `/${locale}/plans`;
+  const isReelsRoute = pathname.startsWith(`/${locale}/reels`);
+
+  const isCurrentPath = (key: (typeof tabs)[number]["key"]) => {
+    if (key === "home") return pathname === homeDestination || pathname === `${homeDestination}/`;
+    if (key === "explore") return pathname.startsWith(`/${locale}/explore`);
+    if (key === "reels") return pathname.startsWith(`/${locale}/reels`);
+    return pathname.startsWith(`/${locale}/search`);
+  };
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 transform-gpu border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
-      aria-label={locale === "en" ? "Main navigation" : "Navigation principale"}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden ${
+        isReelsRoute ? "border-white/10 bg-black/80" : "border-[var(--color-border)] bg-[var(--color-bg-page)]/95"
+      }`}
+      aria-label={t("mainNavigation")}
     >
-      <div className="mx-auto flex h-16 max-w-lg items-center justify-around px-1">
-      {tabs.map((tab) => {
-        let isCurrentPath = false;
+      <div className="mx-auto flex h-[var(--layout-bottom-bar-height)] max-w-lg items-center justify-around px-3">
+        {tabs.map((tab) => {
+          const active = isCurrentPath(tab.key);
+          const Icon = tab.icon;
+          const href = `/${locale}${tab.href}`;
 
-        if (tab.key === "home") {
-          isCurrentPath = pathname === homeDestination || pathname === `${homeDestination}/`;
-        } else if (tab.key === "explore") {
-          isCurrentPath =
-            pathname.startsWith(`/${locale}/search`) &&
-            !pathname.startsWith(`/${locale}/search/discover`);
-        } else if (tab.key === "reels") {
-          isCurrentPath = pathname.startsWith(`/${locale}/search/discover`);
-        } else if (tab.key === "profile") {
-          isCurrentPath =
-            pathname.startsWith(`/${locale}${tab.href}`) &&
-            !pathname.includes("/favorites");
-        } else {
-          isCurrentPath = pathname.startsWith(`/${locale}${tab.href}`);
-        }
-
-        const isActive = activePendingKey ? activePendingKey === tab.key : isCurrentPath;
-        const Icon = tab.icon;
-        const isCenter = tab.key === "add";
-
-        if (isCenter) {
           return (
             <Link
               key={tab.key}
-              href={`/${locale}${tab.href}`}
-              prefetch={true}
-              onClick={() => {
-                if (!isCurrentPath) {
-                  setPendingTab({ from: pathname, key: tab.key });
-                }
+              href={href}
+              onClick={(event) => {
+                if (tab.key === "home") handleHomeIconClick(event, active);
               }}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-md transition-transform active:scale-90"
-              aria-label={t("addPlan")}
+              aria-label={t(tab.key)}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]",
+                isReelsRoute
+                  ? "text-white/75 hover:bg-white/10"
+                  : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]",
+                active && "text-[var(--color-primary)]",
+              )}
             >
-              <Icon className="h-5 w-5" />
+              <Icon
+                className="h-[var(--size-icon)] w-[var(--size-icon)]"
+                fill={active ? "currentColor" : "none"}
+                strokeWidth={active ? 2.5 : 1.8}
+                aria-hidden="true"
+              />
+              {active && (
+                <span
+                  className="absolute -bottom-0.5 h-1 w-1 rounded-full bg-[var(--color-primary)]"
+                  aria-hidden="true"
+                />
+              )}
             </Link>
           );
-        }
-
-        return (
-          <Link
-            key={tab.key}
-            href={tab.key === "home" ? homeDestination : `/${locale}${tab.href}`}
-            prefetch={true}
-            onClick={(event) => {
-              if (tab.key === "home") {
-                handleHomeIconClick(event, isCurrentPath);
-              }
-              if (!isCurrentPath) {
-                setPendingTab({ from: pathname, key: tab.key });
-              }
-            }}
-            className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[10px] font-medium transition-all active:scale-90 sm:text-xs",
-              isActive
-                ? "text-[var(--color-primary)]"
-                : "text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]"
-            )}
-            aria-current={isActive ? "page" : undefined}
-          >
-            <Icon
-              className={cn(
-                "h-5 w-5 transition-all",
-                isActive && "text-[var(--color-primary)] scale-110"
-              )}
-              strokeWidth={isActive ? 2.5 : 2}
-            />
-            <span className={cn(isActive && "font-semibold")}>{t(tab.key)}</span>
-          </Link>
-        );
-      })}
+        })}
       </div>
     </nav>
   );

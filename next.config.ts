@@ -13,6 +13,10 @@ const appHost = (() => {
   }
 })();
 
+const apiServerUrl = (
+  process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
@@ -101,6 +105,17 @@ const nextConfig: NextConfig = {
             value: "strict-origin-when-cross-origin",
           },
         ],
+      },
+    ];
+  },
+
+  async rewrites() {
+    if (process.env.NODE_ENV !== "development") return [];
+
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${apiServerUrl}/api/:path*`,
       },
     ];
   },

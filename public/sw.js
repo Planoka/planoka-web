@@ -47,9 +47,9 @@ if (typeof workbox !== "undefined") {
   workbox.core.clientsClaim();
 
   const CACHE_NAMES = {
-    static: "planoka-static-v3",
-    images: "planoka-images-v3",
-    tiles: "planoka-map-tiles-v3",
+    static: "planoka-static-v4",
+    images: "planoka-images-v4",
+    tiles: "planoka-map-tiles-v4",
   };
 
   /* Purge les anciens caches (ex: planoka-pages-v1, planoka-static-v1) pour éviter les ChunkLoadError */
@@ -72,6 +72,19 @@ if (typeof workbox !== "undefined") {
     { url: "/icons/icon-192x192.png", revision: "1.0.2" },
     { url: "/icons/logo.png", revision: "1.0.2" },
   ]);
+
+  /* API responses and video/Range requests must always reach the network. */
+  workbox.routing.registerRoute(
+    ({ url }) => url.pathname.startsWith("/api/"),
+    new workbox.strategies.NetworkOnly()
+  );
+  workbox.routing.registerRoute(
+    ({ request, url }) =>
+      request.headers.has("range") ||
+      url.pathname.includes("/video/") ||
+      /\.(mp4|webm|mov|m4v|m3u8)$/i.test(url.pathname),
+    new workbox.strategies.NetworkOnly()
+  );
 
   /* 2. Assets statiques Next.js (/_next/static/...) -> CacheFirst (noms déjà hashés de façon unique) */
   workbox.routing.registerRoute(

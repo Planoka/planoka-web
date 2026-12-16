@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import {
-  Heart,
   Bookmark,
   MessageCircle,
   Share2,
@@ -24,6 +23,7 @@ import {
   Loader2,
   AlertCircle,
   RefreshCw,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -562,7 +562,7 @@ export function DiscoverFeed({
 
   if (reels.length === 0) {
     return (
-      <div className="flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--color-bg-page)] px-6">
+      <div className="flex h-full flex-col items-center justify-center gap-4 bg-[var(--color-bg-page)] px-6">
         <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--color-primary-light)]">
           <Compass size={40} className="text-[var(--color-primary)]" />
         </div>
@@ -591,7 +591,7 @@ export function DiscoverFeed({
   }
 
   return (
-    <div className="relative h-dvh bg-black" role="region" aria-label="Lecteur Reels Planoka">
+    <div className="relative h-full bg-black" role="region" aria-label="Lecteur Reels Planoka">
       <button
         type="button"
         onClick={onBack}
@@ -699,7 +699,7 @@ export function DiscoverFeed({
               <div
                 key={item.planId}
                 aria-hidden="true"
-                className="h-dvh w-full snap-start snap-always"
+                className="h-full w-full snap-start snap-always"
               />
             );
           }
@@ -730,9 +730,9 @@ export function DiscoverFeed({
                 setPaused(false);
                 isLongPressRef.current = false;
               }}
-              className="relative flex h-dvh w-full snap-start snap-always items-center justify-center select-none md:py-4"
+              className="relative flex h-full w-full snap-start snap-always items-center justify-center select-none md:py-4"
             >
-              <div className="relative h-full w-full overflow-hidden bg-black md:max-w-[460px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl">
+              <div className="relative h-full w-full overflow-hidden bg-black md:max-w-[420px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl">
                 {isVisible && backdropSrc && (
                   <Image
                     src={backdropSrc}
@@ -936,7 +936,7 @@ export function DiscoverFeed({
                       animate={{ opacity: [0, 1, 0], scale: [0.6, 1.2, 1.5] }}
                       transition={{ duration: 0.65, ease: ease.standard }}
                     >
-                      <Heart size={88} className="fill-red-500 text-red-500 drop-shadow-2xl" />
+                      <Zap size={88} className="fill-[var(--color-primary)] text-[var(--color-primary)] drop-shadow-2xl" />
                     </m.div>
                   </div>
                 )}
@@ -980,7 +980,7 @@ export function DiscoverFeed({
                           : "bg-black/45 text-white hover:bg-black/60"
                       )}
                     >
-                      <Heart size={22} className={cn(state.boosted && "fill-white")} />
+                      <Zap size={22} className={cn(state.boosted && "fill-white")} />
                     </div>
                     <span className="text-xs font-semibold text-white">{state.boosts}</span>
                   </m.button>

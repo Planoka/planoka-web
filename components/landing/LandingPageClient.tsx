@@ -467,7 +467,7 @@ export function LandingPageClient() {
               </div>
               <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
                 {[
-                  ["mapTitle", "mapDescription", "openMap", `/${locale}/search`],
+                  ["mapTitle", "mapDescription", "openMap", `/${locale}/explore`],
                   ["previewTitle", "previewDescription", "seePlans", `/${locale}/plans`],
                   ["saveTitle", "saveDescription", "myFavorites", `/${locale}/profile/favorites`],
                 ].map(([title, description, link, href], index) => (
