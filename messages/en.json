@@ -253,7 +253,7 @@
     "welcomeDesc": "A few steps to personalize your experience and discover the best deals near you.",
     "welcomeFeatures": {
       "explore": "Explore hundreds of verified deals",
-      "recommendations": "Get personalized recommendations",
+      "recommendations": "Get recommendations based on your choices",
       "local": "Find the best spots in your city",
       "boost": "Boost the plans you love"
     },
@@ -270,13 +270,21 @@
     },
     "minCategories": "Select at least 3 categories",
     "maxCategories": "Maximum 8 categories",
+    "categoriesLoading": "Loading categories...",
+    "categoriesLoadError": "Categories could not be loaded.",
+    "categoriesEmpty": "No categories are available right now.",
+    "selectedCategories": "{count, plural, =0 {No categories selected} one {# category selected} other {# categories selected}}",
+    "selectAtLeastThree": "Choose at least 3 categories to continue.",
+    "retry": "Try again",
     "skip": "Skip",
     "next": "Next",
     "back": "Back",
     "finish": "Get started",
     "city": {
       "title": "Your main city",
-      "subtitle": "Receive deals around your city"
+      "subtitle": "Receive deals around your city",
+      "searchPlaceholder": "Search for a city...",
+      "noResults": "No cities found"
     },
     "notifications": {
       "title": "Your notifications",
@@ -297,13 +305,32 @@
         "title": "Deal alerts",
         "desc": "Get notified about exclusive offers and discounts"
       },
-      "summary": "Smart personalization",
-      "summaryDesc": "Our algorithms select the most relevant deals for you"
+      "summary": "Recommendations based on your choices",
+      "summaryDesc": "The categories and city you choose help tailor the plans shown to you."
     },
     "budget": {
       "title": "Your budget",
       "subtitle": "For recommendations tailored to your means",
-      "hint": "You can change these preferences anytime in settings."
+      "hint": "You can change these preferences anytime in settings.",
+      "selected": "Selected",
+      "presets": {
+        "economical": {
+          "title": "Budget-friendly",
+          "description": "Free to 5,000 XAF"
+        },
+        "moderate": {
+          "title": "Moderate",
+          "description": "Up to 20,000 XAF"
+        },
+        "premium": {
+          "title": "Premium",
+          "description": "Up to 50,000 XAF"
+        },
+        "any": {
+          "title": "All budgets",
+          "description": "Up to 100,000 XAF"
+        }
+      }
     }
   },
   "common": {

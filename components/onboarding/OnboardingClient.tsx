@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -101,11 +100,9 @@ export function OnboardingClient() {
       <div className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-page)] pt-[env(safe-area-inset-top)]">
         {/* Thin progress bar */}
         <div className="h-1 w-full bg-[var(--color-border)]">
-          <motion.div
-            className="h-full bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)]"
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
+          <div
+            className="h-full bg-[var(--color-primary)]"
+            style={{ width: `${progress}%` }}
           />
         </div>
 
@@ -113,9 +110,7 @@ export function OnboardingClient() {
         <div className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-3">
           {STEPS.map((_, index) => (
             <div key={index} className="flex items-center gap-2">
-              <motion.div
-                initial={{ scale: 0.5 }}
-                animate={{ scale: 1 }}
+              <div
                 className={cn(
                   "flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all sm:h-8 sm:w-8",
                   index < step
@@ -126,7 +121,7 @@ export function OnboardingClient() {
                 )}
               >
                 {index < step ? <Check className="h-3.5 w-3.5" /> : index + 1}
-              </motion.div>
+              </div>
               {/* Label hidden on mobile, visible on sm+ */}
               <span className={cn(
                 "hidden text-xs font-medium sm:inline",
@@ -148,15 +143,7 @@ export function OnboardingClient() {
       {/* Main content — scrollable, padded for fixed top and bottom */}
       <div className="flex-1 overflow-y-auto pt-[88px] pb-[88px] sm:pt-[96px] sm:pb-[96px]">
         <div className="flex min-h-full items-start justify-center px-4 py-6 sm:items-center sm:py-0">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: 30 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -30 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="w-full max-w-md"
-            >
+            <div key={step} className="w-full max-w-md">
               {currentStep === "welcome" && <StepWelcome />}
               {currentStep === "categories" && (
                 <StepCategories selected={selectedCategories} onSelect={setSelectedCategories} />
@@ -168,8 +155,7 @@ export function OnboardingClient() {
                 <StepNotifications notifications={notifications} onChange={setNotifications} />
               )}
               {currentStep === "budget" && <StepBudget onChange={setBudgetRange} />}
-            </motion.div>
-          </AnimatePresence>
+            </div>
         </div>
       </div>
 
@@ -202,8 +188,8 @@ export function OnboardingClient() {
             }
             className={cn(
               "gap-1.5 h-11 min-w-[140px] flex-1 max-w-[200px] rounded-xl text-sm font-semibold transition-all",
-              "bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)]",
-              "text-white shadow-[0_4px_14px_0_rgba(232,97,10,0.35)]",
+              "bg-[var(--color-primary)]",
+              "text-white",
               "disabled:opacity-40 disabled:shadow-none"
             )}
           >

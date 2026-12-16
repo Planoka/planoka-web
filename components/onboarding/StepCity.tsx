@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { motion } from "motion/react";
 import { MapPin, Check, Search } from "lucide-react";
 import { CAMEROON_CITIES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -22,27 +21,18 @@ export function StepCity({ selected, onSelect }: StepCityProps) {
 
   return (
     <div>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center mb-6 sm:mb-8"
-      >
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
-          className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-primary-light)] sm:h-20 sm:w-20 sm:rounded-3xl"
-        >
-          <MapPin className="h-8 w-8 text-[var(--color-primary)] sm:h-10 sm:w-10" />
-        </motion.div>
+      <div className="mb-6 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--color-primary-light)]">
+          <MapPin className="h-6 w-6 text-[var(--color-primary)]" aria-hidden="true" />
+        </div>
 
-        <h2 className="text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
           {t("city.title")}
         </h2>
-        <p className="mt-1.5 text-sm text-[var(--color-text-secondary)] sm:text-base">
+        <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
           {t("city.subtitle")}
         </p>
-      </motion.div>
+      </div>
 
       <div className="relative mx-auto max-w-sm">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-tertiary)]" />
@@ -50,47 +40,46 @@ export function StepCity({ selected, onSelect }: StepCityProps) {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Rechercher une ville..."
-          className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] py-2.5 pl-10 pr-4 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20 transition-all sm:py-3"
+          placeholder={t("city.searchPlaceholder")}
+          aria-label={t("city.searchPlaceholder")}
+          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] py-2.5 pr-4 pl-10 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)]"
         />
       </div>
 
-      <div className="mt-3 grid max-w-sm mx-auto grid-cols-1 gap-2 max-h-[40vh] overflow-y-auto pr-1 scrollbar-none">
-        {filtered.map((city, i) => (
-          <motion.button
+      <div className="mx-auto mt-3 grid max-h-[40vh] max-w-sm grid-cols-1 gap-2 overflow-y-auto pr-1 scrollbar-none">
+        {filtered.map((city) => (
+          <button
             key={city}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.03 }}
-            whileTap={{ scale: 0.98 }}
+            type="button"
             onClick={() => onSelect(city)}
+            aria-pressed={selected === city}
             className={cn(
-              "flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition-all sm:px-4 sm:py-3",
+              "flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left sm:px-4 sm:py-3",
               selected === city
-                ? "border-[var(--color-primary)] bg-[var(--color-primary-light)] shadow-sm"
-                : "border-transparent bg-[var(--color-bg-card)] hover:border-[var(--color-border-strong)]",
+                ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
+                : "border-[var(--color-border)] bg-[var(--color-bg-card)] hover:border-[var(--color-primary)]",
             )}
           >
             <div
               className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors sm:h-10 sm:w-10",
-                selected === city ? "bg-[var(--color-primary)] text-white" : "bg-[var(--color-bg-surface)] text-[var(--color-text-tertiary)]",
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded-md sm:h-10 sm:w-10",
+                selected === city
+                  ? "bg-[var(--color-primary)] text-white"
+                  : "bg-[var(--color-bg-surface)] text-[var(--color-text-tertiary)]",
               )}
             >
               {selected === city ? (
-                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300 }}>
-                  <Check className="h-4 w-4 sm:h-5 sm:w-5" />
-                </motion.div>
+                <Check className="h-4 w-4 sm:h-5 sm:w-5" />
               ) : (
-                <MapPin className="h-4 w-4 sm:h-5 sm:w-5" />
+                <MapPin className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
               )}
             </div>
             <span className="text-sm font-medium text-[var(--color-text-primary)]">{city}</span>
-          </motion.button>
+          </button>
         ))}
         {filtered.length === 0 && (
           <p className="py-8 text-center text-sm text-[var(--color-text-tertiary)]">
-            Aucune ville trouvée
+            {t("city.noResults")}
           </p>
         )}
       </div>

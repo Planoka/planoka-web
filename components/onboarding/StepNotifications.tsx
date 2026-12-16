@@ -1,8 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { motion } from "motion/react";
-import { Bell, Mail, Zap, Tag, Sparkles } from "lucide-react";
+import { Bell, Mail, Zap, Tag, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type NotificationPrefs = {
@@ -18,10 +17,10 @@ type StepNotificationsProps = {
 };
 
 const NOTIFICATION_OPTIONS = [
-  { key: "push" as const, icon: Bell, titleKey: "notifications.push.title", descKey: "notifications.push.desc", color: "#E8610A" },
-  { key: "email" as const, icon: Mail, titleKey: "notifications.email.title", descKey: "notifications.email.desc", color: "#7C3AED" },
-  { key: "weekly" as const, icon: Zap, titleKey: "notifications.weekly.title", descKey: "notifications.weekly.desc", color: "#059669" },
-  { key: "deals" as const, icon: Tag, titleKey: "notifications.deals.title", descKey: "notifications.deals.desc", color: "#DB2777" },
+  { key: "push" as const, icon: Bell, titleKey: "notifications.push.title", descKey: "notifications.push.desc" },
+  { key: "email" as const, icon: Mail, titleKey: "notifications.email.title", descKey: "notifications.email.desc" },
+  { key: "weekly" as const, icon: Zap, titleKey: "notifications.weekly.title", descKey: "notifications.weekly.desc" },
+  { key: "deals" as const, icon: Tag, titleKey: "notifications.deals.title", descKey: "notifications.deals.desc" },
 ];
 
 function Toggle({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
@@ -55,73 +54,50 @@ export function StepNotifications({ notifications, onChange }: StepNotifications
 
   return (
     <div>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center mb-6 sm:mb-8"
-      >
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
-          className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-primary-light)] sm:h-20 sm:w-20 sm:rounded-3xl"
-        >
-          <Bell className="h-8 w-8 text-[var(--color-primary)] sm:h-10 sm:w-10" />
-        </motion.div>
+      <div className="mb-6 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--color-primary-light)]">
+          <Bell className="h-6 w-6 text-[var(--color-primary)]" aria-hidden="true" />
+        </div>
 
-        <h2 className="text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
           {t("notifications.title")}
         </h2>
-        <p className="mt-1.5 text-sm text-[var(--color-text-secondary)] sm:text-base">
+        <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
           {t("notifications.subtitle")}
         </p>
-      </motion.div>
+      </div>
 
-      <div className="space-y-2.5">
-        {NOTIFICATION_OPTIONS.map((option, i) => (
-          <motion.div
+      <div className="space-y-2">
+        {NOTIFICATION_OPTIONS.map((option) => (
+          <div
             key={option.key}
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15 + i * 0.06 }}
+            className={cn(
+              "flex items-center gap-3 rounded-lg border p-3 sm:p-4",
+              notifications[option.key]
+                ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
+                : "border-[var(--color-border)] bg-[var(--color-bg-card)]"
+            )}
           >
-            <div
-              className={cn(
-                "flex items-center gap-3 rounded-xl border p-3 sm:rounded-2xl sm:p-4 transition-all",
-                notifications[option.key]
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
-                  : "border-[var(--color-border)] bg-[var(--color-bg-card)]"
-              )}
-            >
-              <div
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12"
-                style={{ backgroundColor: `${option.color}15` }}
-              >
-                <option.icon className="h-5 w-5 sm:h-6 sm:w-6" style={{ color: option.color }} />
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">
-                  {t(option.titleKey)}
-                </h3>
-                <p className="text-xs text-[var(--color-text-tertiary)] sm:text-sm">
-                  {t(option.descKey)}
-                </p>
-              </div>
-
-              <Toggle checked={notifications[option.key]} onToggle={() => toggle(option.key)} />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[var(--color-bg-surface)] text-[var(--color-primary)] sm:h-11 sm:w-11">
+              <option.icon className="h-5 w-5" aria-hidden="true" />
             </div>
-          </motion.div>
+
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">
+                {t(option.titleKey)}
+              </h3>
+              <p className="text-xs text-[var(--color-text-tertiary)] sm:text-sm">
+                {t(option.descKey)}
+              </p>
+            </div>
+
+            <Toggle checked={notifications[option.key]} onToggle={() => toggle(option.key)} />
+          </div>
         ))}
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="mt-6 flex items-start gap-2.5 rounded-xl bg-[var(--color-bg-surface)] p-3 sm:rounded-2xl sm:p-4"
-      >
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+      <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] p-3 sm:p-4">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" aria-hidden="true" />
         <div>
           <p className="text-sm font-medium text-[var(--color-text-primary)]">
             {t("notifications.summary")}
@@ -130,7 +106,7 @@ export function StepNotifications({ notifications, onChange }: StepNotifications
             {t("notifications.summaryDesc")}
           </p>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -253,7 +253,7 @@
     "welcomeDesc": "Quelques étapes pour personnaliser votre expérience et découvrir les meilleurs plans près de chez vous.",
     "welcomeFeatures": {
       "explore": "Explorez des centaines de bons plans vérifiés",
-      "recommendations": "Recevez des recommandations personnalisées",
+      "recommendations": "Recevez des recommandations selon vos choix",
       "local": "Trouvez les meilleures adresses dans votre ville",
       "boost": "Boostez les plans que vous aimez"
     },
@@ -270,13 +270,21 @@
     },
     "minCategories": "Sélectionnez au moins 3 catégories",
     "maxCategories": "Maximum 8 catégories",
+    "categoriesLoading": "Chargement des catégories...",
+    "categoriesLoadError": "Les catégories n’ont pas pu être chargées.",
+    "categoriesEmpty": "Aucune catégorie n’est disponible pour le moment.",
+    "selectedCategories": "{count, plural, =0 {Aucune catégorie sélectionnée} one {# catégorie sélectionnée} other {# catégories sélectionnées}}",
+    "selectAtLeastThree": "Choisissez au moins 3 catégories pour continuer.",
+    "retry": "Réessayer",
     "skip": "Passer",
     "next": "Suivant",
     "back": "Retour",
     "finish": "Commencer",
     "city": {
       "title": "Votre ville principale",
-      "subtitle": "Recevez les bons plans autour de votre ville"
+      "subtitle": "Recevez les bons plans autour de votre ville",
+      "searchPlaceholder": "Rechercher une ville...",
+      "noResults": "Aucune ville trouvée"
     },
     "notifications": {
       "title": "Vos notifications",
@@ -297,13 +305,32 @@
         "title": "Alertes promotions",
         "desc": "Soyez informé des offres exclusives et réductions"
       },
-      "summary": "Personnalisation intelligente",
-      "summaryDesc": "Nos algorithmes sélectionnent les plans les plus pertinents pour vous"
+      "summary": "Recommandations selon vos choix",
+      "summaryDesc": "Les catégories et la ville que vous choisissez aident à adapter les plans proposés."
     },
     "budget": {
       "title": "Votre budget",
       "subtitle": "Pour des recommandations adaptées à vos moyens",
-      "hint": "Vous pourrez modifier ces préférences à tout moment dans les paramètres."
+      "hint": "Vous pourrez modifier ces préférences à tout moment dans les paramètres.",
+      "selected": "Sélectionné",
+      "presets": {
+        "economical": {
+          "title": "Économique",
+          "description": "Gratuit à 5 000 FCFA"
+        },
+        "moderate": {
+          "title": "Modéré",
+          "description": "Jusqu’à 20 000 FCFA"
+        },
+        "premium": {
+          "title": "Premium",
+          "description": "Jusqu’à 50 000 FCFA"
+        },
+        "any": {
+          "title": "Tous les budgets",
+          "description": "Jusqu’à 100 000 FCFA"
+        }
+      }
     }
   },
   "common": {
