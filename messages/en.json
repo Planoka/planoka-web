@@ -2,6 +2,7 @@
   "nav": {
     "home": "Home",
     "explore": "Explore",
+    "reels": "Reels",
     "favorites": "Favorites",
     "profile": "Profile",
     "addPlan": "Add a plan",
@@ -355,7 +356,8 @@
         "darkMode": "Dark Mode",
         "help": "Help Center & FAQ",
         "contact": "Contact us",
-        "privacy": "Privacy Policy"
+        "privacy": "Privacy Policy",
+        "cookiePreferences": "Cookie preferences"
       },
       "signOut": "Sign out",
       "signOutSuccess": "Successfully signed out",

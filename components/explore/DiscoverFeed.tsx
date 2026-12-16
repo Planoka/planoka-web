@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { AnimatePresence, m } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -39,6 +40,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import type { Plan, ReelItem } from "@/types";
 import { DiscoverCommentsSheet } from "./DiscoverCommentsSheet";
+import { dur, ease, spring, stagger, useMotionLevel } from "@/lib/motion";
 
 interface DiscoverFeedProps {
   reels: ReelItem[];
@@ -87,7 +89,7 @@ export function DiscoverFeed({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoLoading, setVideoLoading] = useState(reels[0]?.reelFormat === "VIDEO");
   const [videoErrorPlanId, setVideoErrorPlanId] = useState<string | null>(null);
   const [slideByPlan, setSlideByPlan] = useState<Record<string, number>>({});
   const [localStateByPlan, setLocalStateByPlan] = useState<
@@ -96,16 +98,17 @@ export function DiscoverFeed({
   const [pendingActionByPlan, setPendingActionByPlan] = useState<Record<string, boolean>>({});
   const [heartBurstPlanId, setHeartBurstPlanId] = useState<string | null>(null);
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  const [pageVisible, setPageVisible] = useState(true);
+  const motionLevel = useMotionLevel();
+  const prefersReducedMotion = motionLevel === "off";
 
   const containerRef = useRef<HTMLDivElement>(null);
   const activeVideoRef = useRef<HTMLVideoElement>(null);
   const lastTapRef = useRef<{ time: number; planId: string }>({ time: 0, planId: "" });
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isLongPressRef = useRef(false);
 
   const impressedRef = useRef<Set<string>>(new Set());
   const viewedRef = useRef<Set<string>>(new Set());
@@ -113,18 +116,17 @@ export function DiscoverFeed({
   const activeStartMsRef = useRef<number>(0);
 
   useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const listener = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    mq.addEventListener("change", listener);
-    return () => {
-      mq.removeEventListener("change", listener);
-    };
+    const updateVisibility = () => setPageVisible(document.visibilityState === "visible");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
   }, []);
 
   useEffect(() => {
     return () => {
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (heartBurstTimerRef.current) clearTimeout(heartBurstTimerRef.current);
       void reelsTracker.flush();
     };
   }, []);
@@ -166,7 +168,7 @@ export function DiscoverFeed({
 
   useEffect(() => {
     if (!currentReel || currentReel.reelFormat !== "PHOTOS") return;
-    if (paused || prefersReducedMotion || currentReel.media.length <= 1) return;
+    if (paused || !pageVisible || prefersReducedMotion || currentReel.media.length <= 1) return;
 
     const currentSlideIdx = Math.min(
       slideByPlan[currentReel.planId] ?? 0,
@@ -213,7 +215,17 @@ export function DiscoverFeed({
     }, slideDuration);
 
     return () => clearTimeout(timer);
-  }, [currentReel, paused, prefersReducedMotion, slideByPlan]);
+  }, [currentReel, pageVisible, paused, prefersReducedMotion, slideByPlan]);
+
+  useEffect(() => {
+    const video = activeVideoRef.current;
+    if (!video) return;
+    if (!pageVisible || paused) {
+      video.pause();
+    } else if (currentReel?.reelFormat === "VIDEO") {
+      void video.play().catch(() => {});
+    }
+  }, [currentReel, pageVisible, paused]);
 
   const emitSkipIfApplicable = useCallback(
     (fromIndex: number, toIndex: number) => {
@@ -269,9 +281,9 @@ export function DiscoverFeed({
       emitSkipIfApplicable(currentIndex, newIndex);
       setCurrentIndex(newIndex);
       setPaused(false);
-      setVideoLoading(false);
+      setVideoLoading(reels[newIndex]?.reelFormat === "VIDEO");
     }
-  }, [currentIndex, emitSkipIfApplicable, reels.length]);
+  }, [currentIndex, emitSkipIfApplicable, reels]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -511,7 +523,11 @@ export function DiscoverFeed({
       lastTapRef.current = { time: 0, planId: "" };
       if (!prefersReducedMotion) {
         setHeartBurstPlanId(item.planId);
-        setTimeout(() => setHeartBurstPlanId((prev) => (prev === item.planId ? null : prev)), 700);
+        if (heartBurstTimerRef.current) clearTimeout(heartBurstTimerRef.current);
+        heartBurstTimerRef.current = setTimeout(
+          () => setHeartBurstPlanId((prev) => (prev === item.planId ? null : prev)),
+          700
+        );
       }
       if (!getEffectiveState(item).boosted) {
         void handleLike(item);
@@ -532,8 +548,6 @@ export function DiscoverFeed({
           setPaused(true);
         }
       }, 240);
-    } else if (item.reelFormat === "PHOTOS") {
-      setPaused((p) => !p);
     }
   };
 
@@ -577,7 +591,27 @@ export function DiscoverFeed({
             aria-label={muted ? "Activer le son" : "Couper le son"}
             className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-all hover:bg-black/70 active:scale-90"
           >
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            <AnimatePresence mode="wait" initial={false}>
+              <m.span
+                key={muted ? "muted" : "sound"}
+                initial={{ opacity: 0, rotate: motionLevel === "off" ? 0 : muted ? -12 : 12 }}
+                animate={{
+                  opacity: 1,
+                  rotate: motionLevel === "off" ? 0 : muted ? 0 : 12,
+                  scale: motionLevel === "off" || muted ? 1 : 1.08,
+                }}
+                exit={{
+                  opacity: 0,
+                  rotate: motionLevel === "off" ? 0 : muted ? 12 : -12,
+                }}
+                transition={{
+                  duration: motionLevel === "off" ? dur.micro : dur.base,
+                  ease: ease.standard,
+                }}
+              >
+                {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </m.span>
+            </AnimatePresence>
           </button>
         )}
       </div>
@@ -639,10 +673,42 @@ export function DiscoverFeed({
 
           const backdropSrc = videoPoster ?? activePhotoUrl;
 
+          if (!isVisible) {
+            return (
+              <div
+                key={item.planId}
+                aria-hidden="true"
+                className="h-dvh w-full snap-start snap-always"
+              />
+            );
+          }
+
           return (
             <div
               key={item.planId}
               onClick={(e) => handleSlideTap(e, item)}
+              onPointerDown={(event) => {
+                if (!isCurrent || item.reelFormat !== "PHOTOS") return;
+                const target = event.target;
+                if (target instanceof HTMLElement && target.closest("button, a")) return;
+                isLongPressRef.current = false;
+                holdTimerRef.current = setTimeout(() => {
+                  isLongPressRef.current = true;
+                  setPaused(true);
+                }, 180);
+              }}
+              onPointerUp={() => {
+                if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+                if (isLongPressRef.current) {
+                  setPaused(false);
+                  isLongPressRef.current = false;
+                }
+              }}
+              onPointerCancel={() => {
+                if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+                setPaused(false);
+                isLongPressRef.current = false;
+              }}
               className="relative flex h-dvh w-full snap-start snap-always items-center justify-center select-none md:py-4"
             >
               <div className="relative h-full w-full overflow-hidden bg-black md:max-w-[460px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl">
@@ -659,6 +725,16 @@ export function DiscoverFeed({
 
                 {item.reelFormat === "VIDEO" && (
                   <>
+                    {isVisible && videoPoster && (
+                      <Image
+                        src={videoPoster}
+                        alt={item.title}
+                        fill
+                        className="relative z-10 object-contain object-center"
+                        sizes="(max-width: 768px) 100vw, 460px"
+                        priority={index <= currentIndex + 1}
+                      />
+                    )}
                     {isCurrent && videoSrc && videoErrorPlanId !== item.planId ? (
                       <video
                         ref={activeVideoRef}
@@ -720,16 +796,9 @@ export function DiscoverFeed({
                           setVideoLoading(false);
                           setVideoErrorPlanId(item.planId);
                         }}
-                        className="relative z-10 h-full w-full object-contain object-center"
-                      />
-                    ) : isVisible && videoPoster ? (
-                      <Image
-                        src={videoPoster}
-                        alt={item.title}
-                        fill
-                        className="relative z-10 object-contain object-center"
-                        sizes="(max-width: 768px) 100vw, 460px"
-                        priority={index <= 1}
+                        className={`relative z-20 h-full w-full object-contain object-center transition-opacity duration-200 ${
+                          videoLoading ? "opacity-0" : "opacity-100"
+                        }`}
                       />
                     ) : null}
 
@@ -784,9 +853,19 @@ export function DiscoverFeed({
                             >
                               <div
                                 className={cn(
-                                  "h-full rounded-full transition-all duration-300",
-                                  idx <= activePhotoIdx ? "w-full bg-white" : "w-0 bg-white"
+                                  "h-full origin-left rounded-full bg-white",
+                                  idx < activePhotoIdx && "scale-x-100",
+                                  idx > activePhotoIdx && "scale-x-0",
+                                  idx === activePhotoIdx &&
+                                    !prefersReducedMotion &&
+                                    "reel-progress-active",
+                                  (paused || !pageVisible) && "reel-progress-paused"
                                 )}
+                                style={{
+                                  animationDuration: `${
+                                    item.media[idx]?.durationMs ?? DEFAULT_PHOTO_SLIDE_DURATION_MS
+                                  }ms`,
+                                }}
                               />
                             </div>
                           ))}
@@ -831,16 +910,42 @@ export function DiscoverFeed({
 
                 {!prefersReducedMotion && heartBurstPlanId === item.planId && (
                   <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-                    <Heart size={88} className="animate-ping fill-red-500 text-red-500 drop-shadow-2xl" />
+                    <m.div
+                      initial={{ opacity: 0, scale: 0.6 }}
+                      animate={{ opacity: [0, 1, 0], scale: [0.6, 1.2, 1.5] }}
+                      transition={{ duration: 0.65, ease: ease.standard }}
+                    >
+                      <Heart size={88} className="fill-red-500 text-red-500 drop-shadow-2xl" />
+                    </m.div>
                   </div>
                 )}
 
-                <div
+                <m.div
                   onClick={(e) => e.stopPropagation()}
+                  initial={false}
+                  animate={isCurrent ? "visible" : "hidden"}
+                  variants={{
+                    hidden: motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: 8 },
+                    visible: {
+                      opacity: 1,
+                      y: motionLevel === "off" ? 0 : 0,
+                      transition:
+                        motionLevel === "off"
+                          ? { duration: dur.micro }
+                          : { ...spring.soft, staggerChildren: stagger },
+                    },
+                  }}
+                  aria-hidden={!isCurrent}
+                  style={{ pointerEvents: isCurrent ? "auto" : "none" }}
                   className="absolute right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-4 md:right-4 md:bottom-8"
                 >
-                  <button
+                  <m.button
                     type="button"
+                    variants={{
+                      hidden: motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: 8 },
+                      visible: { opacity: 1, y: 0 },
+                    }}
+                    whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     disabled={pendingActionByPlan[`like:${item.planId}`]}
                     onClick={() => void handleLike(item)}
                     className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90 disabled:opacity-60"
@@ -857,10 +962,15 @@ export function DiscoverFeed({
                       <Heart size={22} className={cn(state.boosted && "fill-white")} />
                     </div>
                     <span className="text-xs font-semibold text-white">{state.boosts}</span>
-                  </button>
+                  </m.button>
 
-                  <button
+                  <m.button
                     type="button"
+                    variants={{
+                      hidden: motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: 8 },
+                      visible: { opacity: 1, y: 0 },
+                    }}
+                    whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     onClick={() => setCommentsPlan(reelToCommentPlan(item))}
                     className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
                     aria-label="Commentaires"
@@ -871,10 +981,15 @@ export function DiscoverFeed({
                     <span className="text-xs font-semibold text-white">
                       {item.counters.comments}
                     </span>
-                  </button>
+                  </m.button>
 
-                  <button
+                  <m.button
                     type="button"
+                    variants={{
+                      hidden: motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: 8 },
+                      visible: { opacity: 1, y: 0 },
+                    }}
+                    whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     disabled={pendingActionByPlan[`fav:${item.planId}`]}
                     onClick={() => void handleFavorite(item)}
                     className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90 disabled:opacity-60"
@@ -890,10 +1005,15 @@ export function DiscoverFeed({
                     >
                       <Bookmark size={22} className={cn(state.favorited && "fill-white")} />
                     </div>
-                  </button>
+                  </m.button>
 
-                  <button
+                  <m.button
                     type="button"
+                    variants={{
+                      hidden: motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: 8 },
+                      visible: { opacity: 1, y: 0 },
+                    }}
+                    whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     onClick={() => void handleShare(item)}
                     className="flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-90"
                     aria-label="Partager"
@@ -902,8 +1022,8 @@ export function DiscoverFeed({
                       <Share2 size={22} />
                     </div>
                     <span className="text-xs font-semibold text-white">{state.shares}</span>
-                  </button>
-                </div>
+                  </m.button>
+                </m.div>
 
                 <div
                   onClick={(e) => e.stopPropagation()}

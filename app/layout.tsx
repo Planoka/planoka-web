@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
 import { ThemeProviderWrapper } from "@/components/providers/ThemeProviderWrapper";
+import { MotionProvider } from "@/components/providers/MotionProvider";
 import "@/app/[locale]/globals.css";
 
 const inter = Inter({
@@ -88,7 +89,12 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col bg-[var(--color-bg-page)] text-[var(--color-text-primary)]">
-        <ThemeProviderWrapper>{children}</ThemeProviderWrapper>
+        <noscript>
+          <style>{".landing-reveal{opacity:1!important;transform:none!important}"}</style>
+        </noscript>
+        <MotionProvider>
+          <ThemeProviderWrapper>{children}</ThemeProviderWrapper>
+        </MotionProvider>
       </body>
     </html>
   );

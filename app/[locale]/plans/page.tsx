@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { AnimatePresence, m } from "motion/react";
 import {
   Search,
   Flame,
@@ -30,6 +31,7 @@ import { getApiErrorMessage } from "@/lib/api";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
 import type { Plan } from "@/types";
+import { dur, ease, spring, stagger, useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
 function FeedPostSkeleton() {
   return (
@@ -60,7 +62,28 @@ function PlansPageContent() {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
+  const [animateFirstBatch, setAnimateFirstBatch] = useState(false);
+  const [sortTransition, setSortTransition] = useState(false);
+  const sortTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const motionLevel = useMotionLevel();
+  const { ref: reelsCardRef, isVisible: isReelsCardVisible } =
+    useMotionVisibility<HTMLSpanElement>();
+
+  useEffect(() => {
+    const key = "planoka:plans:initial-motion-played";
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, "1");
+    let stopTimer: number | null = null;
+    const startTimer = window.setTimeout(() => {
+      setAnimateFirstBatch(true);
+      stopTimer = window.setTimeout(() => setAnimateFirstBatch(false), 1200);
+    }, 0);
+    return () => {
+      window.clearTimeout(startTimer);
+      if (stopTimer) window.clearTimeout(stopTimer);
+    };
+  }, []);
 
   const {
     plans,
@@ -125,8 +148,16 @@ function PlansPageContent() {
   };
 
   const handleSortChange = (sort: "recent" | "popular") => {
+    if (sort === sortBy) return;
+    setSortTransition(true);
+    if (sortTimerRef.current) clearTimeout(sortTimerRef.current);
+    sortTimerRef.current = setTimeout(() => setSortTransition(false), 180);
     setSortBy(sort);
   };
+
+  useEffect(() => () => {
+    if (sortTimerRef.current) clearTimeout(sortTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const node = loadMoreRef.current;
@@ -176,28 +207,44 @@ function PlansPageContent() {
                 <button
                   type="button"
                   onClick={() => handleSortChange("recent")}
+                  aria-pressed={sortBy === "recent"}
                   className={cn(
-                    "flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
+                    "relative flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
                     sortBy === "recent"
-                      ? "bg-[var(--color-primary)] text-white"
+                      ? "text-white"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-card)]"
                   )}
                 >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{locale === "en" ? "Recent" : "Récents"}</span>
+                  {sortBy === "recent" && (
+                    <m.span
+                      layoutId={motionLevel === "off" ? undefined : "feed-sort-indicator"}
+                      className="absolute inset-0 rounded-xl bg-[var(--color-primary)]"
+                      transition={spring.soft}
+                    />
+                  )}
+                  <Clock className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10 hidden sm:inline">{locale === "en" ? "Recent" : "Récents"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSortChange("popular")}
+                  aria-pressed={sortBy === "popular"}
                   className={cn(
-                    "flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
+                    "relative flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-all active:scale-95",
                     sortBy === "popular"
-                      ? "bg-[var(--color-primary)] text-white"
+                      ? "text-white"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-card)]"
                   )}
                 >
-                  <Flame className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
+                  {sortBy === "popular" && (
+                    <m.span
+                      layoutId={motionLevel === "off" ? undefined : "feed-sort-indicator"}
+                      className="absolute inset-0 rounded-xl bg-[var(--color-primary)]"
+                      transition={spring.soft}
+                    />
+                  )}
+                  <Flame className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10 hidden sm:inline">{locale === "en" ? "Popular" : "Populaires"}</span>
                 </button>
               </div>
 
@@ -260,16 +307,38 @@ function PlansPageContent() {
             />
           ) : visiblePlans.length > 0 ? (
             <>
-              <div className="space-y-6">
-                {visiblePlans.map((plan, idx) => (
-                  <InstagramPlanPost
-                    key={plan.id}
-                    plan={plan}
-                    priority={idx === 0}
-                    onOpenComments={setCommentsPlan}
-                  />
-                ))}
-              </div>
+              <m.div
+                animate={{ opacity: sortTransition ? 0.72 : 1 }}
+                transition={{ duration: motionLevel === "off" ? dur.micro : dur.base }}
+                className="space-y-6"
+              >
+                <AnimatePresence initial={false} mode="sync">
+                  {visiblePlans.map((plan, idx) => (
+                    <m.div
+                      key={plan.id}
+                      layout={motionLevel !== "off"}
+                      initial={
+                        animateFirstBatch && motionLevel !== "off"
+                          ? { opacity: 0, y: 16 }
+                          : false
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                      transition={{
+                        duration: motionLevel === "off" ? dur.micro : dur.base,
+                        ease: ease.standard,
+                        delay: animateFirstBatch ? Math.min(idx * stagger, 0.28) : 0,
+                      }}
+                    >
+                      <InstagramPlanPost
+                        plan={plan}
+                        priority={idx === 0}
+                        onOpenComments={setCommentsPlan}
+                      />
+                    </m.div>
+                  ))}
+                </AnimatePresence>
+              </m.div>
               <div ref={loadMoreRef} className="h-4" aria-hidden="true" />
             </>
           ) : (
@@ -296,7 +365,13 @@ function PlansPageContent() {
               className="group relative block overflow-hidden rounded-3xl bg-gradient-to-br from-neutral-950 via-neutral-900 to-[#E8610A] p-5 text-white shadow-lg transition-transform hover:scale-[1.01] active:scale-[0.99]"
             >
               <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md">
-                <Clapperboard className="h-5 w-5 text-white" />
+                <m.span
+                  ref={reelsCardRef}
+                  animate={motionLevel === "full" && isReelsCardVisible ? { scale: [1, 1.08, 1] } : undefined}
+                  transition={{ duration: 2.8, repeat: Infinity, ease: ease.inOut }}
+                >
+                  <Clapperboard className="h-5 w-5 text-white" />
+                </m.span>
               </div>
               <h2 className="text-base font-bold">
                 {locale === "en" ? "Planoka Reels" : "Découvrir en Reels"}

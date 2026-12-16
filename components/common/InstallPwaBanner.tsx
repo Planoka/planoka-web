@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Download, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PWA_INSTALL_EVENT } from "@/lib/pwa-install";
+import { PWA_INSTALL_EVENT, setPwaInstallState } from "@/lib/pwa-install";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -27,15 +27,20 @@ export function InstallPwaBanner() {
 
     deferredPromptRef.current = null;
     setDeferredPrompt(null);
+    setPwaInstallState("installing");
 
     try {
       await prompt.prompt();
       const { outcome } = await prompt.userChoice;
       if (outcome === "accepted") {
+        setPwaInstallState("success");
         setShowBanner(false);
         localStorage.setItem(DISMISS_KEY, "true");
+      } else {
+        setPwaInstallState("idle");
       }
     } catch (error) {
+      setPwaInstallState("idle");
       console.error("[PWA] Install prompt failed:", error);
     }
   }, []);
@@ -73,6 +78,7 @@ export function InstallPwaBanner() {
       void handleInstallClick();
     };
     const handleAppInstalled = () => {
+      setPwaInstallState("success");
       deferredPromptRef.current = null;
       setDeferredPrompt(null);
       setShowBanner(false);

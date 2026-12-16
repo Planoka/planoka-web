@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import type { CSSProperties, ReactNode } from "react";
+import { m } from "motion/react";
+import { dur, ease, spring, stagger, useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
 type RevealProps = {
   children: ReactNode;
@@ -11,29 +12,28 @@ type RevealProps = {
 };
 
 export function LandingReveal({ children, className, delay = 0, id }: RevealProps) {
-  const reduceMotion = useReducedMotion();
+  const motionLevel = useMotionLevel();
+  const reduceMotion = motionLevel === "off";
 
   return (
-    <motion.div
+    <m.div
       initial={reduceMotion ? false : { opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.14 }}
       transition={
         reduceMotion
-          ? { duration: 0 }
+          ? { duration: dur.micro }
           : {
-              type: "spring",
-              stiffness: 110,
-              damping: 20,
-              mass: 0.8,
+              duration: dur.section,
+              ease: ease.standard,
               delay,
             }
       }
-      className={className}
+      className={`landing-reveal ${className ?? ""}`}
       id={id}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -44,30 +44,30 @@ type AnimatedWordsProps = {
 };
 
 export function AnimatedWords({ text, className, delay = 0 }: AnimatedWordsProps) {
-  const reduceMotion = useReducedMotion();
+  const motionLevel = useMotionLevel();
+  const reduceMotion = motionLevel === "off";
 
   return (
     <span className={className}>
       {text.split(" ").map((word, index) => (
-        <motion.span
+        <m.span
           key={`${word}-${index}`}
-          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={
             reduceMotion
-              ? { duration: 0 }
+              ? { duration: dur.micro }
               : {
-                  type: "spring",
-                  stiffness: 150,
-                  damping: 18,
-                  mass: 0.7,
-                  delay: delay + index * 0.065,
+                  ...spring.soft,
+                  delay: delay + index * stagger,
                 }
           }
-          className="inline-block mr-[0.25em]"
+          aria-hidden="true"
+          className="landing-animated-word inline-block"
+          style={{ animationDelay: `${delay + index * stagger}s` }}
         >
-          {word}
-        </motion.span>
+          {index > 0 ? " " : null}{word}
+        </m.span>
       ))}
     </span>
   );
@@ -88,20 +88,23 @@ export function LandingFloat({
   distance = 6,
   duration = 5.5,
 }: LandingFloatProps) {
-  const reduceMotion = useReducedMotion();
+  const motionLevel = useMotionLevel();
+  const { ref, isVisible } = useMotionVisibility<HTMLDivElement>();
 
   return (
-    <motion.div
-      animate={reduceMotion ? undefined : { y: [0, -distance, 0] }}
-      transition={
-        reduceMotion
-          ? { duration: 0 }
-          : { duration, delay, repeat: Infinity, ease: "easeInOut" }
+    <m.div
+      ref={ref}
+      className={`landing-float ${motionLevel === "full" && isVisible ? "landing-motion-active" : ""} ${className ?? ""}`}
+      style={
+        {
+          "--float-distance": `${distance}px`,
+          "--float-duration": `${duration}s`,
+          "--float-delay": `${delay}s`,
+        } as CSSProperties
       }
-      className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -112,19 +115,16 @@ type LandingPulseProps = {
 };
 
 export function LandingPulse({ children, className, delay = 0 }: LandingPulseProps) {
-  const reduceMotion = useReducedMotion();
+  const motionLevel = useMotionLevel();
+  const { ref, isVisible } = useMotionVisibility<HTMLDivElement>();
 
   return (
-    <motion.div
-      animate={reduceMotion ? undefined : { scale: [1, 1.018, 1] }}
-      transition={
-        reduceMotion
-          ? { duration: 0 }
-          : { duration: 4.2, delay, repeat: Infinity, ease: "easeInOut" }
-      }
-      className={className}
+    <m.div
+      ref={ref}
+      className={`landing-pulse ${motionLevel === "full" && isVisible ? "landing-motion-active" : ""} ${className ?? ""}`}
+      style={{ "--pulse-delay": `${delay}s` } as CSSProperties}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

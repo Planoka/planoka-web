@@ -87,6 +87,11 @@ export function PlanBottomSheet({
                 <MapPin size={12} />
                 <span>{plan.ville}</span>
               </div>
+              {plan.location_source === "CITY" && (
+                <p className="mt-1 text-[10px] text-[var(--color-text-tertiary)]">
+                  {locale === "en" ? "Approximate city location" : "Position approximative (ville)"}
+                </p>
+              )}
               <div className="mt-2 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
                 <span className="flex items-center gap-1">
                   <Heart size={12} className="text-red-500" />

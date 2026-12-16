@@ -44,6 +44,8 @@ import {
 import { releaseFeedVideoPlay, requestFeedVideoPlay } from "@/lib/video-coordinator";
 import type { Plan } from "@/types";
 import { toast } from "sonner";
+import { m } from "motion/react";
+import { spring, useMotionLevel } from "@/lib/motion";
 
 type InstagramPlanPostProps = {
   plan: Plan;
@@ -60,6 +62,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const locale = useLocale();
   const dateLocale = locale === "fr" ? fr : enUS;
   const { isSignedIn } = useAuth();
+  const motionLevel = useMotionLevel();
   const storeUser = useStore((s) => s.currentUser);
   const { data: categories = [] } = useCategories();
   const toggleHiddenCategory = useToggleHiddenCategory();
@@ -248,7 +251,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
     <article
       ref={postRef}
       className={cn(
-        "relative overflow-visible rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-sm transition-shadow hover:shadow-md",
+        "relative overflow-visible rounded-[28px] border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-md transition-shadow hover:shadow-lg",
         showMenu ? "z-30" : "z-0"
       )}
     >
@@ -467,7 +470,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         className="relative w-full overflow-hidden bg-[var(--color-bg-surface)] select-none"
-        style={{ aspectRatio: mediaAspect ?? 0.85, maxHeight: "620px" }}
+        style={{ aspectRatio: mediaAspect ?? 0.78, maxHeight: "680px" }}
       >
         {optimizedVideoSrc ? (
           <>
@@ -482,7 +485,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
                 if (v.videoWidth > 0 && v.videoHeight > 0) {
-                  setMediaAspect(Math.min(1.78, Math.max(0.8, v.videoWidth / v.videoHeight)));
+                  setMediaAspect(Math.min(0.82, Math.max(0.72, v.videoWidth / v.videoHeight)));
                 }
               }}
               className="h-full w-full object-cover object-center"
@@ -509,7 +512,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               onLoad={(e) => {
                 const img = e.currentTarget;
                 if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                  setMediaAspect(Math.min(1.78, Math.max(0.8, img.naturalWidth / img.naturalHeight)));
+                  setMediaAspect(Math.min(0.82, Math.max(0.72, img.naturalWidth / img.naturalHeight)));
                 }
               }}
               className="object-cover object-center"
@@ -584,10 +587,12 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
       <div className="px-4 pt-3 pb-4">
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button
+            <m.button
               type="button"
               onClick={triggerLike}
               aria-label="J'aime"
+              whileTap={motionLevel === "off" ? undefined : { scale: 1.25 }}
+              transition={spring.soft}
               className="group flex cursor-pointer items-center gap-1.5 transition-transform active:scale-75"
             >
               <Heart
@@ -603,7 +608,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                   {likeCount}
                 </span>
               )}
-            </button>
+            </m.button>
 
             <button
               type="button"
@@ -634,10 +639,12 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
             </button>
           </div>
 
-          <button
+          <m.button
             type="button"
             onClick={handleFavorite}
             aria-label={favorited ? "Retirer des favoris" : "Sauvegarder"}
+            whileTap={motionLevel === "off" ? undefined : { scale: 1.25 }}
+            transition={spring.soft}
             className="cursor-pointer transition-transform active:scale-75"
           >
             <Bookmark
@@ -648,7 +655,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                   : "text-[var(--color-text-primary)] hover:text-[var(--color-primary)]"
               )}
             />
-          </button>
+          </m.button>
         </div>
 
         {/* Title & expandable description */}

@@ -5,6 +5,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
+import { m } from "motion/react";
+import { useMotionLevel } from "@/lib/motion";
 import {
   MapPin,
   Heart,
@@ -47,6 +49,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
   const router = useRouter();
   const locale = useLocale();
   const { isSignedIn } = useAuth();
+  const motionLevel = useMotionLevel();
   const storeUser = useStore((s) => s.currentUser);
   const { data: categories = [] } = useCategories();
   const cat = resolvePlanCategoryMeta(plan, categories, locale);
@@ -221,28 +224,33 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
       >
         {/* Inner clipped media frame (laisse le dropdown menu déborder librement) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] md:rounded-2xl">
-          {optimizedVideoSrc ? (
-            <video
-              ref={videoRef}
-              src={optimizedVideoSrc}
-              poster={videoPoster}
-              muted={muted}
-              loop
-              playsInline
-              preload="none"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : optimizedImageSrc ? (
-            <Image
-              src={optimizedImageSrc}
-              alt={plan.titre}
-              fill
-              className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
-            />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
-          )}
+          <m.div
+            layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
+            className="absolute inset-0"
+          >
+            {optimizedVideoSrc ? (
+              <video
+                ref={videoRef}
+                src={optimizedVideoSrc}
+                poster={videoPoster}
+                muted={muted}
+                loop
+                playsInline
+                preload="none"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : optimizedImageSrc ? (
+              <Image
+                src={optimizedImageSrc}
+                alt={plan.titre}
+                fill
+                className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]" />
+            )}
+          </m.div>
 
           {/* Gradient overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 via-[40%] to-transparent md:from-black/65" />

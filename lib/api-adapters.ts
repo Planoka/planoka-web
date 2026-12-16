@@ -3,6 +3,7 @@ import type {
   Comment,
   FeedSource,
   Locale,
+  LocationSource,
   MediaType,
   Plan,
   PlanMediaItem,
@@ -84,6 +85,11 @@ function normalizeReelFormat(val: unknown): ReelFormat | undefined {
   const s = String(val ?? "").toUpperCase();
   if (s === "VIDEO" || s === "PHOTOS" || s === "NONE") return s;
   return undefined;
+}
+
+function normalizeLocationSource(val: unknown): LocationSource | undefined {
+  const source = String(val ?? "").toUpperCase();
+  return source === "GPS" || source === "CITY" ? source : undefined;
 }
 
 function normalizeProcessingStatus(val: unknown): VideoProcessingStatus | undefined {
@@ -209,6 +215,7 @@ export function normalizePlan(raw: unknown): Plan {
     updated_at: String(p.updatedAt ?? p.updated_at ?? new Date().toISOString()),
     latitude: parsedLat,
     longitude: parsedLng,
+    location_source: normalizeLocationSource(p.locationSource ?? p.location_source),
     author,
     category,
     categories,

@@ -7,6 +7,7 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 import { LayoutShell } from "@/components/layout/LayoutShell";
 import { InstallPwaBanner } from "@/components/common/InstallPwaBanner";
+import { CookieConsent } from "@/components/common/CookieConsent";
 import { getClerkPaths } from "@/lib/clerk-paths";
 
 export default async function LocaleLayout({
@@ -34,6 +35,7 @@ export default async function LocaleLayout({
           <ServiceWorkerRegister />
           <LayoutShell locale={locale}>{children}</LayoutShell>
           <InstallPwaBanner />
+          <CookieConsent />
         </QueryProvider>
       </NextIntlClientProvider>
     </ClerkProvider>

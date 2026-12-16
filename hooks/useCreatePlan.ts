@@ -83,18 +83,33 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       const uploadedPublicIds: string[] = [];
       const photoDrafts: UploadedMediaDraft[] = [];
       let videoDraft: UploadedMediaDraft | null = null;
+      const cleanupUploadedMedia = async () => {
+        if (uploadedPublicIds.length === 0) return;
+        try {
+          await uploadApi.deleteMedia(uploadedPublicIds);
+        } catch (cleanupError) {
+          toast.error(
+            `Impossible de nettoyer les médias importés : ${getApiErrorMessage(cleanupError)}`
+          );
+        }
+      };
 
       const uploadSingleFile = async (
         file: File,
         onProgress?: (percent: number) => void
-      ): Promise<UploadMediaResponse> => {
+      ): Promise<{ media: UploadMediaResponse; canDelete: boolean }> => {
         try {
           const uploadRes = await uploadApi.uploadMedia(file, onProgress);
-          return unwrapApiData<UploadMediaResponse>(uploadRes.data);
+          return {
+            media: unwrapApiData<UploadMediaResponse>(uploadRes.data),
+            canDelete: true,
+          };
         } catch (err) {
-          // Bascule vers Cloudinary direct uniquement si le proxy serverless rejette pour taille (413)
           if (axios.isAxiosError(err) && err.response?.status === 413) {
-            return await uploadApi.uploadDirectToCloudinary(file, onProgress);
+            return {
+              media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
+              canDelete: false,
+            };
           }
           throw err;
         }
@@ -129,8 +144,8 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
             )
           );
 
-          results.forEach((uploaded, idx) => {
-            if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
+          results.forEach(({ media: uploaded, canDelete }, idx) => {
+            if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
             if (uploaded?.url) {
               photoDrafts.push({
                 url: uploaded.url,
@@ -143,15 +158,16 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         }
 
         if (input.videoFile) {
-          const uploaded = await uploadSingleFile(input.videoFile, setUploadProgress);
-          if (uploaded?.publicId) uploadedPublicIds.push(uploaded.publicId);
+          const { media: uploaded, canDelete } = await uploadSingleFile(
+            input.videoFile,
+            setUploadProgress
+          );
+          if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
           if (uploaded?.processingStatus) {
             setVideoProcessingStatus(uploaded.processingStatus);
           }
           if (uploaded?.processingStatus === "FAILED") {
-            if (uploadedPublicIds.length > 0) {
-              uploadApi.deleteMedia(uploadedPublicIds).catch(() => {});
-            }
+            await cleanupUploadedMedia();
             throw new Error("Le traitement de la vidéo a échoué sur le serveur.");
           }
           if (uploaded?.url) {
@@ -187,9 +203,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         const response = await plansApi.create(payload);
         return normalizePlan(unwrapApiData(response.data));
       } catch (err) {
-        if (uploadedPublicIds.length > 0) {
-          uploadApi.deleteMedia(uploadedPublicIds).catch(() => {});
-        }
+        await cleanupUploadedMedia();
         throw err;
       }
     },

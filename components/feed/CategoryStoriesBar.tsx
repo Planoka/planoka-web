@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale } from "next-intl";
-import { Clapperboard, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
@@ -18,19 +17,6 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
 
   return (
     <div className="flex items-start gap-3.5 overflow-x-auto px-1 pt-1 pb-2 scrollbar-none">
-      {/* First Story: Planoka Reels / Discover */}
-      <Link
-        href={`/${locale}/search/discover`}
-        className="group flex w-[68px] shrink-0 flex-col items-center gap-1.5"
-      >
-        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] transition-transform group-hover:scale-105 group-active:scale-95">
-          <Clapperboard className="h-6 w-6 text-[var(--color-text-primary)]" />
-        </div>
-        <span className="max-w-full truncate text-[11px] font-semibold text-[var(--color-text-primary)]">
-          Reels
-        </span>
-      </Link>
-
       {/* All Plans circle */}
       <button
         type="button"

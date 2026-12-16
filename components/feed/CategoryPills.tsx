@@ -1,23 +1,39 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
+import { useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
 type CategoryPillsProps = {
   selected: string | null;
   onSelect: (categoryId: string | null) => void;
+  marquee?: boolean;
 };
 
-export function CategoryPills({ selected, onSelect }: CategoryPillsProps) {
+export function CategoryPills({ selected, onSelect, marquee = false }: CategoryPillsProps) {
   const locale = useLocale();
   const { data: categories = [], isLoading } = useCategories();
+  const motionLevel = useMotionLevel();
+  const { ref, isVisible } = useMotionVisibility<HTMLDivElement>();
 
   return (
-    <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+    <div
+      ref={ref}
+      className={cn(
+        "category-pills-viewport pb-2 scrollbar-none",
+        marquee && motionLevel !== "off" && isVisible && "category-pills-active"
+      )}
+      onMouseEnter={(event) => event.currentTarget.classList.add("category-pills-paused")}
+      onMouseLeave={(event) => event.currentTarget.classList.remove("category-pills-paused")}
+      onFocusCapture={(event) => event.currentTarget.classList.add("category-pills-paused")}
+      onBlurCapture={(event) => event.currentTarget.classList.remove("category-pills-paused")}
+    >
+      <div className={cn("category-pills-track flex w-max gap-2", marquee && "category-pills-motion")}>
       <button
+        type="button"
         onClick={() => onSelect(null)}
         className={cn(
           "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all",
@@ -40,10 +56,10 @@ export function CategoryPills({ selected, onSelect }: CategoryPillsProps) {
             const Icon = getCategoryIcon(cat.slug);
             const isSelected = selected === cat.id || selected === cat.slug;
             return (
-              <motion.button
+              <m.button
                 key={cat.id}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                whileHover={motionLevel === "off" ? undefined : { scale: 1.05 }}
+                whileTap={motionLevel === "off" ? undefined : { scale: 0.95 }}
                 onClick={() => onSelect(isSelected ? null : cat.id)}
                 className={cn(
                   "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all",
@@ -55,9 +71,26 @@ export function CategoryPills({ selected, onSelect }: CategoryPillsProps) {
               >
                 <Icon className="h-4 w-4" />
                 {getCategoryLabel(cat, locale)}
-              </motion.button>
+              </m.button>
             );
           })}
+      {marquee && categories.length > 0 && (
+        <div className="contents" aria-hidden="true">
+          {categories.map((cat) => {
+            const Icon = getCategoryIcon(cat.slug);
+            return (
+              <span
+                key={`clone-${cat.id}`}
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-bg-surface)] px-4 py-2 text-sm font-medium text-[var(--color-text-secondary)]"
+              >
+                <Icon className="h-4 w-4" />
+                {getCategoryLabel(cat, locale)}
+              </span>
+            );
+          })}
+        </div>
+      )}
+      </div>
     </div>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { motion, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import {
   ArrowDown,
   ArrowRight,
@@ -21,16 +21,15 @@ import { PlanCard } from "@/components/plans/PlanCard";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { PwaInstallSection } from "@/components/landing/PwaInstallSection";
+import { LandingPhoneDemo } from "@/components/landing/LandingPhoneDemo";
 import {
   AnimatedWords,
   LandingFloat,
-  LandingPulse,
   LandingReveal,
 } from "@/components/landing/LandingMotion";
-import { CookieConsent } from "@/components/common/CookieConsent";
 import { useFeed } from "@/hooks/useFeed";
 import { usePlans } from "@/hooks/usePlans";
-import { getCloudinaryImageUrl } from "@/lib/utils";
+import { dur, ease, spring, useMotionLevel } from "@/lib/motion";
 
 const navigation = [
   { id: "decouvrir", key: "discover" },
@@ -49,10 +48,16 @@ export function LandingPageClient() {
   const pathname = usePathname();
   const router = useRouter();
   const { isSignedIn } = useUser();
-  const reduceMotion = useReducedMotion();
+  const motionLevel = useMotionLevel();
+  const reduceMotion = motionLevel === "off";
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [heroSearch, setHeroSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const [activeSection, setActiveSection] = useState("decouvrir");
+  const [showStickyCta, setShowStickyCta] = useState(false);
+  const [openFaq, setOpenFaq] = useState<string | null>("free");
 
   const { data: allPlans = [] } = usePlans(null, 24);
   const { data: feedPlans = [] } = useFeed();
@@ -76,11 +81,67 @@ export function LandingPageClient() {
     return plans.slice(0, 3);
   }, [selectedCategory, allPlans]);
 
-  const heroPlan = featuredPlans[0];
-  const heroImage = heroPlan?.image_url
-    ? getCloudinaryImageUrl(heroPlan.image_url, 900)
-    : null;
   const openAppHref = isSignedIn ? `/${locale}/plans` : `/${locale}/sign-up`;
+
+  useEffect(() => {
+    let previousY = window.scrollY;
+    let frame = 0;
+    const handleScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        const currentY = window.scrollY;
+        setScrolled(currentY > 24);
+        if (Math.abs(currentY - previousY) > 5) {
+          setHeaderVisible(currentY < 96 || currentY < previousY);
+          previousY = currentY;
+        }
+        frame = 0;
+      });
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
+    const hero = document.getElementById("landing-hero");
+    const installer = document.getElementById("installer");
+    let heroPast = false;
+    let inInstaller = false;
+    const syncCta = () => setShowStickyCta(heroPast && !inInstaller);
+    const heroObserver = hero
+      ? new IntersectionObserver(([entry]) => {
+          heroPast = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+          syncCta();
+        })
+      : null;
+    const installerObserver = installer
+      ? new IntersectionObserver(([entry]) => {
+          inInstaller = entry.isIntersecting;
+          syncCta();
+        })
+      : null;
+    if (hero) heroObserver?.observe(hero);
+    if (installer) installerObserver?.observe(installer);
+
+    const sections = navigation
+      .map((item) => document.getElementById(item.id))
+      .filter((section): section is HTMLElement => section !== null);
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) setActiveSection(visible.target.id);
+      },
+      { rootMargin: "-20% 0px -65% 0px", threshold: [0, 0.2, 0.5] }
+    );
+    sections.forEach((section) => sectionObserver.observe(section));
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+      heroObserver?.disconnect();
+      installerObserver?.disconnect();
+      sectionObserver.disconnect();
+    };
+  }, []);
 
   const changeLocale = (nextLocale: "fr" | "en") => {
     const pathWithoutLocale = pathname.replace(new RegExp(`^/${locale}(?=/|$)`), "") || "/";
@@ -98,9 +159,16 @@ export function LandingPageClient() {
       id="top"
       className="min-h-screen bg-[var(--color-bg-page)] [&_button]:!rounded-[50%]"
     >
-      <CookieConsent />
-
-      <header className="sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-card)] pt-[env(safe-area-inset-top)]">
+      <m.header
+        animate={{
+          y: reduceMotion || headerVisible ? 0 : "-100%",
+          scale: !reduceMotion && scrolled ? 0.985 : 1,
+        }}
+        transition={{ duration: reduceMotion ? dur.micro : dur.base, ease: ease.standard }}
+        className={`sticky top-0 origin-top z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 pt-[env(safe-area-inset-top)] ${
+          scrolled ? "shadow-sm backdrop-blur-md" : ""
+        }`}
+      >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-8">
           <Link href="#top" aria-label="Planoka — accueil" className="shrink-0">
             <Image
@@ -118,9 +186,16 @@ export function LandingPageClient() {
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
+                className="relative py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
               >
                 {rt(`navigation.${item.key}`)}
+                {activeSection === item.id && (
+                  <m.span
+                    layoutId={reduceMotion ? undefined : "landing-nav-indicator"}
+                    className="absolute inset-x-0 -bottom-1 h-0.5 bg-[var(--color-primary)]"
+                    transition={reduceMotion ? { duration: dur.micro } : spring.soft}
+                  />
+                )}
               </a>
             ))}
           </nav>
@@ -229,26 +304,22 @@ export function LandingPageClient() {
             </div>
           </nav>
         )}
-      </header>
+      </m.header>
 
       <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
-        <section className="border-b border-[var(--color-border)]">
+        <section id="landing-hero" className="border-b border-[var(--color-border)]">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
-            <motion.div
-              initial={reduceMotion ? false : { opacity: 0, y: 28 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={
-                reduceMotion
-                  ? { duration: 0 }
-                  : { type: "spring", stiffness: 95, damping: 19, mass: 0.9 }
-              }
-            >
+            <div>
               <p className="text-sm font-semibold text-[var(--color-primary)]">
                 {rt("heroEyebrow")}
               </p>
               <LandingFloat className="mt-4" distance={4} duration={6.5}>
-                <h1 className="landing-display max-w-2xl text-balance text-4xl font-bold leading-[1.08] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl">
+                <h1
+                  aria-label={`${rt("heroTitle")} ${rt("heroHighlight")}`}
+                  className="landing-display max-w-2xl text-balance text-4xl font-bold leading-[1.08] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl"
+                >
                   <AnimatedWords text={rt("heroTitle")} delay={0.12} />
+                  {" "}
                   <AnimatedWords
                     text={rt("heroHighlight")}
                     delay={0.32}
@@ -283,15 +354,13 @@ export function LandingPageClient() {
               </form>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <LandingPulse className="inline-flex">
-                  <Link
-                    href={openAppHref}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-6 font-semibold text-white hover:brightness-95"
-                  >
-                    {rt("openPlanoka")}
-                    <ArrowUpRight className="h-4 w-4" />
-                  </Link>
-                </LandingPulse>
+                <Link
+                  href={openAppHref}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-6 font-semibold text-white hover:brightness-95"
+                >
+                  {rt("openPlanoka")}
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
                 <a
                   href="#installer"
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-6 font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)]"
@@ -300,75 +369,37 @@ export function LandingPageClient() {
                   {rt("installApp")}
                 </a>
               </div>
-              <motion.p
-                initial={reduceMotion ? false : { opacity: 0 }}
+              <m.p
+                initial={false}
                 animate={{ opacity: 1 }}
-                transition={{ duration: reduceMotion ? 0 : 0.5, delay: 0.55 }}
+                transition={{ duration: reduceMotion ? dur.micro : 0.5, delay: 0.55 }}
                 className="mt-4 text-xs text-[var(--color-text-tertiary)] sm:text-sm"
               >
                 {rt("heroFootnote")}
-              </motion.p>
-            </motion.div>
+              </m.p>
+            </div>
 
-            <motion.div
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.97 }}
+            <m.div
+              initial={false}
               animate={{ opacity: 1, scale: 1 }}
-              transition={
-                reduceMotion
-                  ? { duration: 0 }
-                  : {
-                      type: "spring",
-                      stiffness: 90,
-                      damping: 18,
-                      mass: 0.9,
-                      delay: 0.18,
-                    }
-              }
-              className="relative"
+              transition={reduceMotion ? { duration: dur.micro } : { ...spring.soft, delay: 0.18 }}
+              className="landing-hero-visual relative"
             >
               <LandingFloat className="relative">
-                {heroImage ? (
-                  <Image
-                    src={heroImage}
-                    alt={heroPlan?.titre || rt("phoneImageAlt")}
-                    width={900}
-                    height={720}
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 55vw"
-                    className="h-[420px] w-full object-cover sm:h-[520px]"
-                  />
-                ) : (
-                  <div className="flex h-[420px] items-center justify-center bg-[var(--color-bg-card)] sm:h-[520px]">
-                    <Image
-                      src="/images/mascot.png"
-                      alt={rt("phoneImageAlt")}
-                      width={360}
-                      height={360}
-                      priority
-                      className="h-72 w-72 object-contain"
-                    />
-                  </div>
-                )}
-                <div className="absolute inset-x-0 bottom-0 bg-black/75 p-5 text-white sm:p-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
-                    {rt("phoneCategory")}
-                  </p>
-                  <h2 className="mt-2 text-xl font-bold sm:text-2xl">
-                    {heroPlan?.titre || rt("phoneFallbackTitle")}
-                  </h2>
-                  <p className="mt-1 text-sm text-white/75">
-                    {heroPlan?.ville || rt("phoneCity")}
-                  </p>
-                </div>
+                <LandingPhoneDemo plans={featuredPlans} locale={locale} />
               </LandingFloat>
-            </motion.div>
+            </m.div>
           </div>
 
           <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-tertiary)]">
               {rt("categoriesLabel")}
             </p>
-            <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
+            <CategoryPills
+              selected={selectedCategory}
+              onSelect={setSelectedCategory}
+              marquee
+            />
           </div>
         </section>
 
@@ -498,12 +529,14 @@ export function LandingPageClient() {
           className="scroll-mt-24 border-b border-[var(--color-border)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <p className="text-sm font-semibold text-[var(--color-primary)]">
-              {rt("stepsEyebrow")}
-            </p>
-            <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
-              {rt("stepsTitle")}
-            </h2>
+            <LandingReveal>
+              <p className="text-sm font-semibold text-[var(--color-primary)]">
+                {rt("stepsEyebrow")}
+              </p>
+              <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+                {rt("stepsTitle")}
+              </h2>
+            </LandingReveal>
             <LandingReveal className="mt-10 grid gap-8 md:grid-cols-3">
               {["chooseCity", "discoverNearby", "goAndShare"].map((key, index) => (
                 <div key={key} className="border-t border-[var(--color-border)] pt-5">
@@ -523,35 +556,52 @@ export function LandingPageClient() {
 
         <section id="faq" className="scroll-mt-24 py-16 sm:py-24">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">
-            <p className="text-sm font-semibold text-[var(--color-primary)]">
-              {rt("faqEyebrow")}
-            </p>
-            <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
-              {rt("faqTitle")}{" "}
-              <span className="text-[var(--color-primary)]">{rt("faqHighlight")}</span>
-            </h2>
+            <LandingReveal>
+              <p className="text-sm font-semibold text-[var(--color-primary)]">
+                {rt("faqEyebrow")}
+              </p>
+              <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+                {rt("faqTitle")}{" "}
+                <span className="text-[var(--color-primary)]">{rt("faqHighlight")}</span>
+              </h2>
+            </LandingReveal>
             <div className="mt-8 border-t border-[var(--color-border)]">
-              {faqItems.map((item, index) => (
-                <details
-                  key={item}
-                  open={index === 0}
-                  className="group border-b border-[var(--color-border)] py-5"
-                >
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-left font-semibold text-[var(--color-text-primary)] marker:hidden">
+              {faqItems.map((item) => {
+                const isOpen = openFaq === item;
+                return (
+                <div key={item} className="border-b border-[var(--color-border)] py-5">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : item)}
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 text-left font-semibold text-[var(--color-text-primary)]"
+                  >
                     {rt(`faq.items.${item}.question`)}
-                    <ChevronDown className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" />
-                  </summary>
-                  <p className="max-w-2xl pt-3 text-sm leading-7 text-[var(--color-text-secondary)]">
-                    {rt(`faq.items.${item}.answer`)}
-                  </p>
-                </details>
-              ))}
+                    <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  <m.div
+                    initial={false}
+                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
+                    transition={{
+                      duration: reduceMotion ? 0 : dur.base,
+                      ease: ease.standard,
+                    }}
+                    className="overflow-hidden"
+                    aria-hidden={!isOpen}
+                  >
+                    <p className="max-w-2xl pt-3 text-sm leading-7 text-[var(--color-text-secondary)]">
+                      {rt(`faq.items.${item}.answer`)}
+                    </p>
+                  </m.div>
+                </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
         <section className="border-t border-[var(--color-border)] py-16 sm:py-20">
-          <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
+          <LandingReveal className="mx-auto max-w-4xl px-4 text-center sm:px-6">
             <h2 className="landing-display text-balance text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
               {rt("finalTitle")}{" "}
               <span className="text-[var(--color-primary)]">{rt("finalHighlight")}</span>
@@ -573,7 +623,7 @@ export function LandingPageClient() {
                 <ArrowDown className="h-4 w-4" />
               </a>
             </div>
-          </div>
+          </LandingReveal>
         </section>
       </main>
 
@@ -622,24 +672,35 @@ export function LandingPageClient() {
         </div>
       </footer>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:hidden">
+      <m.div
+        initial={false}
+        animate={{
+          y: reduceMotion || showStickyCta ? 0 : "110%",
+          opacity: showStickyCta ? 1 : 0,
+        }}
+        transition={{ duration: reduceMotion ? dur.micro : dur.base, ease: ease.standard }}
+        aria-hidden={!showStickyCta}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3"
+      >
         <div className="mx-auto flex max-w-lg gap-2">
           <Link
+            tabIndex={showStickyCta ? 0 : -1}
             href={openAppHref}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+            className="pointer-events-auto inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
           >
             {rt("openPlanoka")}
             <ArrowUpRight className="h-4 w-4" />
           </Link>
           <a
+            tabIndex={showStickyCta ? 0 : -1}
             href="#installer"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-4 text-sm font-semibold text-[var(--color-text-primary)]"
+            className="pointer-events-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-4 text-sm font-semibold text-[var(--color-text-primary)]"
           >
             {rt("installShort")}
             <ArrowDown className="h-4 w-4" />
           </a>
         </div>
-      </div>
+      </m.div>
     </div>
   );
 }

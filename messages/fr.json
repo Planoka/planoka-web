@@ -2,6 +2,7 @@
   "nav": {
     "home": "Accueil",
     "explore": "Explorer",
+    "reels": "Reels",
     "favorites": "Favoris",
     "profile": "Profil",
     "addPlan": "Ajouter un plan",
@@ -355,7 +356,8 @@
         "darkMode": "Mode Sombre",
         "help": "Centre d'aide et FAQ",
         "contact": "Nous contacter",
-        "privacy": "Politique de confidentialité"
+        "privacy": "Politique de confidentialité",
+        "cookiePreferences": "Préférences de cookies"
       },
       "signOut": "Déconnexion",
       "signOutSuccess": "Déconnexion réussie",
