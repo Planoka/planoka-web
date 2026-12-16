@@ -1,360 +1,413 @@
 "use client";
 
-import { Suspense, useState, useCallback, useMemo, useEffect } from "react";
-import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { createElement, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { motion, AnimatePresence } from "motion/react";
-import { Search, X, Loader2, Crosshair, Flame } from "lucide-react";
-import { toast } from "sonner";
-import { CategoryFilter } from "@/components/explore/CategoryFilter";
-import { PlanBottomSheet } from "@/components/explore/PlanBottomSheet";
-import { EmptyStateCard } from "@/components/common/EmptyStateCard";
-import { useMapSearchPlans, usePlans } from "@/hooks/usePlans";
+import {
+  ArrowUpRight,
+  Bookmark,
+  Camera,
+  Clock3,
+  MapPin,
+  Play,
+  Search,
+  Tag,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useGlobalSearch } from "@/hooks/useSearch";
-import { useDebounce } from "@/hooks/useDebounce";
-import { getApiErrorMessage } from "@/lib/api";
-import type { Plan } from "@/types";
+import { useRecommendedFeed } from "@/hooks/useFeed";
+import { useCategories } from "@/hooks/useCategories";
+import { CAMEROON_CITIES } from "@/lib/constants";
+import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
+import { getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
+import type { Category, Plan } from "@/types";
 
-/* ── Lazy-load the map to avoid SSR issues with Leaflet ── */
-const ExploreMap = dynamic(
-  () => import("@/components/explore/ExploreMap").then((mod) => mod.ExploreMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[var(--color-bg-page)]">
-        <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
-      </div>
-    ),
+const RECENTS_STORAGE_KEY = "planoka:search:recent";
+const MAX_RECENTS = 8;
+
+type SearchTab = "plans" | "users" | "categories" | "cities";
+
+function getPlanThumbnail(plan: Plan): string | null {
+  const video = plan.media?.find((item) => item.type === "VIDEO");
+  if (video) {
+    return getCloudinaryImageUrl(video.posterUrl, 720) ??
+      getCloudinaryVideoPoster(video.url) ??
+      getCloudinaryImageUrl(plan.image_url, 720) ??
+      null;
   }
-);
+  const photo = plan.media?.find((item) => item.type === "PHOTO");
+  return getCloudinaryImageUrl(photo?.url ?? plan.images?.[0] ?? plan.image_url, 720) ?? null;
+}
 
-function ExplorePageContent() {
-  const t = useTranslations("explore");
-  const locale = useLocale();
-  const searchParams = useSearchParams();
-  const targetPlanId = searchParams.get("planId");
+function hasMultiplePhotos(plan: Plan): boolean {
+  return (plan.media?.filter((item) => item.type === "PHOTO").length ?? 0) > 1 ||
+    (plan.images?.length ?? 0) > 1;
+}
 
-  /* ── State ── */
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
-  const [dismissedUrlPlanId, setDismissedUrlPlanId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
-  const debouncedQuery = useDebounce(searchQuery.trim(), 350);
+function hasVideo(plan: Plan): boolean {
+  return plan.media_type === "video" || Boolean(plan.media?.some((item) => item.type === "VIDEO"));
+}
 
-  const {
-    data: mapPlans = [],
-    isLoading: isMapLoading,
-    isError: isMapError,
-    error: mapError,
-    refetch: refetchMap,
-  } = useMapSearchPlans(
-    debouncedQuery
-      ? {
-          ville: debouncedQuery,
-          categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
-        }
-      : {
-          categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
-        }
-  );
-  const {
-    data: fallbackPlans = [],
-    isLoading: isPlansLoading,
-    isError: isPlansError,
-    error: plansError,
-    refetch: refetchPlans,
-  } = usePlans(selectedCategory !== "all" ? selectedCategory : null);
-  const { data: globalSearch, isFetching: isSearching } = useGlobalSearch(searchQuery);
-  const isLoading = isMapLoading || isPlansLoading || isSearching;
-  const hasApiError = isMapError && isPlansError;
-  const allPlans = useMemo(() => {
-    if (debouncedQuery.length >= 2) {
-      if (globalSearch && globalSearch.plans.length > 0) return globalSearch.plans;
-      if (mapPlans.length > 0) return mapPlans;
-      return fallbackPlans;
-    }
-    return mapPlans.length > 0 ? mapPlans : fallbackPlans;
-  }, [debouncedQuery, globalSearch, mapPlans, fallbackPlans]);
-  const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [flyTo, setFlyTo] = useState<[number, number] | null>(null);
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof window === "undefined" ? true : window.navigator.onLine
-  );
-
-  const handleLocateMe = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error("La géolocalisation n'est pas supportée.");
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setUserPosition(coords);
-        setFlyTo(coords);
-        setLocating(false);
-      },
-      () => {
-        setLocating(false);
-        toast.error("Impossible d'obtenir votre position.");
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }, []);
-
-  /* ── Filtered plans ── */
-  const filteredPlans = useMemo(() => {
-    let plans = allPlans.filter((p) => p.latitude != null && p.longitude != null);
-
-    if (selectedCategory !== "all") {
-      plans = plans.filter(
-        (p) =>
-          p.categorie_id === selectedCategory ||
-          p.category?.id === selectedCategory ||
-          p.categories?.some((c) => c.id === selectedCategory)
-      );
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      plans = plans.filter(
-        (p) =>
-          p.titre.toLowerCase().includes(q) ||
-          p.ville.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q)
-      );
-    }
-
-    return plans;
-  }, [allPlans, selectedCategory, searchQuery]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
-  const targetPlanFromUrl = useMemo(() => {
-    if (!targetPlanId) return null;
-    return allPlans.find((p) => p.id === targetPlanId) ?? null;
-  }, [allPlans, targetPlanId]);
-
-  const effectiveSelectedPlan =
-    selectedPlan ??
-    (targetPlanFromUrl && targetPlanFromUrl.id !== dismissedUrlPlanId ? targetPlanFromUrl : null);
-
-  const effectiveFlyTo =
-    flyTo ??
-    (effectiveSelectedPlan?.latitude != null && effectiveSelectedPlan?.longitude != null
-      ? ([effectiveSelectedPlan.latitude, effectiveSelectedPlan.longitude] as [number, number])
-      : null);
-
-  /* ── Handlers ── */
-  const handleSelectPlan = useCallback((plan: Plan) => {
-    setSelectedPlan(plan);
-    if (plan.latitude && plan.longitude) {
-      setFlyTo([plan.latitude, plan.longitude]);
-    }
-  }, []);
-
-  const handleClosePlan = useCallback(() => {
-    setSelectedPlan(null);
-    if (targetPlanFromUrl) {
-      setDismissedUrlPlanId(targetPlanFromUrl.id);
-    }
-  }, [targetPlanFromUrl]);
-
-  const handleCategoryChange = useCallback((catId: string) => {
-    setSelectedCategory(catId);
-    setSelectedPlan(null);
-  }, []);
+function SearchPlanTile({ plan, index, locale }: { plan: Plan; index: number; locale: string }) {
+  const thumbnail = getPlanThumbnail(plan);
+  const Icon = hasVideo(plan) ? Play : hasMultiplePhotos(plan) ? Camera : null;
+  const category = plan.categories?.[0] ?? plan.category;
 
   return (
-    <div className="relative h-[calc(100dvh-140px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full overflow-hidden md:h-[calc(100dvh-64px)]">
-      {/* ═══ Category Filters ═══ */}
-      <div className="absolute top-0 right-0 left-0 z-[1000]">
-        <div className="flex items-center gap-2 pr-14">
-          <CategoryFilter
-            selected={selectedCategory}
-            onSelect={handleCategoryChange}
-            className="flex-1"
-          />
-        </div>
-
-        {/* Search toggle button */}
-        <button
-          onClick={() => setShowSearch(!showSearch)}
-          className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-card)] text-[var(--color-primary)] shadow-lg transition-all hover:scale-105 active:scale-95"
-          aria-label="Search"
-        >
-          <Search size={18} />
-        </button>
-      </div>
-
-      {/* ═══ Search Bar (expandable) ═══ */}
-      <AnimatePresence>
-        {showSearch && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="absolute top-16 right-3 left-3 z-[1001]"
-          >
-            <div className="flex items-center gap-2 rounded-2xl border-none bg-[var(--color-bg-card)] px-4 py-2.5 shadow-xl ring-0 outline-none focus-within:border-none focus-within:ring-0 focus-within:outline-none">
-              <Search size={16} className="text-[var(--color-text-tertiary)]" />
-              <input
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("searchPlaceholder")}
-                className="flex-1 !border-none bg-transparent text-sm text-[var(--color-text-primary)] !ring-0 !outline-none placeholder:text-[var(--color-text-tertiary)] focus:!border-none focus:!ring-0 focus:!outline-none"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="text-[var(--color-text-tertiary)]"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <div className="mt-2 px-1">
-              <span className="rounded-full bg-[var(--color-bg-card)] px-3 py-1 text-xs font-medium text-[var(--color-text-secondary)] shadow-sm">
-                {t("plansFound", { count: filteredPlans.length })}
-              </span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ═══ MAP CONTAINER (z-0) ═══ */}
-      <div className="absolute inset-0 z-0">
-        <ExploreMap
-          plans={filteredPlans}
-          onSelectPlan={handleSelectPlan}
-          userPosition={userPosition}
-          flyTo={effectiveFlyTo}
+    <Link
+      href={`/${locale}/plans/${plan.id}`}
+      className={`group relative aspect-square overflow-hidden bg-[var(--color-bg-surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
+        index % 13 === 8 ? "sm:col-span-2 sm:row-span-2" : ""
+      }`}
+      aria-label={plan.titre}
+    >
+      {thumbnail ? (
+        <Image
+          src={thumbnail}
+          alt=""
+          fill
+          sizes="(max-width: 640px) 33vw, (max-width: 1160px) 25vw, 220px"
+          className="object-cover transition-transform duration-300 group-hover:scale-105"
+          unoptimized
         />
+      ) : (
+        <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-orange-100 to-orange-300 p-3 text-center text-orange-950 dark:from-orange-950 dark:to-orange-800 dark:text-orange-50">
+          <Bookmark className="h-6 w-6" aria-hidden="true" />
+          <span className="line-clamp-2 text-sm font-semibold">{plan.titre}</span>
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 opacity-0 transition-opacity group-hover:opacity-100" />
+      {Icon && (
+        <Icon
+          className="absolute right-2 top-2 h-5 w-5 fill-white text-white drop-shadow"
+          aria-hidden="true"
+        />
+      )}
+      <div className="absolute inset-x-0 bottom-0 flex translate-y-2 flex-col gap-1 p-3 text-white opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
+        <span className="line-clamp-2 text-sm font-semibold">{plan.titre}</span>
+        {category && (
+          <span className="flex items-center gap-1 text-xs">
+            <Tag className="h-3 w-3" aria-hidden="true" />
+            {getCategoryLabel(category, locale)}
+          </span>
+        )}
       </div>
-
-      {/* Empty States */}
-      {!isOnline && filteredPlans.length === 0 ? (
-        <div className="absolute inset-x-0 top-32 z-[1001] px-4">
-          <EmptyStateCard
-            title={t("offlineTitle")}
-            description={t("offlineDesc")}
-            imageSrc="/images/mascot-offline.png"
-            imageAlt="Mascotte Planoka"
-            actionLabel={t("retry")}
-            onAction={() => window.location.reload()}
-            className="max-w-2xl"
-          />
-        </div>
-      ) : null}
-
-      {isLoading && filteredPlans.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 z-[1001] flex items-center justify-center">
-          <div className="rounded-full bg-[var(--color-bg-card)] p-3 shadow-lg">
-            <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
-          </div>
-        </div>
-      )}
-
-      {!isLoading && isOnline && hasApiError && filteredPlans.length === 0 && (
-        <div className="absolute inset-x-0 top-32 z-[1001] px-4">
-          <EmptyStateCard
-            title={locale === "en" ? "Unable to load map plans" : "Impossible de charger la carte"}
-            description={getApiErrorMessage(
-              mapError ?? plansError,
-              locale === "en"
-                ? "The server returned an error. Please try again."
-                : "Le serveur a renvoyé une erreur. Veuillez réessayer."
-            )}
-            imageSrc="/images/mascot-offline.png"
-            imageAlt="Mascotte Planoka"
-            actionLabel={t("retry")}
-            onAction={() => {
-              void refetchMap();
-              void refetchPlans();
-            }}
-            className="max-w-2xl"
-          />
-        </div>
-      )}
-
-      {!isLoading && isOnline && !hasApiError && filteredPlans.length === 0 && (
-        <div className="absolute inset-x-0 top-32 z-[1001] px-4">
-          <EmptyStateCard
-            title={t("noResultsTitle")}
-            description={t("noResultsDesc")}
-            imageSrc="/images/mascot-introuvable.png"
-            imageAlt="Mascotte Planoka"
-            actionLabel={searchQuery ? t("clearSearch") : t("clearFilters")}
-            onAction={() => {
-              setSearchQuery("");
-              setSelectedCategory("all");
-            }}
-            className="max-w-2xl"
-          />
-        </div>
-      )}
-
-      {/* ═══ Discover TikTok Feed + My Location Buttons ═══ */}
-      <div className="pointer-events-none absolute right-4 bottom-6 left-4 z-[999] flex items-center justify-between">
-        <Link
-          href={`/${locale}/search/discover`}
-          className="pointer-events-auto flex items-center gap-2 rounded-full bg-[var(--color-primary)] px-4 py-2.5 text-sm font-bold text-white shadow-xl transition-all hover:brightness-110 active:scale-95"
-        >
-          <Flame size={16} className="fill-white" />
-          {t("discover")}
-        </Link>
-
-        <button
-          type="button"
-          onClick={handleLocateMe}
-          disabled={locating}
-          aria-label={t("myLocation")}
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-bg-card)] text-[var(--color-primary)] shadow-xl transition-all hover:scale-105 active:scale-95 disabled:opacity-60"
-        >
-          {locating ? <Loader2 size={18} className="animate-spin" /> : <Crosshair size={18} />}
-        </button>
-      </div>
-
-      {/* ═══ Plan Bottom Sheet ═══ */}
-      <PlanBottomSheet
-        plan={effectiveSelectedPlan}
-        onClose={handleClosePlan}
-        viewLabel={t("viewPlan")}
-        boostsLabel={t("boosts")}
-        commentsLabel={t("comments")}
-      />
-    </div>
+    </Link>
   );
 }
 
-export default function ExplorePage() {
+function CategoryResult({ category, locale, onSelect }: {
+  category: Category;
+  locale: string;
+  onSelect: (value: string) => void;
+}) {
+  const icon = createElement(getCategoryIcon(category.slug), {
+    className: "h-5 w-5",
+    "aria-hidden": true,
+  });
   return (
-    <Suspense
-      fallback={
-        <div className="flex h-[calc(100dvh-140px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full items-center justify-center bg-[var(--color-bg-page)] md:h-[calc(100dvh-64px)]">
-          <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
-        </div>
-      }
+    <button
+      type="button"
+      onClick={() => onSelect(getCategoryLabel(category, locale))}
+      className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-[var(--color-bg-surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
     >
-      <ExplorePageContent />
-    </Suspense>
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-surface)] text-[var(--color-primary)]">
+        {icon}
+      </span>
+      <span className="font-medium">{getCategoryLabel(category, locale)}</span>
+      <ArrowUpRight className="ml-auto h-4 w-4 text-[var(--color-text-tertiary)]" aria-hidden="true" />
+    </button>
+  );
+}
+
+export default function SearchPage() {
+  const locale = useLocale();
+  const router = useRouter();
+  const t = useTranslations("searchPage");
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [activeTab, setActiveTab] = useState<SearchTab>("plans");
+  const [recents, setRecents] = useState<string[]>([]);
+  const [recentsLoaded, setRecentsLoaded] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const { data: searchResults, isLoading: isSearchLoading, isError: isSearchError, refetch: refetchSearch } =
+    useGlobalSearch(query, 300);
+  const { plans, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch: refetchFeed } =
+    useRecommendedFeed();
+  const { data: categories = [] } = useCategories();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const legacyPlanId = new URLSearchParams(window.location.search).get("planId");
+    if (legacyPlanId) {
+      router.replace(`/${locale}/explore?planId=${encodeURIComponent(legacyPlanId)}`);
+    }
+  }, [locale, router]);
+
+  const loadRecents = () => {
+    try {
+      const saved = window.localStorage.getItem(`${RECENTS_STORAGE_KEY}:${locale}`);
+      const parsed: unknown = saved ? JSON.parse(saved) : [];
+      setRecents(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : []);
+    } catch {
+      setRecents([]);
+    }
+    setRecentsLoaded(true);
+  };
+
+  const isTyping = query.trim().length >= 2;
+  const trendingCategories = categories.slice(0, 5);
+  const currentPlans = searchResults?.plans ?? [];
+  const availableCities = useMemo(() => searchResults?.cities ?? [], [searchResults?.cities]);
+  const users = searchResults?.users ?? [];
+
+  const suggestions = useMemo(() => {
+    const allCities = [...new Set([...availableCities, ...CAMEROON_CITIES])];
+    return allCities.slice(0, 8);
+  }, [availableCities]);
+
+  const storeRecent = (value: string) => {
+    const next = [value.trim(), ...recents.filter((item) => item.toLowerCase() !== value.trim().toLowerCase())]
+      .filter(Boolean)
+      .slice(0, MAX_RECENTS);
+    setRecents(next);
+    try {
+      window.localStorage.setItem(`${RECENTS_STORAGE_KEY}:${locale}`, JSON.stringify(next));
+    } catch {
+      // Local storage may be disabled; search still works for this session.
+    }
+  };
+
+  const removeRecent = (value: string) => {
+    const next = recents.filter((item) => item !== value);
+    setRecents(next);
+    try {
+      window.localStorage.setItem(`${RECENTS_STORAGE_KEY}:${locale}`, JSON.stringify(next));
+    } catch {
+      // Local storage may be disabled; the in-memory list remains updated.
+    }
+  };
+
+  const clearRecents = () => {
+    setRecents([]);
+    try {
+      window.localStorage.removeItem(`${RECENTS_STORAGE_KEY}:${locale}`);
+    } catch {
+      // Local storage may be disabled; the in-memory list remains cleared.
+    }
+  };
+
+  const selectSuggestion = (value: string) => {
+    setQuery(value);
+    setActiveTab("plans");
+    storeRecent(value);
+    inputRef.current?.focus();
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (query.trim()) storeRecent(query);
+    inputRef.current?.blur();
+    setFocused(false);
+  };
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !hasNextPage || isFetchingNextPage || isTyping) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextPage();
+    }, { rootMargin: "600px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, isTyping]);
+
+  const showResults = focused && isTyping;
+  const showSuggestions = focused && !isTyping;
+
+  return (
+    <main className="mx-auto min-h-[calc(100dvh-var(--layout-topbar-height))] w-full max-w-[var(--layout-feed-width)] px-4 pb-20 pt-4 sm:px-0 sm:pb-10">
+      <form
+        onSubmit={handleSubmit}
+        className="sticky top-[calc(var(--layout-topbar-height)+0.5rem)] z-30 mb-5 flex min-h-12 items-center gap-3 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 shadow-sm focus-within:border-[var(--color-primary)]"
+      >
+        <Search className="h-5 w-5 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+        <input
+          ref={inputRef}
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActiveTab("plans");
+          }}
+          onFocus={() => {
+            setFocused(true);
+            if (!recentsLoaded) loadRecents();
+          }}
+          onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+          placeholder={t("placeholder")}
+          aria-label={t("placeholder")}
+          className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
+        />
+        {query && (
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              setQuery("");
+              inputRef.current?.focus();
+            }}
+            aria-label={t("clear")}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </form>
+
+      {showSuggestions ? (
+        <section className="space-y-7">
+          {recents.length > 0 && (
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-base font-semibold">{t("recent")}</h2>
+                <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={clearRecents} className="min-h-11 px-2 text-sm font-medium text-[var(--color-primary)]">
+                  {t("clearAll")}
+                </button>
+              </div>
+              <ul>
+                {recents.map((recent) => (
+                  <li key={recent} className="flex min-h-12 items-center gap-3 rounded-xl px-2 hover:bg-[var(--color-bg-surface)]">
+                    <Clock3 className="h-4 w-4 text-[var(--color-text-tertiary)]" aria-hidden="true" />
+                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => selectSuggestion(recent)} className="min-h-11 flex-1 text-left text-sm">
+                      {recent}
+                    </button>
+                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => removeRecent(recent)} aria-label={t("removeRecent", { query: recent })} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-text-tertiary)] hover:bg-[var(--color-bg-card)]">
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div>
+            <h2 className="mb-3 text-base font-semibold">{t("trending")}</h2>
+            <div className="flex flex-wrap gap-2">
+              {trendingCategories.map((category) => (
+                <button
+                  type="button"
+                  key={category.id}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => selectSuggestion(getCategoryLabel(category, locale))}
+                  className="min-h-11 rounded-full border border-[var(--color-border)] px-4 text-sm hover:border-[var(--color-primary)]"
+                >
+                  {getCategoryLabel(category, locale)}
+                </button>
+              ))}
+              {suggestions.slice(0, 5).map((city) => (
+                <button
+                  type="button"
+                  key={city}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => selectSuggestion(city)}
+                  className="min-h-11 rounded-full border border-[var(--color-border)] px-4 text-sm hover:border-[var(--color-primary)]"
+                >
+                  {city}
+                </button>
+              ))}
+              <Link
+                href={`/${locale}/explore`}
+                onMouseDown={(event) => event.preventDefault()}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--color-primary)]/10 px-4 text-sm font-medium text-[var(--color-primary)]"
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                {t("nearYou")}
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : isTyping && showResults ? (
+        <section>
+          <div role="tablist" aria-label={t("resultTabs")} className="mb-4 flex border-b border-[var(--color-border)]">
+            {(["plans", "users", "categories", "cities"] as const).map((tab) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab}
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`min-h-11 flex-1 border-b-2 px-2 text-xs font-semibold sm:text-sm ${activeTab === tab ? "border-[var(--color-primary)] text-[var(--color-text-primary)]" : "border-transparent text-[var(--color-text-secondary)]"}`}
+              >
+                {t(`tabs.${tab}`)}
+              </button>
+            ))}
+          </div>
+          {isSearchLoading ? (
+            <div className="py-12 text-center text-sm text-[var(--color-text-secondary)]" role="status">{t("loading")}</div>
+          ) : isSearchError ? (
+            <div className="py-12 text-center" role="alert">
+              <p className="mb-3 text-sm text-[var(--color-text-secondary)]">{t("error")}</p>
+              <button type="button" onClick={() => void refetchSearch()} className="min-h-11 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white">{t("retry")}</button>
+            </div>
+          ) : activeTab === "plans" ? (
+            currentPlans.length > 0 ? (
+              <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2">
+                {currentPlans.map((plan, index) => <SearchPlanTile key={plan.id} plan={plan} index={index} locale={locale} />)}
+              </div>
+            ) : <p className="py-12 text-center text-sm text-[var(--color-text-secondary)]">{t("noResults")}</p>
+          ) : activeTab === "users" ? (
+            users.length > 0 ? (
+              <ul className="divide-y divide-[var(--color-border)]">
+                {users.map((user) => (
+                  <li key={user.id}>
+                    <Link href={`/${locale}/profile/${user.id}`} className="flex min-h-16 items-center gap-3 px-2">
+                      <span className="relative h-11 w-11 overflow-hidden rounded-full bg-[var(--color-bg-surface)]">
+                        {user.avatar_url ? <Image src={user.avatar_url} alt="" fill sizes="44px" unoptimized className="object-cover" /> : <UserRound className="m-3 h-5 w-5" aria-hidden="true" />}
+                      </span>
+                      <span className="font-medium">{user.nom}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="py-12 text-center text-sm text-[var(--color-text-secondary)]">{t("noResults")}</p>
+          ) : activeTab === "categories" ? (
+            (searchResults?.categories.length ?? 0) > 0 ? (
+              <div>{searchResults?.categories.map((category) => <CategoryResult key={category.id} category={category} locale={locale} onSelect={selectSuggestion} />)}</div>
+            ) : <p className="py-12 text-center text-sm text-[var(--color-text-secondary)]">{t("noResults")}</p>
+          ) : availableCities.length > 0 ? (
+            <ul>
+              {availableCities.map((city) => <li key={city}><button type="button" onClick={() => selectSuggestion(city)} className="flex min-h-14 w-full items-center gap-3 px-3 text-left"><MapPin className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />{city}</button></li>)}
+            </ul>
+          ) : <p className="py-12 text-center text-sm text-[var(--color-text-secondary)]">{t("noResults")}</p>}
+        </section>
+      ) : (
+        <section aria-label={t("explore")}>
+          <h1 className="mb-4 text-lg font-semibold">{t("explore")}</h1>
+          {isError ? (
+            <div className="py-12 text-center" role="alert">
+              <p className="mb-3 text-sm text-[var(--color-text-secondary)]">{t("error")}</p>
+              <button type="button" onClick={() => void refetchFeed()} className="min-h-11 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white">{t("retry")}</button>
+            </div>
+          ) : isLoading ? (
+            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2" aria-label={t("loading")} role="status">
+              {Array.from({ length: 12 }, (_, index) => <div key={index} className="aspect-square animate-pulse bg-[var(--color-bg-surface)]" />)}
+            </div>
+          ) : plans.length > 0 ? (
+            <>
+              <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2">
+                {plans.map((plan, index) => <SearchPlanTile key={plan.id} plan={plan} index={index} locale={locale} />)}
+              </div>
+              {hasNextPage && <div ref={loadMoreRef} className="h-12" aria-label={t("loading")} />}
+              {isFetchingNextPage && <p className="py-4 text-center text-sm text-[var(--color-text-secondary)]">{t("loading")}</p>}
+            </>
+          ) : <p className="py-12 text-center text-sm text-[var(--color-text-secondary)]">{t("noResults")}</p>}
+        </section>
+      )}
+    </main>
   );
 }

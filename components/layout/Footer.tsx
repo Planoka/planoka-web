@@ -35,7 +35,7 @@ const socialLinks = [
 
 const quickLinks = [
   { key: "home", href: "/" },
-  { key: "explore", href: "/search" },
+  { key: "explore", href: "/explore" },
   { key: "favorites", href: "/profile/favorites" },
   { key: "settings", href: "/profile/settings" },
 ];

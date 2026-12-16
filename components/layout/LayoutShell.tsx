@@ -36,7 +36,7 @@ function PageTransition({
 }
 
 const HIDE_NAV_PATHS = ["/onboarding"];
-const HIDE_ALL_PATHS = ["/sign-in", "/sign-up", "/profile/settings", "/profile/edit", "/profile/security", "/search/discover"];
+const HIDE_ALL_PATHS = ["/sign-in", "/sign-up"];
 
 function isPathMatch(pathname: string, patterns: string[], locale: string): boolean {
   return patterns.some(
@@ -52,10 +52,12 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
   const pathname = usePathname();
 
   const hideAll = isPathMatch(pathname, [...HIDE_NAV_PATHS, ...HIDE_ALL_PATHS], locale);
-  const hideFooter = 
-    (pathname.startsWith(`/${locale}/search`) && !pathname.includes("/search/discover")) ||
+  const isReels = pathname.startsWith(`/${locale}/reels`);
+  const hideFooter =
+    pathname.startsWith(`/${locale}/search`) ||
+    pathname.startsWith(`/${locale}/explore`) ||
+    pathname.startsWith(`/${locale}/reels`) ||
     (pathname.startsWith(`/${locale}/plans/`) && pathname !== `/${locale}/plans/`);
-  const hideTabBar = pathname.startsWith(`/${locale}/plans/`) && pathname !== `/${locale}/plans/`;
   const isHome = pathname === `/${locale}` || pathname === `/${locale}/`;
 
   if (hideAll) {
@@ -88,17 +90,15 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
         <NavigationProgressBar />
       </Suspense>
       <Navbar />
-      <div className="min-w-0 flex-1 lg:pl-64">
+      <div className="min-w-0 flex-1 md:pl-[var(--layout-sidebar-width-compact)] min-[1280px]:pl-[var(--layout-sidebar-width)]">
         <main
-          className={`flex-1 pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-0 ${
-            !hideTabBar ? "pb-[calc(76px+env(safe-area-inset-bottom))] lg:pb-0" : ""
-          }`}
+          className={`min-h-[calc(100dvh-var(--layout-topbar-height))] flex-1 ${isReels ? "pb-0" : "pb-[calc(var(--layout-bottom-bar-height)+env(safe-area-inset-bottom))] md:pb-0"}`}
         >
           <PageTransition pathname={pathname}>{children}</PageTransition>
         </main>
         {!hideFooter && <FooterMinimal />}
       </div>
-      {!hideTabBar && <TabBarMobile />}
+      <TabBarMobile />
     </>
   );
 }

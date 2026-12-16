@@ -16,8 +16,8 @@ const EMPTY_RESULTS: GlobalSearchResults = {
   cities: [],
 };
 
-export function useGlobalSearch(query: string) {
-  const debounced = useDebounce(query.trim(), 350);
+export function useGlobalSearch(query: string, debounceMs = 350) {
+  const debounced = useDebounce(query.trim(), debounceMs);
 
   return useQuery<GlobalSearchResults>({
     queryKey: queryKeys.search(debounced),
