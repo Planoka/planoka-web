@@ -9,7 +9,9 @@ import type {
 } from "@/types";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app";
+  process.env.NODE_ENV === "development" && typeof window !== "undefined"
+    ? ""
+    : process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app";
 
 /** Interrupteur global Mock / Backend réel */
 export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_USE_MOCK === "true";

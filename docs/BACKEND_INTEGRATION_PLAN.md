@@ -67,7 +67,7 @@ L'application web **Planoka** (`Next.js App Router` + `Clerk` + `TanStack Query`
 
 | # | Zone / Fichier | État Actuel dans `planoka-web` | Contrat Réel dans `Planoka webclient.yml` | Correction Obligatoire |
 |:---:|---|---|---|---|
-| **1** | **Port / Base URL**<br>`lib/api.ts` & `.env.local` | Pointe par défaut sur `http://localhost:3001`. | La doc Bruno teste `http://localhost:3000/api/...` (et l'API hébergée est sur `https://planoka-api.vercel.app`). Or Next.js utilise aussi le port `3000` en dev ! | Utiliser `https://planoka-api.vercel.app` dans `.env.local`, **ou** lancer `planoka-api` en local sur le port `3001` (`NEXT_PUBLIC_API_URL=http://localhost:3001`). |
+| **1** | **Port / Base URL**<br>`lib/api.ts`, `next.config.ts` & `.env.local` | En développement, le navigateur appelle l’API via le serveur Next.js local ; celui-ci relaie `/api/*` vers `NEXT_PUBLIC_API_URL` (par défaut `https://planoka-api.vercel.app`). | Un appel direct du navigateur depuis `http://localhost:3000` vers l’API de production est bloqué par CORS, qui n’autorise que les origines de production configurées. | Garder `NEXT_PUBLIC_API_URL=https://planoka-api.vercel.app` pour l’API hébergée, ou le définir sur `http://localhost:3001` si l’API locale tourne sur ce port. Le proxy de développement évite CORS sans autoriser localhost en production. |
 | **2** | **Intérêts Utilisateur**<br>`lib/api.ts` L.84-85 | Envoie `{ categories }` (`string[]`). | `POST /api/users/me/interests` attend **`{ "categoryIds": ["uuid"] }`** (L.142-147 du YAML). | Renommer le champ envoyé en `categoryIds` et passer les vrais UUIDs de `/api/categories`. |
 | **3** | **Création de Plan & Médias**<br>`lib/api.ts` L.52-55 & `AddPlanForm.tsx` L.283-308 | Envoie `multipart/form-data` directement sur `POST /api/plans` avec `categorie_id`, `image`, `video`. | Flow en **2 requêtes distinctes** dans le YAML :<br>1) `POST /api/upload` (`multipart/form-data`, clé **`file`**)<br>2) `POST /api/plans` en **`application/json`** avec **`categoryIds: ["uuid"]`** (L.273-283). | Uploader d'abord via `uploadApi.uploadMedia(file)` (clé `file`), puis envoyer du **JSON** à `POST /api/plans` avec `categoryIds: [id]`. *(Vérifier le nom exact du champ URL média dans le DTO de `Planoka/planoka-api`)* |
 | **4** | **Édition d'un Plan**<br>`lib/api.ts` L.57-58 | Typé `Partial<{ titre: string; description: string }>`. | `PATCH /api/plans/:id` accepte aussi `"ville"` (L.179 du YAML), et potentiellement `categoryIds`/média. | Étendre le type de `plansApi.update()` à `ville`, `categoryIds`, etc. |
@@ -129,9 +129,10 @@ Préparer la configuration d'environnement, fiabiliser l'injection du jeton JWT 
 Mettre à jour `.env.local` :
 ```ini
 # --- URL API Backend ---
-# En développement contre l'API déployée (recommandé pour démarrer vite) :
+# Cible du proxy de développement et URL directe en production :
 NEXT_PUBLIC_API_URL=https://planoka-api.vercel.app
-# OU en local si planoka-api tourne sur le port 3001 (Next.js occupe déjà le 3000) :
+# En développement, le navigateur passe par Next.js pour éviter CORS.
+# Pour utiliser l'API locale, remplacer par :
 # NEXT_PUBLIC_API_URL=http://localhost:3001
 
 # --- Interrupteur Global Mock / Backend ---

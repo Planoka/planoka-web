@@ -20,6 +20,10 @@ const isProtectedRoute = createRouteMatcher([
 
 export default clerkMiddleware(
   async (auth, req) => {
+    if (req.nextUrl.pathname === "/api" || req.nextUrl.pathname.startsWith("/api/")) {
+      return NextResponse.next();
+    }
+
     const { userId } = await auth();
 
     // Protect private routes

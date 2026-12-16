@@ -18,6 +18,10 @@ import { useStore } from "@/store/useStore";
 
 const AUTH_SYNC_STORAGE_KEY = "planoka_auth_synced_uid_v1";
 
+function getSafeErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Erreur inconnue";
+}
+
 /** Synchronise la session Clerk avec la BD backend, les préférences et le store Zustand. */
 export function AuthSync() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
@@ -92,7 +96,7 @@ export function AuthSync() {
           syncedUserIdRef.current = userId ?? null;
         }
       } catch (err) {
-        console.warn("Erreur lors de POST /api/auth/sync:", err);
+        console.warn("Erreur lors de POST /api/auth/sync:", getSafeErrorMessage(err));
       }
 
       if (cancelled) return;
@@ -130,7 +134,10 @@ export function AuthSync() {
             setTheme(user.theme);
           }
         } else if (!cancelled && meResult.status === "rejected") {
-          console.warn("Erreur lors de GET /api/users/me:", meResult.reason);
+          console.warn(
+            "Erreur lors de GET /api/users/me:",
+            getSafeErrorMessage(meResult.reason),
+          );
           setCurrentUser(null);
         }
 
@@ -139,7 +146,7 @@ export function AuthSync() {
         }
       } catch (err) {
         if (!cancelled) {
-          console.warn("Erreur synchronisation profil:", err);
+          console.warn("Erreur synchronisation profil:", getSafeErrorMessage(err));
         }
       }
     }
