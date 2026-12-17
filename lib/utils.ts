@@ -63,8 +63,8 @@ export function getCloudinaryImageUrl(
     if (/\/image\/upload\/[^/]*(f_auto|q_auto|w_\d+)/.test(imageUrl)) return imageUrl;
     const transform =
       crop === "fill"
-        ? `f_auto,q_auto,w_${width},h_${width},c_fill,g_auto`
-        : `f_auto,q_auto,w_${width},c_limit`;
+        ? `f_auto,q_auto:good,w_${width},h_${width},c_fill,g_auto`
+        : `f_auto,q_auto:good,w_${width},c_limit`;
     return imageUrl.replace("/image/upload/", `/image/upload/${transform}/`);
   }
   return imageUrl;
@@ -79,7 +79,7 @@ export function getCloudinaryVideoUrl(videoUrl?: string | null): string | undefi
         "/video/upload/",
         videoUrl.includes("/video/upload/f_mp4")
           ? "/video/upload/"
-          : "/video/upload/f_mp4,q_auto,vc_h264,w_720,c_limit/"
+          : "/video/upload/f_mp4,q_auto:good,vc_h264,w_720,c_limit/"
       )
       .replace(/\.(?:m3u8|mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".mp4$1");
     return mp4Url;
