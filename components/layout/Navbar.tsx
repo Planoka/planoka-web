@@ -22,7 +22,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { handleHomeIconClick } from "@/lib/home-navigation";
-import { useStore } from "@/store/useStore";
+import { useNotifications } from "@/hooks/useNotifications";
 
 const navLinks = [
   { key: "home", href: "/plans", icon: Home },
@@ -39,18 +39,13 @@ export function Navbar() {
   const { signOut } = useClerk();
   const { user } = useUser();
   const { resolvedTheme, setTheme } = useTheme();
-  const unreadCount = useStore((state) => state.unreadNotificationsCount);
-  const initNotifications = useStore((state) => state.initNotifications);
+  const { unreadCount } = useNotifications(20);
   const [pendingNav, setPendingNav] = useState<{ from: string; href: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const homeDestination = `/${locale}/plans`;
   const isReelsRoute = pathname.startsWith(`/${locale}/reels`);
   const activePendingHref = pendingNav?.from === pathname ? pendingNav.href : null;
-
-  useEffect(() => {
-    initNotifications();
-  }, [initNotifications]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -87,11 +82,9 @@ export function Navbar() {
 
   return (
     <>
+      {!isReelsRoute && (
       <header className={cn(
-        "sticky top-0 z-50 flex h-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] items-center justify-between border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-5",
-        isReelsRoute
-          ? "border-white/10 bg-black/60 text-white"
-          : "border-[var(--color-border)] bg-[var(--color-bg-page)]/90",
+        "sticky top-0 z-50 flex h-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-page)]/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-5",
       )}>
         <div className="flex min-w-0 items-center">
           <Link href={homeDestination} className="flex items-center" aria-label="Planoka">
@@ -264,8 +257,12 @@ export function Navbar() {
           </Link>
         </div>
       </header>
+      )}
 
-      <aside className="group fixed inset-y-0 left-0 z-50 hidden w-[var(--layout-sidebar-width-compact)] flex-col overflow-hidden border-r border-[var(--color-border)] bg-[var(--color-bg-page)] px-1 pt-6 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none md:top-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] md:flex min-[1280px]:hover:w-[var(--layout-sidebar-width)] min-[1280px]:focus-within:w-[var(--layout-sidebar-width)] min-[1280px]:group-hover:px-4 min-[1280px]:group-focus-within:px-4">
+      <aside className={cn(
+        "group fixed inset-y-0 left-0 z-50 hidden w-[var(--layout-sidebar-width-compact)] flex-col overflow-hidden border-r border-[var(--color-border)] bg-[var(--color-bg-page)] px-1 pt-6 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none md:flex min-[1280px]:hover:w-[var(--layout-sidebar-width)] min-[1280px]:focus-within:w-[var(--layout-sidebar-width)] min-[1280px]:group-hover:px-4 min-[1280px]:group-focus-within:px-4",
+        isReelsRoute ? "md:top-0" : "md:top-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))]",
+      )}>
         <nav className="flex flex-1 flex-col justify-center gap-2" aria-label={t("mainNavigation")}>
           {navLinks.map((link) => {
             const href = `/${locale}${link.href}`;

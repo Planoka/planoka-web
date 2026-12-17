@@ -130,7 +130,7 @@ export interface UserEvent {
 }
 
 /** ---- Notifications ---- */
-export type NotificationType = "boost" | "comment" | "system";
+export type NotificationType = "boost" | "comment" | "follow" | "system";
 
 export interface Notification {
   id: string;

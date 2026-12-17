@@ -11,79 +11,38 @@ import type {
 } from "@/types";
 
 const API_BASE_URL =
-  process.env.NODE_ENV === "development" && typeof window !== "undefined"
+  typeof window !== "undefined"
     ? ""
-    : process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app";
+    : process.env.PLANOKA_API_URL || process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app";
 
 /** Interrupteur global Mock / Backend réel */
 export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
   timeout: 15000,
 });
 
-/** Passerelle alimentée par AuthSync (useAuth().getToken) pour disposer du JWT avant window.Clerk */
-let clerkTokenGetter: (() => Promise<string | null>) | null = null;
-let clerkSignedOutKnown = false;
-let inFlightTokenPromise: Promise<string | null> | null = null;
-
-const PUBLIC_NO_AUTH_PATHS = new Set(["/api/categories", "/api/feed/top"]);
-
 export function setClerkTokenGetter(
-  getter: (() => Promise<string | null>) | null
+  _getter: (() => Promise<string | null>) | null
 ) {
-  clerkTokenGetter = getter;
-  inFlightTokenPromise = null;
+  void _getter;
 }
 
-export function setClerkAuthState(isLoaded: boolean, isSignedIn: boolean) {
-  clerkSignedOutKnown = isLoaded && !isSignedIn;
-  if (clerkSignedOutKnown) {
-    inFlightTokenPromise = null;
-  }
+export function setClerkAuthState(_isLoaded: boolean, _isSignedIn: boolean) {
+  void _isLoaded;
+  void _isSignedIn;
 }
 
-async function resolveClerkToken(): Promise<string | null> {
-  if (clerkSignedOutKnown) return null;
-
-  if (!inFlightTokenPromise) {
-    const fetcher = clerkTokenGetter
-      ? () => clerkTokenGetter!()
-      : () => window.Clerk?.session?.getToken() ?? Promise.resolve(null);
-
-    inFlightTokenPromise = Promise.resolve(fetcher())
-      .catch(() => null)
-      .finally(() => {
-        inFlightTokenPromise = null;
-      });
-  }
-
-  return inFlightTokenPromise;
-}
-
-/** Intercepteur pour ajouter le token Clerk automatiquement et gérer FormData */
+/** Intercepteur pour gérer FormData (le JWT reste côté serveur via le proxy BFF /api/* et le cookie HttpOnly Clerk) */
 apiClient.interceptors.request.use(
-  async (config) => {
+  (config) => {
     if (config.data instanceof FormData && config.headers) {
       delete config.headers["Content-Type"];
-    }
-
-    if (typeof window !== "undefined") {
-      const urlPath = config.url?.split("?")[0] ?? "";
-      if (!PUBLIC_NO_AUTH_PATHS.has(urlPath)) {
-        try {
-          const token = await resolveClerkToken();
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-          }
-        } catch (err) {
-          console.warn("Erreur lors de la récupération du token Clerk:", err);
-        }
-      }
     }
     return config;
   },
@@ -289,4 +248,13 @@ export const searchApi = {
 
 export const eventsApi = {
   track: (payload: TrackEventPayload) => apiClient.post("/api/events", payload),
+};
+
+export const notificationsApi = {
+  list: (params: { page?: number; limit?: number } = {}) =>
+    apiClient.get("/api/notifications", { params }),
+  markAsRead: (id: string) =>
+    apiClient.patch(`/api/notifications/${encodeURIComponent(id)}/read`),
+  markAllAsRead: () =>
+    apiClient.patch("/api/notifications/read-all"),
 };

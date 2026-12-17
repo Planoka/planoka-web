@@ -44,9 +44,9 @@ export default function ReelsPage() {
   };
 
   return (
-    <div className="relative h-[calc(100dvh-var(--layout-topbar-height)-var(--layout-bottom-bar-height)-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full bg-black md:h-[calc(100dvh-var(--layout-topbar-height)-env(safe-area-inset-top))]">
+    <div className="relative h-[calc(100dvh-var(--layout-bottom-bar-height)-env(safe-area-inset-bottom))] w-full bg-black md:h-dvh">
       {/* Category filters overlay */}
-      <div className="absolute top-[calc(env(safe-area-inset-top)+4rem)] right-0 left-0 z-40 md:top-6 md:right-auto md:left-1/2 md:w-full md:max-w-[440px] md:-translate-x-1/2 md:px-2">
+      <div className="absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-0 left-0 z-40 px-12 md:top-5 md:right-auto md:left-1/2 md:w-full md:max-w-[440px] md:-translate-x-1/2 md:px-2">
         <CategoryFilter
           selected={selectedCategory}
           onSelect={setSelectedCategory}

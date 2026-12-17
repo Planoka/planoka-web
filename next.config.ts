@@ -77,6 +77,19 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/manifest.json",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/manifest+json; charset=utf-8",
+          },
+          {
+            key: "Cache-Control",
+            value: "public, max-age=3600",
+          },
+        ],
+      },
+      {
         source: "/manifest.webmanifest",
         headers: [
           {
@@ -109,6 +122,10 @@ const nextConfig: NextConfig = {
             value: "max-age=63072000; includeSubDomains; preload",
           },
           {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(self)",
+          },
+          {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
@@ -131,14 +148,7 @@ const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    if (process.env.NODE_ENV !== "development") return [];
-
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${apiServerUrl}/api/:path*`,
-      },
-    ];
+    return [];
   },
 
   turbopack: {

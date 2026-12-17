@@ -5,8 +5,8 @@ import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
-import { Bell, Zap, MessageCircle, Info, Check, ArrowLeft } from "lucide-react";
-import { useStore } from "@/store/useStore";
+import { Bell, Zap, MessageCircle, Info, Check, ArrowLeft, UserPlus } from "lucide-react";
+import { useNotifications } from "@/hooks/useNotifications";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { NotificationType } from "@/types";
@@ -14,6 +14,7 @@ import type { NotificationType } from "@/types";
 const ICONS: Record<NotificationType, React.ReactNode> = {
   boost: <Zap size={16} className="fill-[var(--color-primary)] text-[var(--color-primary)]" />,
   comment: <MessageCircle size={16} className="text-blue-500" />,
+  follow: <UserPlus size={16} className="text-purple-500" />,
   system: <Info size={16} className="text-green-500" />,
 };
 
@@ -23,9 +24,7 @@ export default function NotificationsPage() {
   const router = useRouter();
   const dateLocale = locale === "fr" ? fr : enUS;
 
-  const notifications = useStore((s) => s.notifications);
-  const markAsRead = useStore((s) => s.markNotificationAsRead);
-  const markAllAsRead = useStore((s) => s.markAllNotificationsAsRead);
+  const { notifications, isLoading, markAsRead, markAllAsRead } = useNotifications(50);
 
   // Mark all as read when leaving the page? No, let the user click them or use the mark all button.
 
@@ -63,7 +62,13 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      {notifications.length === 0 ? (
+      {isLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-20 animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)]" />
+          ))}
+        </div>
+      ) : notifications.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-bg-surface)] text-[var(--color-text-tertiary)]">
             <Bell size={32} />
@@ -86,7 +91,11 @@ export default function NotificationsPage() {
               locale: dateLocale,
             });
 
-            const href = notif.plan_id ? `/${locale}/plans/${notif.plan_id}` : "#";
+            const href = notif.plan_id
+              ? `/${locale}/plans/${notif.plan_id}`
+              : notif.sender_id
+                ? `/${locale}/users/${notif.sender_id}`
+                : "#";
 
             return (
               <Link
