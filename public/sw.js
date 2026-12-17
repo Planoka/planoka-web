@@ -35,9 +35,10 @@ const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
       <img src="/images/mascot-offline.png" alt="Planoka" class="mascot" />
       <h1>Vous êtes hors ligne</h1>
       <p>Vérifiez votre connexion internet pour explorer les derniers bons plans sur Planoka.</p>
-      <button onclick="window.location.reload()">Réessayer</button>
+      <button id="retry-btn" type="button">Réessayer</button>
     </div>
   </main>
+  <script>document.getElementById("retry-btn")?.addEventListener("click",function(){window.location.reload();});</script>
 </body>
 </html>`;
 

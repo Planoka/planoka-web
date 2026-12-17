@@ -108,7 +108,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           if (axios.isAxiosError(err) && err.response?.status === 413) {
             return {
               media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
-              canDelete: false,
+              canDelete: true,
             };
           }
           throw err;
@@ -208,7 +208,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       }
     },
     onSuccess: (data) => {
-      toast.success("Plan publié avec succès !");
+      toast.success("Plan soumis avec succès ! Il sera visible après validation.");
       const plan = data as Plan;
       if (plan && plan.id && "titre" in plan) {
         const currentUser = useStore.getState().currentUser;
@@ -239,6 +239,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+      queryClient.invalidateQueries({ queryKey: queryKeys.feed.topInfinite });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommendedInfinite });
       queryClient.invalidateQueries({ queryKey: queryKeys.feed.reels });

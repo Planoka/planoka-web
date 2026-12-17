@@ -173,11 +173,41 @@ export interface FeedFilters {
 export interface UpdateProfilePayload {
   nom?: string;
   ville?: string | null;
-  bio?: string;
-  avatar_url?: string;
   avatarUrl?: string;
   langue?: "FR" | "EN";
   theme?: "SYSTEM" | "LIGHT" | "DARK";
+}
+
+export interface UploadSignatureResponse {
+  signature: string;
+  timestamp: number;
+  apiKey: string;
+  cloudName: string;
+  folder: string;
+  resourceType: "image" | "video";
+}
+
+export interface TrackEventPayload {
+  type:
+    | "VIEW"
+    | "BOOST"
+    | "FAVORITE"
+    | "SHARE"
+    | "COMMENT"
+    | "IMPRESSION"
+    | "COMPLETE"
+    | "REPLAY"
+    | "SKIP"
+    | "PLAN_CLICK"
+    | "SLIDE_ADVANCE";
+  planId: string;
+  surface?: "FEED" | "REELS" | "MAP" | "SEARCH";
+  watchMs?: number;
+  durationMs?: number;
+  mediaIndex?: number;
+  sessionId?: string;
+  feedSource?: FeedSource;
+  clientEventId?: string;
 }
 
 export interface CreatePlanPayload {

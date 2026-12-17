@@ -3,9 +3,11 @@ import type {
   CreatePlanPayload,
   ReelsEventsBatchPayload,
   ReportReason,
+  TrackEventPayload,
   UpdatePlanPayload,
   UpdateProfilePayload,
   UploadMediaResponse,
+  UploadSignatureResponse,
 } from "@/types";
 
 const API_BASE_URL =
@@ -199,9 +201,12 @@ export const feedApi = {
 export const usersApi = {
   getMe: () => apiClient.get("/api/users/me"),
   updateMe: (data: UpdateProfilePayload) => {
-    const payload = {
-      ...data,
-      ...(data.avatar_url && !data.avatarUrl ? { avatarUrl: data.avatar_url } : {}),
+    const payload: UpdateProfilePayload = {
+      ...(data.nom !== undefined ? { nom: data.nom } : {}),
+      ...(data.ville !== undefined ? { ville: data.ville } : {}),
+      ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+      ...(data.langue !== undefined ? { langue: data.langue } : {}),
+      ...(data.theme !== undefined ? { theme: data.theme } : {}),
     };
     return apiClient.patch("/api/users/me", payload);
   },
@@ -231,23 +236,32 @@ export const uploadApi = {
       },
     });
   },
+  getUploadSignature: (resourceType: "image" | "video") =>
+    apiClient.post<UploadSignatureResponse>("/api/upload/signature", { resourceType }),
+
   uploadDirectToCloudinary: async (
     file: File,
     onProgress?: (percent: number) => void
   ): Promise<UploadMediaResponse> => {
-    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "dd4fdhldj";
-    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "planoka_plans";
     const resourceType = file.type.startsWith("video/") ? "video" : "image";
+    const sigResponse = await uploadApi.getUploadSignature(resourceType);
+    const sig = unwrapApiData<UploadSignatureResponse>(sigResponse.data);
 
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("upload_preset", uploadPreset);
+    formData.append("api_key", sig.apiKey);
+    formData.append("timestamp", String(sig.timestamp));
+    formData.append("signature", sig.signature);
+    formData.append("folder", sig.folder);
 
     const { data } = await axios.post<{
       secure_url: string;
       public_id: string;
       resource_type: string;
-    }>(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, formData, {
+      width?: number;
+      height?: number;
+      duration?: number;
+    }>(`https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`, formData, {
       timeout: 300000,
       onUploadProgress: (evt) => {
         if (onProgress && evt.total) {
@@ -260,6 +274,9 @@ export const uploadApi = {
       url: data.secure_url,
       publicId: data.public_id,
       resourceType: data.resource_type,
+      ...(typeof data.width === "number" ? { width: data.width } : {}),
+      ...(typeof data.height === "number" ? { height: data.height } : {}),
+      ...(typeof data.duration === "number" ? { durationMs: Math.round(data.duration * 1000) } : {}),
     };
   },
   deleteMedia: (publicIds: string[]) =>
@@ -271,6 +288,5 @@ export const searchApi = {
 };
 
 export const eventsApi = {
-  track: (plan_id: string, event_type: string, duration_seconds?: number) =>
-    apiClient.post("/api/events", { plan_id, event_type, duration_seconds }),
+  track: (payload: TrackEventPayload) => apiClient.post("/api/events", payload),
 };

@@ -180,7 +180,14 @@ export default function ProfilePage() {
   const storeUser = useStore((s) => s.currentUser);
   const apiUser = currentUser ?? storeUser;
   const { data: publicProfile } = usePublicUser(apiUser?.id ?? null);
-  const { data: allPlans = [] } = usePlans();
+  const { data: createdPlans = [] } = usePlans({
+    userId: apiUser?.id ?? null,
+    enabled: Boolean(apiUser?.id),
+  });
+  const { data: boostedPlans = [] } = usePlans({
+    boostedBy: apiUser?.id ?? null,
+    enabled: Boolean(apiUser?.id),
+  });
   const { data: myFavorites = [] } = useMyFavorites();
   const [activeTab, setActiveTab] = useState<TabKey>("posts");
 
@@ -189,14 +196,10 @@ export default function ProfilePage() {
     const userPlans =
       publicProfile?.plans && publicProfile.plans.length > 0
         ? publicProfile.plans
-        : apiUser?.id
-          ? allPlans.filter((p) => p.user_id === apiUser.id)
-          : [];
-    const likedPlans = allPlans.filter((p) => Boolean(p.is_boosted));
-    const savedPlans = myFavorites;
+        : createdPlans;
 
-    return { posts: userPlans, liked: likedPlans, saved: savedPlans };
-  }, [publicProfile, apiUser, allPlans, myFavorites]);
+    return { posts: userPlans, liked: boostedPlans, saved: myFavorites };
+  }, [publicProfile?.plans, createdPlans, boostedPlans, myFavorites]);
 
   const currentPlans = tabPlans[activeTab];
   const postsCount = publicProfile?.plans_count ?? tabPlans.posts.length;

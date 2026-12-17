@@ -145,7 +145,10 @@ export default function PublicUserProfilePage() {
   const { isSignedIn } = useAuth();
   const { data: currentUser } = useCurrentUser();
   const { data: publicUser, isLoading, isError } = usePublicUser(userId);
-  const { data: allPlans = [] } = usePlans();
+  const { data: creatorPlans = [] } = usePlans({
+    userId,
+    enabled: Boolean(userId),
+  });
   const followUser = useFollowUser(userId);
 
   const isOwnProfile = Boolean(currentUser?.id && currentUser.id === userId);
@@ -155,8 +158,8 @@ export default function PublicUserProfilePage() {
     if (publicUser?.plans && publicUser.plans.length > 0) {
       return publicUser.plans;
     }
-    return allPlans.filter((p) => p.user_id === userId);
-  }, [publicUser?.plans, allPlans, userId]);
+    return creatorPlans;
+  }, [publicUser?.plans, creatorPlans]);
 
   const postsCount = publicUser?.plans_count ?? userPlans.length;
   const likesCount =

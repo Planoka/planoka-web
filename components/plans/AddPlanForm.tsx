@@ -408,7 +408,7 @@ export function AddPlanForm() {
   };
 
   const onError = (err: Record<string, unknown>) => {
-    console.log("Validation errors", err);
+    void err;
     toast.error(t("formError") || "Veuillez remplir tous les champs obligatoires.");
     const firstKey = Object.keys(err)[0];
     if (firstKey && typeof document !== "undefined") {
@@ -939,10 +939,10 @@ export function AddPlanForm() {
                 <Sparkles className="h-10 w-10 text-[var(--color-primary)]" />
               </div>
               <h2 className="mb-2 text-2xl font-bold text-[var(--color-text-primary)]">
-                🎉 Plan publié !
+                🎉 Plan soumis !
               </h2>
               <p className="mb-8 text-[var(--color-text-secondary)]">
-                Votre plan est maintenant visible par toute la communauté Planoka.
+                Votre bon plan a bien été envoyé et sera visible par la communauté dès validation.
               </p>
               <Button
                 className="w-full rounded-full bg-[var(--color-primary)] py-6 text-base font-bold text-white hover:brightness-110"

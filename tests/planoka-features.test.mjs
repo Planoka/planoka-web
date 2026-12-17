@@ -8,6 +8,7 @@ import {
 import {
   buildPlanMediaPayload,
   reorderMediaItems,
+  sanitizePlanMediaForUpdate,
 } from "../lib/media-builder.ts";
 import {
   extractPlansArray,
@@ -203,5 +204,32 @@ describe("Adaptateurs API ({ success, data, timestamp })", () => {
     assert.equal(res.items[0].media[0].streamUrl, "https://cdn.test/hls.m3u8");
     assert.equal(res.items[0].viewerState.boosted, true);
     assert.equal(res.items[0].source, "DISCOVERY");
+  });
+
+  it("nettoie processingStatus et réindexe position lors d'une mise à jour de médias", () => {
+    const cleaned = sanitizePlanMediaForUpdate([
+      {
+        type: "PHOTO",
+        position: 5,
+        url: "https://cdn.test/1.jpg",
+        publicId: "planoka/u/1",
+        processingStatus: "READY",
+      },
+      {
+        type: "VIDEO",
+        position: 9,
+        url: "https://cdn.test/v.mp4",
+        streamUrl: "https://cdn.test/v.m3u8",
+        posterUrl: "https://cdn.test/v.jpg",
+        processingStatus: "PROCESSING",
+      },
+    ]);
+
+    assert.equal(cleaned.length, 2);
+    assert.equal(cleaned[0].position, 0);
+    assert.equal(cleaned[1].position, 1);
+    assert.equal("processingStatus" in cleaned[0], false);
+    assert.equal("processingStatus" in cleaned[1], false);
+    assert.equal(cleaned[1].streamUrl, "https://cdn.test/v.m3u8");
   });
 });

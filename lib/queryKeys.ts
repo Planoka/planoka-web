@@ -12,6 +12,7 @@ export const queryKeys = {
   },
   feed: {
     top: ["feed", "top"] as const,
+    topInfinite: ["feed", "top", "infinite"] as const,
     recommended: ["feed", "recommended"] as const,
     recommendedInfinite: ["feed", "recommended", "infinite"] as const,
     reels: ["feed", "reels"] as const,
