@@ -12,7 +12,7 @@ import {
   ArrowLeft,
   MoreHorizontal,
   MapPin,
-  Heart,
+  Zap,
   Bookmark,
   Share2,
   MessageCircle,
@@ -376,7 +376,7 @@ function CommentItem({
               className="mt-3 flex items-center gap-2 overflow-hidden"
             >
               <Avatar src={currentUserAvatar} name={currentUserName || "Vous"} size={28} />
-              <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2 transition-all focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]/30">
+              <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2 transition-all focus-within:border-[var(--color-border-strong)]">
                 <input
                   autoFocus
                   value={replyText}
@@ -778,7 +778,7 @@ function PlanDetailContent() {
               transition={{ duration: 0.45 }}
               className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
             >
-              <Heart className="h-24 w-24 fill-red-500 text-red-500 drop-shadow-2xl" />
+              <Zap className="h-24 w-24 fill-[var(--color-primary)] text-[var(--color-primary)] drop-shadow-2xl" />
             </motion.div>
           )}
         </AnimatePresence>
@@ -937,11 +937,11 @@ function PlanDetailContent() {
               className={cn(
                 "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold whitespace-nowrap transition-all",
                 liked
-                  ? "border-red-200 bg-red-50 text-red-500 dark:border-red-900 dark:bg-red-950/30"
-                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-red-200"
+                  ? "border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)]"
+                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]/40"
               )}
             >
-              <Heart size={14} className={cn("transition-all", liked && "fill-red-500")} />
+              <Zap size={14} className={cn("transition-all", liked && "fill-[var(--color-primary)]")} />
               <span className="leading-none">
                 {likesCount} {t("favorite")}
               </span>
@@ -1102,7 +1102,7 @@ function PlanDetailContent() {
         <div className="mx-auto max-w-2xl">
           <div className="flex items-center gap-3">
             <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
-            <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all focus-within:border-[var(--color-primary)] focus-within:bg-[var(--color-bg-card)]">
+            <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all focus-within:border-[var(--color-border-strong)] focus-within:bg-[var(--color-bg-card)]">
               <input
                 ref={commentInputRef}
                 value={commentText}
@@ -1202,7 +1202,7 @@ function PlanDetailContent() {
                 value={editTitre ?? plan.titre}
                 onChange={(e) => setEditTitre(e.target.value)}
                 required
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-border-strong)]"
               />
             </div>
             {categories.length > 0 && (
@@ -1213,7 +1213,7 @@ function PlanDetailContent() {
                 <select
                   value={editCategoryId ?? (plan.categorie_id || plan.category?.id || "")}
                   onChange={(e) => setEditCategoryId(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-border-strong)]"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1231,7 +1231,7 @@ function PlanDetailContent() {
                 value={editVille ?? plan.ville}
                 onChange={(e) => setEditVille(e.target.value)}
                 required
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-border-strong)]"
               />
             </div>
             <div>
@@ -1243,7 +1243,7 @@ function PlanDetailContent() {
                 onChange={(e) => setEditDesc(e.target.value)}
                 rows={4}
                 required
-                className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+                className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-border-strong)]"
               />
             </div>
             {(editMediaOverride ?? plan.media)?.length ? (

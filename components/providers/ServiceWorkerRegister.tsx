@@ -2,14 +2,10 @@
 
 import { useEffect } from "react";
 
-/** Enregistre le Service Worker /sw.js en production et met à jour silencieusement en arrière-plan. */
+/** Enregistre le Service Worker /sw.js côté client au chargement de la page. */
 export function ServiceWorkerRegister() {
   useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      !("serviceWorker" in navigator) ||
-      process.env.NODE_ENV !== "production"
-    ) {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
       return;
     }
 

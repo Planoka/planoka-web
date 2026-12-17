@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion } from "motion/react";
-import { Share2, MapPin, Heart, MessageCircle, BadgeCheck, Video, Camera, Loader2 } from "lucide-react";
+import { Share2, MapPin, Zap, MessageCircle, BadgeCheck, Video, Camera, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
@@ -122,7 +122,7 @@ function CreatorPlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
           </h3>
           <div className="mt-1.5 flex items-center gap-2 text-[11px] text-white/75">
             <span className="flex items-center gap-0.5">
-              <Heart className="h-3 w-3" />
+              <Zap className="h-3 w-3" />
               {plan.boosts_count}
             </span>
             <span className="flex items-center gap-0.5">

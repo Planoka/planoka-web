@@ -8,26 +8,26 @@ import { useClerk, useUser } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import {
   Bell,
+  Clapperboard,
   Home,
   Languages,
   LogOut,
-  Map,
+  MapPin,
   Moon,
   Plus,
   Search,
   Settings,
   Sun,
-  Video,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 import { useStore } from "@/store/useStore";
 
 const navLinks = [
   { key: "home", href: "/plans", icon: Home },
-  { key: "explore", href: "/explore", icon: Map },
-  { key: "reels", href: "/reels", icon: Video },
+  { key: "explore", href: "/explore", icon: MapPin },
+  { key: "reels", href: "/reels", icon: Clapperboard },
   { key: "search", href: "/search", icon: Search },
 ] as const;
 
@@ -42,6 +42,8 @@ export function Navbar() {
   const unreadCount = useStore((state) => state.unreadNotificationsCount);
   const initNotifications = useStore((state) => state.initNotifications);
   const [pendingNav, setPendingNav] = useState<{ from: string; href: string } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const homeDestination = `/${locale}/plans`;
   const isReelsRoute = pathname.startsWith(`/${locale}/reels`);
   const activePendingHref = pendingNav?.from === pathname ? pendingNav.href : null;
@@ -49,6 +51,24 @@ export function Navbar() {
   useEffect(() => {
     initNotifications();
   }, [initNotifications]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const isActivePath = (key: (typeof navLinks)[number]["key"]) => {
     if (key === "home") {
@@ -68,7 +88,7 @@ export function Navbar() {
   return (
     <>
       <header className={cn(
-        "sticky top-0 z-[60] flex h-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] items-center justify-between border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-5",
+        "sticky top-0 z-50 flex h-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] items-center justify-between border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-5",
         isReelsRoute
           ? "border-white/10 bg-black/60 text-white"
           : "border-[var(--color-border)] bg-[var(--color-bg-page)]/90",
@@ -88,17 +108,8 @@ export function Navbar() {
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <Link
-            href={`/${locale}/plans/new`}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-primary)] text-white transition-colors hover:bg-[var(--color-primary-hover)] md:h-10 md:w-auto md:gap-2 md:rounded-full md:px-4"
-            aria-label={t("createPlan")}
-            title={t("createPlan")}
-          >
-            <Plus className="h-6 w-6" aria-hidden="true" />
-            <span className="hidden text-sm font-semibold md:inline">{t("createPlan")}</span>
-          </Link>
-
-          <Link
             href={`/${locale}/notifications`}
+            prefetch
             className={cn(
               "relative flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]",
               isReelsRoute
@@ -118,8 +129,9 @@ export function Navbar() {
 
           <Link
             href={`/${locale}/profile/settings`}
+            prefetch
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]",
+              "hidden h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] sm:flex",
               isReelsRoute
                 ? "text-white/80 hover:bg-white/10 hover:text-white"
                 : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]",
@@ -131,11 +143,15 @@ export function Navbar() {
           </Link>
 
           {user ? (
-            <details className="relative ml-1">
-              <summary
-                className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] [&::-webkit-details-marker]:hidden"
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((open) => !open)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
                 aria-label={t("profileMenu")}
                 title={t("profileMenu")}
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
               >
                 <span
                   className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--color-primary-light)] bg-cover bg-center text-sm font-semibold text-[var(--color-primary)] ring-1 ring-[var(--color-border)]"
@@ -148,65 +164,82 @@ export function Navbar() {
                 >
                   {!user.imageUrl && (user.firstName?.[0] ?? user.username?.[0] ?? "P")}
                 </span>
-              </summary>
-              <div className="absolute right-0 top-12 z-[70] w-56 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-lg">
-                <div className="border-b border-[var(--color-border)] px-3 py-2">
-                  <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-                    {user.fullName ?? user.username}
-                  </p>
-                  <p className="truncate text-xs text-[var(--color-text-tertiary)]">
-                    {user.primaryEmailAddress?.emailAddress}
-                  </p>
+              </button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-12 z-[60] w-56 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-lg"
+                >
+                  <div className="border-b border-[var(--color-border)] px-3 py-2">
+                    <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
+                      {user.fullName ?? user.username}
+                    </p>
+                    <p className="truncate text-xs text-[var(--color-text-tertiary)]">
+                      {user.primaryEmailAddress?.emailAddress}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/${locale}/profile`}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                  >
+                    {t("myProfile")}
+                  </Link>
+                  <Link
+                    href={`/${locale}/profile/favorites`}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                  >
+                    {t("saved")}
+                  </Link>
+                  <Link
+                    href={`/${locale}/profile/settings`}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                  >
+                    <Settings className="h-4 w-4" aria-hidden="true" />
+                    {t("settings")}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme(resolvedTheme === "dark" ? "light" : "dark");
+                      setMenuOpen(false);
+                    }}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                  >
+                    {resolvedTheme === "dark" ? (
+                      <Sun className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Moon className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {t("theme")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      switchLocale();
+                    }}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                  >
+                    <Languages className="h-4 w-4" aria-hidden="true" />
+                    {t("language")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void signOut({ redirectUrl: `/${locale}` });
+                    }}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    {t("signOut")}
+                  </button>
                 </div>
-                <Link
-                  href={`/${locale}/profile`}
-                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                >
-                  {t("myProfile")}
-                </Link>
-                <Link
-                  href={`/${locale}/profile/favorites`}
-                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                >
-                  {t("saved")}
-                </Link>
-                <Link
-                  href={`/${locale}/profile/settings`}
-                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                >
-                  <Settings className="h-4 w-4" aria-hidden="true" />
-                  {t("settings")}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                >
-                  {resolvedTheme === "dark" ? (
-                    <Sun className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Moon className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  {t("theme")}
-                </button>
-                <button
-                  type="button"
-                  onClick={switchLocale}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                >
-                  <Languages className="h-4 w-4" aria-hidden="true" />
-                  {t("language")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void signOut({ redirectUrl: `/${locale}` })}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  {t("signOut")}
-                </button>
-              </div>
-            </details>
+              )}
+            </div>
           ) : (
             <Link
               href={`/${locale}/sign-in`}
@@ -218,6 +251,17 @@ export function Navbar() {
               {t("signIn")}
             </Link>
           )}
+
+          <Link
+            href={`/${locale}/plans/new`}
+            prefetch
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-white transition-colors hover:bg-[var(--color-primary-hover)] md:w-auto md:gap-2 md:px-4"
+            aria-label={t("createPlan")}
+            title={t("createPlan")}
+          >
+            <Plus className="h-5 w-5" aria-hidden="true" />
+            <span className="hidden text-sm font-semibold md:inline">{t("createPlan")}</span>
+          </Link>
         </div>
       </header>
 

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
-import { MapPin, Heart, MessageCircle, X, ArrowRight } from "lucide-react";
+import { MapPin, Zap, MessageCircle, X, ArrowRight } from "lucide-react";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { useCategories } from "@/hooks/useCategories";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
@@ -94,7 +94,7 @@ export function PlanBottomSheet({
               )}
               <div className="mt-2 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
                 <span className="flex items-center gap-1">
-                  <Heart size={12} className="text-red-500" />
+                  <Zap size={12} className="text-[var(--color-primary)]" />
                   {plan.boosts_count} {boostsLabel}
                 </span>
                 <span className="flex items-center gap-1">

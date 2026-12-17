@@ -5,7 +5,13 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Download, Loader2 } from "lucide-react";
-import { requestPwaInstall, PWA_INSTALL_STATE_EVENT, type PwaInstallState } from "@/lib/pwa-install";
+import { toast } from "sonner";
+import {
+  initPwaInstallListener,
+  PWA_INSTALL_STATE_EVENT,
+  triggerPwaInstall,
+  type PwaInstallState,
+} from "@/lib/pwa-install";
 import { LandingFloat, LandingReveal } from "@/components/landing/LandingMotion";
 import { useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
@@ -22,6 +28,7 @@ export function PwaInstallSection() {
   const installStateTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    initPwaInstallListener();
     const timer = window.setTimeout(() => {
       const isStandalone =
         window.matchMedia("(display-mode: standalone)").matches ||
@@ -71,6 +78,27 @@ export function PwaInstallSection() {
           ? "Installed"
           : "Installée"
         : t("installButton");
+  const handleInstall = async () => {
+    const outcome = await triggerPwaInstall();
+    if (outcome === "unavailable") {
+      const ua = typeof window !== "undefined" ? window.navigator.userAgent.toLowerCase() : "";
+      const isIos = /iphone|ipad|ipod/.test(ua);
+      if (isIos) {
+        toast.info(
+          locale === "en"
+            ? "On iPhone/iPad: tap Share (↑) then “Add to Home Screen”."
+            : "Sur iPhone/iPad : touchez Partager puis « Sur l'écran d'accueil ».",
+        );
+      } else {
+        toast.info(
+          locale === "en"
+            ? "Open your browser menu (⋮) and choose “Install app” / “Add to Home screen”."
+            : "Ouvrez le menu de votre navigateur (⋮) puis choisissez « Installer l'application ».",
+        );
+      }
+    }
+  };
+
   const iosSteps = [
     t("iphoneStepOne", { number: 1 }),
     t("iphoneStepTwo", { number: 2 }),
@@ -116,17 +144,17 @@ export function PwaInstallSection() {
                 {isInstalled && installState !== "success" ? (
                   <Link
                     href={`/${locale}/plans`}
-                    className="inline-flex min-h-11 items-center justify-center rounded-[50%] bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
+                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
                   >
                     {t("openApp")}
                   </Link>
                 ) : (
                   <button
                     type="button"
-                    onClick={requestPwaInstall}
+                    onClick={() => void handleInstall()}
                     disabled={installState === "installing"}
                     aria-busy={installState === "installing"}
-                    className="inline-flex min-h-11 min-w-40 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
+                    className="inline-flex min-h-11 min-w-40 items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
                   >
                     {installState === "installing" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -181,10 +209,10 @@ export function PwaInstallSection() {
                   </p>
                   <button
                     type="button"
-                    onClick={requestPwaInstall}
+                    onClick={() => void handleInstall()}
                     disabled={installState === "installing"}
                     aria-busy={installState === "installing"}
-                    className="mt-4 inline-flex min-h-11 min-w-40 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-5 text-sm font-semibold text-[var(--color-text-primary)]"
+                    className="mt-4 inline-flex min-h-11 min-w-40 items-center justify-center gap-2 rounded-full border border-[var(--color-border-strong)] px-5 text-sm font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-bg-surface)]"
                   >
                     {installState === "installing" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

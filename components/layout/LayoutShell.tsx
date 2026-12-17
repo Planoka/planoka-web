@@ -1,13 +1,13 @@
 "use client";
 
-import { Suspense } from "react";
-import { usePathname } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
 import { NavigationProgressBar } from "@/components/common/NavigationProgressBar";
-import { AnimatePresence, m } from "motion/react";
-import { dur, ease, useMotionLevel } from "@/lib/motion";
+import { m } from "motion/react";
+import { ease, useMotionLevel } from "@/lib/motion";
 
 function PageTransition({
   pathname,
@@ -21,17 +21,17 @@ function PageTransition({
   const reduced = motionLevel === "off";
 
   return (
-    <AnimatePresence mode="sync" initial={false}>
+    <div className="overflow-x-clip">
       <m.div
         key={routeKey}
-        initial={{ opacity: 0, y: reduced ? 0 : 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: reduced ? 0 : -8 }}
-        transition={{ duration: reduced ? dur.micro : 0.2, ease: ease.standard }}
+        initial={{ opacity: reduced ? 1 : 0.72, x: reduced ? 0 : 28 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: reduced ? 0.08 : 0.16, ease: ease.standard }}
+        style={reduced ? undefined : { willChange: "transform, opacity" }}
       >
         {children}
       </m.div>
-    </AnimatePresence>
+    </div>
   );
 }
 
@@ -50,13 +50,36 @@ function isPathMatch(pathname: string, patterns: string[], locale: string): bool
 
 export function LayoutShell({ children, locale }: { children: React.ReactNode; locale: string }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    const coreRoutes = [
+      `/${locale}/plans`,
+      `/${locale}/explore`,
+      `/${locale}/reels`,
+      `/${locale}/search`,
+      `/${locale}/profile`,
+      `/${locale}/notifications`,
+      `/${locale}/plans/new`,
+    ];
+    const timer = window.setTimeout(() => {
+      for (const route of coreRoutes) {
+        router.prefetch(route);
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [locale, router]);
 
   const hideAll = isPathMatch(pathname, [...HIDE_NAV_PATHS, ...HIDE_ALL_PATHS], locale);
   const isReels = pathname.startsWith(`/${locale}/reels`);
   const hideFooter =
     pathname.startsWith(`/${locale}/search`) ||
     pathname.startsWith(`/${locale}/explore`) ||
+    pathname.startsWith(`/${locale}/map`) ||
     pathname.startsWith(`/${locale}/reels`) ||
+    pathname.startsWith(`/${locale}/notifications`) ||
+    pathname.startsWith(`/${locale}/profile`) ||
+    pathname.startsWith(`/${locale}/users`) ||
     (pathname.startsWith(`/${locale}/plans/`) && pathname !== `/${locale}/plans/`);
   const isHome = pathname === `/${locale}` || pathname === `/${locale}/`;
 

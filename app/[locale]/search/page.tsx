@@ -233,7 +233,7 @@ export default function SearchPage() {
     <main className="mx-auto min-h-[calc(100dvh-var(--layout-topbar-height))] w-full max-w-[var(--layout-feed-width)] px-4 pb-20 pt-4 sm:px-0 sm:pb-10">
       <form
         onSubmit={handleSubmit}
-        className="sticky top-[calc(var(--layout-topbar-height)+0.5rem)] z-30 mb-5 flex min-h-12 items-center gap-3 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 shadow-sm focus-within:border-[var(--color-primary)]"
+        className="sticky top-[calc(var(--layout-topbar-height)+0.5rem)] z-30 mb-5 flex min-h-12 items-center gap-3 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 shadow-sm focus-within:border-[var(--color-border-strong)]"
       >
         <Search className="h-5 w-5 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
         <input
@@ -251,7 +251,7 @@ export default function SearchPage() {
           onBlur={() => window.setTimeout(() => setFocused(false), 120)}
           placeholder={t("placeholder")}
           aria-label={t("placeholder")}
-          className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
+          className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[var(--color-text-primary)] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[var(--color-text-tertiary)]"
         />
         {query && (
           <button
