@@ -490,9 +490,17 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               }`}
               aria-label={locale === "en" ? "Boost" : "Booster"}
             >
-              <Zap className={`h-3.5 w-3.5 ${liked ? "fill-white" : ""}`} />
+              <Zap className={`h-4 w-4 ${liked ? "fill-white" : ""}`} />
               <span className="tabular-nums">{likeCount}</span>
             </button>
+
+            <span
+              className="flex items-center gap-1 px-1.5 py-1 font-medium text-white/90"
+              aria-label={locale === "en" ? `${plan.views_count ?? 0} views` : `${plan.views_count ?? 0} vues`}
+            >
+              <Eye className="h-4 w-4" />
+              <span className="tabular-nums">{plan.views_count ?? 0}</span>
+            </span>
 
             <button
               type="button"
@@ -500,17 +508,9 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label={`Voir les ${plan.comments_count} commentaires`}
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle className="h-4 w-4" />
               <span className="tabular-nums">{plan.comments_count}</span>
             </button>
-
-            <span
-              className="flex items-center gap-1 px-1.5 py-1 font-medium text-white/85"
-              aria-label={locale === "en" ? `${plan.views_count ?? 0} views` : `${plan.views_count ?? 0} vues`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span className="tabular-nums">{plan.views_count ?? 0}</span>
-            </span>
 
             <button
               type="button"
@@ -518,7 +518,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label="Partager ce plan"
             >
-              <Share2 className="h-3.5 w-3.5" />
+              <Share2 className="h-4 w-4" />
               <span className="tabular-nums">{plan.shares_count}</span>
             </button>
 
@@ -528,7 +528,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
             >
-              <Bookmark className={`h-3.5 w-3.5 ${favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : ""}`} />
+              <Bookmark className={`h-4 w-4 ${favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : ""}`} />
               <span className="tabular-nums">{plan.favorites_count ?? 0}</span>
             </button>
           </div>

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { feedApi, IS_MOCK_MODE } from "@/lib/api";
-import { normalizeReelsFeedResponse } from "@/lib/api-adapters";
+import { feedApi, IS_MOCK_MODE, plansApi } from "@/lib/api";
+import { normalizePlan, normalizeReelsFeedResponse } from "@/lib/api-adapters";
 import { REELS_PAGE_SIZE } from "@/lib/constants";
 import {
   extractFeedSessionHeader,
@@ -13,7 +13,52 @@ import {
   setReelsSessionId,
 } from "@/lib/feed-session";
 import { queryKeys } from "@/lib/queryKeys";
-import type { ReelItem, ReelsFeedResponse } from "@/types";
+import type { Plan, ReelItem, ReelsFeedResponse } from "@/types";
+
+function plansToReelItems(plans: Plan[]): ReelItem[] {
+  return plans
+    .filter((p) => p.video_url || p.image_url || (p.images && p.images.length > 0) || (p.media && p.media.length > 0))
+    .map((p) => {
+      const videoMedia = p.media?.find((m) => m.type === "VIDEO");
+      const photoUrls = p.media?.filter((m) => m.type === "PHOTO").map((m) => m.url)
+        ?? (p.images && p.images.length > 0 ? p.images : p.image_url ? [p.image_url] : []);
+
+      const media: ReelItem["media"] = videoMedia || p.video_url
+        ? [
+            {
+              url: videoMedia?.url ?? p.video_url!,
+              type: "VIDEO" as const,
+              posterUrl: videoMedia?.posterUrl ?? p.image_url ?? undefined,
+              streamUrl: videoMedia?.streamUrl,
+              durationMs: videoMedia?.durationMs,
+            },
+          ]
+        : photoUrls.map((url) => ({
+            url,
+            type: "PHOTO" as const,
+          }));
+
+      return {
+        planId: p.id,
+        reelFormat: videoMedia || p.video_url ? "VIDEO" : "PHOTOS",
+        media,
+        title: p.titre,
+        ville: p.ville,
+        categories: p.categories ?? (p.category ? [p.category] : []),
+        author: p.author,
+        counters: {
+          boosts: p.boosts_count,
+          favorites: p.favorites_count ?? 0,
+          comments: p.comments_count,
+          shares: p.shares_count,
+        },
+        viewerState: {
+          boosted: Boolean(p.is_boosted),
+          favorited: Boolean(p.is_favorited),
+        },
+      };
+    });
+}
 
 export function deduplicateReelsByPlanId(pages: ReelItem[][]): ReelItem[] {
   const seen = new Set<string>();
@@ -92,6 +137,24 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
       const parsed = normalizeReelsFeedResponse(res.data, headerSession);
       if (parsed.sessionId) {
         setReelsSessionId(parsed.sessionId);
+      }
+
+      if (parsed.items.length === 0) {
+        const fallbackRes = await plansApi.getAll({ page, limit });
+        const rawList = Array.isArray(fallbackRes.data?.data)
+          ? fallbackRes.data.data
+          : Array.isArray(fallbackRes.data)
+            ? fallbackRes.data
+            : [];
+        const fallbackPlans = rawList.map(normalizePlan);
+        const fallbackItems = plansToReelItems(fallbackPlans);
+        if (fallbackItems.length > 0) {
+          return {
+            page,
+            sessionId: parsed.sessionId ?? sessionId,
+            items: fallbackItems,
+          };
+        }
       }
       return parsed;
     },

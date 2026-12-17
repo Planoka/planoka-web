@@ -75,6 +75,7 @@ export function AddPlanForm() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [composerTab, setComposerTab] = useState<"media" | "text" | "location">("media");
   const [showMapPicker, setShowMapPicker] = useState(true);
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
@@ -479,40 +480,63 @@ export function AddPlanForm() {
             </span>
           </div>
 
-          {/* ═══ REDDIT-STYLE COMMUNITY / CATEGORY SELECTOR ═══ */}
-          <div data-field-name="categorie_id" className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-tertiary)]">
-                <Hash className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                {t("category") || "Catégorie"}
-              </span>
-              {categories.map((cat) => {
-                const isActive = watchedCategory === cat.id;
-                const Icon = getCategoryIcon(cat.slug);
-                const color = cat.couleur || "#E8610A";
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => selectCategory(cat.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm",
-                      isActive
-                        ? "border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]"
-                        : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]"
-                    )}
-                    style={
-                      isActive
-                        ? { borderColor: color, backgroundColor: `${color}14`, color }
-                        : undefined
-                    }
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    #{getCategoryLabel(cat, locale)}
-                  </button>
-                );
-              })}
+          {/* ═══ REDDIT-STYLE COMMUNITY / CATEGORY DROPDOWN PILL ═══ */}
+          <div data-field-name="categorie_id" className="relative flex flex-wrap items-center justify-between gap-3">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setCategoryOpen((o) => !o)}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-4 text-sm font-semibold text-[var(--color-text-primary)] shadow-xs transition-colors hover:bg-[var(--color-bg-surface)]"
+              >
+                {(() => {
+                  const selectedCat = categories.find((c) => c.id === watchedCategory);
+                  if (selectedCat) {
+                    const CatIcon = getCategoryIcon(selectedCat.slug);
+                    return (
+                      <>
+                        <CatIcon className="h-4 w-4 text-[var(--color-primary)]" />
+                        <span>#{getCategoryLabel(selectedCat, locale)}</span>
+                      </>
+                    );
+                  }
+                  return <span>Sélectionner une catégorie</span>;
+                })()}
+                <ChevronDown className="h-4 w-4 text-[var(--color-text-tertiary)]" />
+              </button>
+
+              {categoryOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setCategoryOpen(false)} />
+                  <div className="absolute left-0 top-12 z-40 max-h-72 w-64 overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-xl">
+                    {categories.map((cat) => {
+                      const isActive = watchedCategory === cat.id;
+                      const Icon = getCategoryIcon(cat.slug);
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            selectCategory(cat.id);
+                            setCategoryOpen(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors",
+                            isActive
+                              ? "bg-[var(--color-primary-light)] text-[var(--color-primary)]"
+                              : "text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">#{getCategoryLabel(cat, locale)}</span>
+                          {isActive && <Check className="ml-auto h-4 w-4" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
+
             {errors.categorie_id && (
               <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
                 <AlertCircle className="h-3 w-3" />

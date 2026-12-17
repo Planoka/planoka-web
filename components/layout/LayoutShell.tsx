@@ -115,7 +115,7 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
       <Navbar />
       <div className="min-w-0 flex-1 md:pl-[var(--layout-sidebar-width-compact)] min-[1280px]:pl-[var(--layout-sidebar-width)]">
         <main
-          className={`min-h-[calc(100dvh-var(--layout-topbar-height))] flex-1 ${isReels ? "pb-0" : "pb-[calc(var(--layout-bottom-bar-height)+env(safe-area-inset-bottom))] md:pb-0"}`}
+          className={isReels ? "min-h-dvh flex-1 pb-0" : "min-h-[calc(100dvh-var(--layout-topbar-height))] flex-1 pb-[calc(var(--layout-bottom-bar-height)+env(safe-area-inset-bottom))] md:pb-0"}
         >
           <PageTransition pathname={pathname}>{children}</PageTransition>
         </main>

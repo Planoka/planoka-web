@@ -680,6 +680,14 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               </span>
             </m.button>
 
+            <span
+              className="flex h-10 items-center gap-1.5 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]"
+              aria-label={locale === "en" ? `${(plan.views_count ?? 0) + localViewBump} views` : `${(plan.views_count ?? 0) + localViewBump} vues`}
+            >
+              <Eye className="h-5 w-5 text-[var(--color-text-primary)]" aria-hidden="true" />
+              {(plan.views_count ?? 0) + localViewBump}
+            </span>
+
             <button
               type="button"
               onClick={handleCommentsClick}
@@ -691,14 +699,6 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                 {plan.comments_count ?? 0}
               </span>
             </button>
-
-            <span
-              className="flex h-10 items-center gap-1.5 text-xs font-semibold tabular-nums text-[var(--color-text-tertiary)]"
-              aria-label={locale === "en" ? `${(plan.views_count ?? 0) + localViewBump} views` : `${(plan.views_count ?? 0) + localViewBump} vues`}
-            >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              {(plan.views_count ?? 0) + localViewBump}
-            </span>
 
             <button
               type="button"
