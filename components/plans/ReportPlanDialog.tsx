@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useReportPlan } from "@/hooks/usePlans";
+import { getApiErrorMessage } from "@/lib/api";
 import type { ReportReason } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -45,8 +46,8 @@ export function ReportPlanDialog({ planId, open, onOpenChange }: ReportPlanDialo
       toast.success("Signalement envoyé. Merci pour votre vigilance.");
       setDescription("");
       onOpenChange(false);
-    } catch {
-      toast.error("Impossible d'envoyer le signalement.");
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Impossible d'envoyer le signalement."));
     }
   };
 

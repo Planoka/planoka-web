@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { plansApi, unwrapApiData } from "@/lib/api";
 import { extractPlansArray, normalizePlan } from "@/lib/api-adapters";
@@ -15,6 +15,18 @@ function mapPlanList(
 ): Plan[] | undefined {
   if (!Array.isArray(list)) return list;
   return list.map((p) => (p.id === id ? updater(p) : p));
+}
+
+function mapInfinitePlanPages(
+  data: InfiniteData<Plan[]> | undefined,
+  id: string,
+  updater: (p: Plan) => Plan
+): InfiniteData<Plan[]> | undefined {
+  if (!data || !Array.isArray(data.pages)) return data;
+  return {
+    ...data,
+    pages: data.pages.map((page) => page.map((p) => (p.id === id ? updater(p) : p))),
+  };
 }
 
 function updatePlanEverywhere(
@@ -33,8 +45,14 @@ function updatePlanEverywhere(
     mapPlanList(old, id, updater)
   );
   queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) => mapPlanList(old, id, updater));
+  queryClient.setQueryData<InfiniteData<Plan[]>>(queryKeys.feed.topInfinite, (old) =>
+    mapInfinitePlanPages(old, id, updater)
+  );
   queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
     mapPlanList(old, id, updater)
+  );
+  queryClient.setQueryData<InfiniteData<Plan[]>>(queryKeys.feed.recommendedInfinite, (old) =>
+    mapInfinitePlanPages(old, id, updater)
   );
   queryClient.setQueriesData<PublicUserProfile>({ queryKey: queryKeys.users.all }, (old) => {
     if (!old || !Array.isArray(old.plans)) return old;
@@ -48,6 +66,7 @@ function invalidateActivePlanCaches(queryClient: ReturnType<typeof useQueryClien
   }
   queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
   queryClient.invalidateQueries({ queryKey: queryKeys.feed.top });
+  queryClient.invalidateQueries({ queryKey: queryKeys.feed.topInfinite });
   queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommended });
   queryClient.invalidateQueries({ queryKey: queryKeys.feed.recommendedInfinite });
   queryClient.invalidateQueries({ queryKey: queryKeys.feed.reels });
@@ -56,25 +75,75 @@ function invalidateActivePlanCaches(queryClient: ReturnType<typeof useQueryClien
   queryClient.invalidateQueries({ queryKey: queryKeys.auth.favorites });
 }
 
-export function usePlans(categoryId?: string | null, limit = 100) {
+export interface UsePlansOptions {
+  categoryId?: string | null;
+  userId?: string | null;
+  favoritedBy?: string | null;
+  boostedBy?: string | null;
+  ville?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+  enabled?: boolean;
+}
+
+export function usePlans(
+  categoryIdOrOptions?: string | null | UsePlansOptions,
+  limitArg = 100
+) {
+  const opts: UsePlansOptions =
+    typeof categoryIdOrOptions === "object" && categoryIdOrOptions !== null
+      ? categoryIdOrOptions
+      : { categoryId: categoryIdOrOptions ?? null, limit: limitArg };
+
+  const categoryId = opts.categoryId ?? null;
+  const userId = opts.userId ?? null;
+  const favoritedBy = opts.favoritedBy ?? null;
+  const boostedBy = opts.boostedBy ?? null;
+  const limit = opts.limit ?? limitArg;
+  const enabled = opts.enabled ?? true;
+
   return useQuery<Plan[]>({
-    queryKey: queryKeys.plans.all({ categoryId: categoryId ?? null, limit }),
+    queryKey: queryKeys.plans.all({
+      categoryId,
+      userId,
+      favoritedBy,
+      boostedBy,
+      ville: opts.ville,
+      search: opts.search,
+      page: opts.page,
+      limit,
+    }),
     queryFn: async () => {
       if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
         await new Promise((resolve) => setTimeout(resolve, 400));
         const { getPlansWithDetails } = await import("@/lib/mock-data");
+        let list = getPlansWithDetails();
         if (categoryId) {
-          return getPlansWithDetails().filter(
+          list = list.filter(
             (p) => p.categorie_id === categoryId || p.categories?.some((c) => c.id === categoryId)
           );
         }
-        return getPlansWithDetails();
+        if (userId) {
+          list = list.filter((p) => p.user_id === userId);
+        }
+        if (boostedBy) {
+          list = list.filter((p) => Boolean(p.is_boosted));
+        }
+        return list;
       }
       const filters: Record<string, string | number | undefined> = { limit };
       if (categoryId) filters.categoryId = categoryId;
+      if (userId) filters.userId = userId;
+      if (favoritedBy) filters.favoritedBy = favoritedBy;
+      if (boostedBy) filters.boostedBy = boostedBy;
+      if (opts.ville) filters.ville = opts.ville;
+      if (opts.search) filters.search = opts.search;
+      if (opts.page) filters.page = opts.page;
       const { data } = await plansApi.getAll(filters);
       return extractPlansArray(data);
     },
+    enabled,
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 2,
     refetchInterval: false,

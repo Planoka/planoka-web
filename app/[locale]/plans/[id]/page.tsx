@@ -50,6 +50,7 @@ import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
+import { sanitizePlanMediaForUpdate } from "@/lib/media-builder";
 import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/constants";
 import type { Plan } from "@/types";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
@@ -166,7 +167,8 @@ function ShareSheet({
       action: () => {
         window.open(
           `https://wa.me/?text=${encodeURIComponent(`${plan.titre} — ${url}`)}`,
-          "_blank"
+          "_blank",
+          "noopener,noreferrer"
         );
         onClose();
       },
@@ -183,7 +185,8 @@ function ShareSheet({
       action: () => {
         window.open(
           `https://twitter.com/intent/tweet?text=${encodeURIComponent(plan.titre)}&url=${encodeURIComponent(url)}`,
-          "_blank"
+          "_blank",
+          "noopener,noreferrer"
         );
         onClose();
       },
@@ -200,7 +203,8 @@ function ShareSheet({
       action: () => {
         window.open(
           `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
-          "_blank"
+          "_blank",
+          "noopener,noreferrer"
         );
         onClose();
       },
@@ -481,10 +485,10 @@ function PlanDetailContent() {
   const [dismissedQueryEdit, setDismissedQueryEdit] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [editTitre, setEditTitre] = useState("");
-  const [editVille, setEditVille] = useState("");
-  const [editCategoryId, setEditCategoryId] = useState("");
-  const [editDesc, setEditDesc] = useState("");
+  const [editTitre, setEditTitre] = useState<string | null>(null);
+  const [editVille, setEditVille] = useState<string | null>(null);
+  const [editCategoryId, setEditCategoryId] = useState<string | null>(null);
+  const [editDesc, setEditDesc] = useState<string | null>(null);
   const [editShowInReels, setEditShowInReels] = useState<boolean | null>(null);
   const [editMediaOverride, setEditMediaOverride] = useState<Plan["media"] | null>(null);
   const [commentText, setCommentText] = useState("");
@@ -888,6 +892,13 @@ function PlanDetailContent() {
           </span>
         </div>
         <div className="mx-auto max-w-2xl px-5 pb-16">
+          {plan.status === "pending" && (
+            <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+              {locale === "en"
+                ? "This plan is pending moderation and is only visible to you for now."
+                : "Ce plan est en attente de validation et n'est visible que par vous pour le moment."}
+            </div>
+          )}
           {/* Title + location */}
           <div className="mb-6">
             <h1 className="text-2xl leading-tight font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
@@ -1145,10 +1156,10 @@ function PlanDetailContent() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const nextTitre = (editTitre || plan.titre).trim();
-              const nextVille = (editVille || plan.ville).trim();
-              const nextDesc = (editDesc || plan.description).trim();
-              const nextCat = editCategoryId || plan.categorie_id || plan.category?.id || "";
+              const nextTitre = (editTitre ?? plan.titre).trim();
+              const nextVille = (editVille ?? plan.ville).trim();
+              const nextDesc = (editDesc ?? plan.description).trim();
+              const nextCat = editCategoryId ?? (plan.categorie_id || plan.category?.id || "");
               if (nextTitre.length < TITLE_MIN) {
                 toast.error(`Le titre doit contenir au moins ${TITLE_MIN} caractères.`);
                 return;
@@ -1158,11 +1169,9 @@ function PlanDetailContent() {
                 return;
               }
               try {
+                const rawMedia = editMediaOverride ?? plan.media ?? [];
                 const effectiveMedia =
-                  editMediaOverride ??
-                  (plan.media && plan.media.length > 0
-                    ? plan.media.map((m, idx) => ({ ...m, position: idx }))
-                    : undefined);
+                  rawMedia.length > 0 ? sanitizePlanMediaForUpdate(rawMedia) : undefined;
                 await updatePlan.mutateAsync({
                   titre: nextTitre,
                   ville: nextVille,
@@ -1171,6 +1180,10 @@ function PlanDetailContent() {
                   showInReels: editShowInReels ?? plan.show_in_reels ?? true,
                   ...(effectiveMedia ? { media: effectiveMedia } : {}),
                 });
+                setEditTitre(null);
+                setEditVille(null);
+                setEditCategoryId(null);
+                setEditDesc(null);
                 setEditMediaOverride(null);
                 setEditShowInReels(null);
                 setShowEditDialog(false);
@@ -1186,7 +1199,7 @@ function PlanDetailContent() {
                 Titre
               </label>
               <input
-                value={editTitre || (wantsQueryEdit ? plan.titre : "")}
+                value={editTitre ?? plan.titre}
                 onChange={(e) => setEditTitre(e.target.value)}
                 required
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
@@ -1198,7 +1211,7 @@ function PlanDetailContent() {
                   Catégorie
                 </label>
                 <select
-                  value={editCategoryId || (wantsQueryEdit ? (plan.categorie_id || plan.category?.id || "") : "")}
+                  value={editCategoryId ?? (plan.categorie_id || plan.category?.id || "")}
                   onChange={(e) => setEditCategoryId(e.target.value)}
                   className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
                 >
@@ -1215,7 +1228,7 @@ function PlanDetailContent() {
                 Ville
               </label>
               <input
-                value={editVille || (wantsQueryEdit ? plan.ville : "")}
+                value={editVille ?? plan.ville}
                 onChange={(e) => setEditVille(e.target.value)}
                 required
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
@@ -1226,7 +1239,7 @@ function PlanDetailContent() {
                 Description
               </label>
               <textarea
-                value={editDesc || (wantsQueryEdit ? plan.description : "")}
+                value={editDesc ?? plan.description}
                 onChange={(e) => setEditDesc(e.target.value)}
                 rows={4}
                 required

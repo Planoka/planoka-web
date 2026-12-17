@@ -104,6 +104,27 @@ const nextConfig: NextConfig = {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
           },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com https://storage.googleapis.com",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob: https:",
+              "media-src 'self' blob: https://res.cloudinary.com",
+              "font-src 'self' data: https:",
+              `connect-src 'self' ${apiServerUrl} https://api.cloudinary.com https://res.cloudinary.com https://*.clerk.accounts.dev https://*.clerk.com https://*.tile.openstreetmap.org${process.env.NODE_ENV === "development" ? " http://localhost:* ws://localhost:*" : ""}`,
+              "worker-src 'self' blob:",
+              "frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
+              "frame-ancestors 'self'",
+              "object-src 'none'",
+              "base-uri 'self'",
+            ].join("; "),
+          },
         ],
       },
     ];

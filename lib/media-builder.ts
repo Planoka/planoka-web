@@ -67,3 +67,18 @@ export function buildPlanMediaPayload(
   }));
 }
 
+/** Filtre les champs acceptés par PlanMediaDto côté planoka-api (exclut processingStatus). */
+export function sanitizePlanMediaForUpdate(media: PlanMediaItem[]): PlanMediaItem[] {
+  return media.map((item, idx) => ({
+    type: item.type,
+    position: idx,
+    url: item.url,
+    ...(item.publicId ? { publicId: item.publicId } : {}),
+    ...(typeof item.width === "number" ? { width: item.width } : {}),
+    ...(typeof item.height === "number" ? { height: item.height } : {}),
+    ...(typeof item.durationMs === "number" ? { durationMs: item.durationMs } : {}),
+    ...(item.streamUrl ? { streamUrl: item.streamUrl } : {}),
+    ...(item.posterUrl ? { posterUrl: item.posterUrl } : {}),
+  }));
+}
+

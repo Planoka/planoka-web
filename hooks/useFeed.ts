@@ -60,7 +60,7 @@ export function useRecommendedFeed(limit = FEED_PAGE_SIZE) {
   const refreshNextRef = useRef(false);
 
   const query = useInfiniteQuery<Plan[]>({
-    queryKey: isSignedIn ? queryKeys.feed.recommendedInfinite : queryKeys.feed.top,
+    queryKey: isSignedIn ? queryKeys.feed.recommendedInfinite : queryKeys.feed.topInfinite,
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const page = typeof pageParam === "number" ? pageParam : 1;
@@ -119,7 +119,7 @@ export function useRecommendedFeed(limit = FEED_PAGE_SIZE) {
     refreshNextRef.current = true;
     const queryKey = isSignedIn
       ? queryKeys.feed.recommendedInfinite
-      : queryKeys.feed.top;
+      : queryKeys.feed.topInfinite;
     await queryClient.resetQueries({ queryKey });
     return queryClient.getQueryState(queryKey)?.status !== "error";
   }, [isSignedIn, queryClient]);
