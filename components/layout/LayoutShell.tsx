@@ -27,7 +27,6 @@ function PageTransition({
         initial={{ opacity: reduced ? 1 : 0.72, x: reduced ? 0 : 28 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: reduced ? 0.08 : 0.16, ease: ease.standard }}
-        style={reduced ? undefined : { willChange: "transform, opacity" }}
       >
         {children}
       </m.div>

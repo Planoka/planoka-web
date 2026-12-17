@@ -1,3 +1,4 @@
+import { getCloudinaryImageUrl, getCloudinaryVideoPoster, getCloudinaryVideoUrl } from "@/lib/utils";
 import type {
   Category,
   Comment,
@@ -46,7 +47,9 @@ export function normalizeUser(raw: unknown): User {
     clerk_id: String(u.clerkId ?? u.clerk_id ?? ""),
     nom: String(u.nom ?? ""),
     email: String(u.email ?? ""),
-    avatar_url: String(u.avatarUrl ?? u.avatar_url ?? ""),
+    avatar_url:
+      getCloudinaryImageUrl(String(u.avatarUrl ?? u.avatar_url ?? ""), 160, "fill") ??
+      String(u.avatarUrl ?? u.avatar_url ?? ""),
     role: normalizeRole(u.role),
     langue: normalizeLocale(u.langue),
     theme: normalizeTheme(u.theme),
@@ -104,18 +107,27 @@ export function mapPlanMedia(rawMedia: unknown): PlanMediaItem[] | undefined {
   rawMedia.forEach((entry, idx) => {
     if (!entry || typeof entry !== "object") return;
     const m = entry as RawRecord;
-    const url = String(m.url ?? "").trim();
-    if (!url) return;
+    const rawUrl = String(m.url ?? "").trim();
+    if (!rawUrl) return;
     const rawType = String(m.type ?? "").toUpperCase();
     const type = rawType === "VIDEO" ? "VIDEO" : "PHOTO";
+    const optimizedUrl =
+      type === "VIDEO"
+        ? (getCloudinaryVideoUrl(rawUrl) ?? rawUrl)
+        : (getCloudinaryImageUrl(rawUrl, 1080) ?? rawUrl);
+    const rawPoster = typeof m.posterUrl === "string" ? m.posterUrl : undefined;
+    const optimizedPoster =
+      type === "VIDEO"
+        ? (getCloudinaryImageUrl(rawPoster, 720) ?? getCloudinaryVideoPoster(rawUrl))
+        : undefined;
     items.push({
       type,
       position: typeof m.position === "number" ? m.position : idx,
-      url,
+      url: optimizedUrl,
       publicId: typeof m.publicId === "string" ? m.publicId : undefined,
       width: typeof m.width === "number" ? m.width : undefined,
       height: typeof m.height === "number" ? m.height : undefined,
-      posterUrl: typeof m.posterUrl === "string" ? m.posterUrl : undefined,
+      posterUrl: optimizedPoster,
       streamUrl: typeof m.streamUrl === "string" ? m.streamUrl : undefined,
       durationMs: typeof m.durationMs === "number" ? m.durationMs : undefined,
       processingStatus: normalizeProcessingStatus(m.processingStatus),
@@ -164,19 +176,24 @@ export function normalizePlan(raw: unknown): Plan {
     .filter(Boolean);
 
   const fallbackImage = (p.imageUrl ?? p.image_url ?? mediaVideo?.posterUrl ?? null) as string | null;
-  const images =
+  const rawImageList =
     mediaPhotos.length > 0
       ? mediaPhotos
       : parsedImages.length > 0
         ? parsedImages
         : fallbackImage
           ? [fallbackImage]
-          : undefined;
-  const imageUrl = (images?.[0] ?? fallbackImage ?? null) as string | null;
-  const videoUrl = (mediaVideo?.url ??
+          : [];
+  const images =
+    rawImageList.length > 0
+      ? rawImageList.map((img) => getCloudinaryImageUrl(img, 1080) ?? img)
+      : undefined;
+  const imageUrl = (images?.[0] ?? (fallbackImage ? (getCloudinaryImageUrl(fallbackImage, 1080) ?? fallbackImage) : null)) as string | null;
+  const rawVideoUrl = (mediaVideo?.url ??
     p.videoUrl ??
     p.video_url ??
     null) as string | null;
+  const videoUrl = rawVideoUrl ? (getCloudinaryVideoUrl(rawVideoUrl) ?? rawVideoUrl) : null;
 
   let mediaType: MediaType = "none";
   if (videoUrl) mediaType = "video";

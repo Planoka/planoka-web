@@ -405,6 +405,14 @@ export function AddPlanForm() {
       toast.info("Préparation de la vidéo en cours...");
       return;
     }
+    if (imagePreviews.length === 0 && !data.video_file) {
+      toast.error(
+        locale === "en"
+          ? "Please add at least one photo or video."
+          : "Ajoutez au moins une photo ou une vidéo pour publier un plan."
+      );
+      return;
+    }
     createPlan.mutate({
       titre: data.titre.trim(),
       description: data.description.trim(),
@@ -460,8 +468,8 @@ export function AddPlanForm() {
           onSubmit={handleSubmit(onSubmit, onError)}
           className="mx-auto w-full max-w-3xl space-y-4"
         >
-          {/* ═══ REDDIT-STYLE TOP HEADER ═══ */}
-          <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
+          {/* ═══ HEADER ÉPURÉ AVEC ACTIONS EN HAUT ═══ */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -475,9 +483,29 @@ export function AddPlanForm() {
                 {t("newPlan") || "Créer un plan"}
               </h1>
             </div>
-            <span className="rounded-full bg-[var(--color-bg-surface)] px-3 py-1 text-xs font-medium text-[var(--color-text-tertiary)]">
-              Modération avant publication
-            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleCloseForm}
+                className="rounded-full"
+              >
+                Annuler
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSubmitting || createPlan.isPending}
+                className="rounded-full bg-[var(--color-primary)] px-5 font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+              >
+                {isSubmitting || createPlan.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  t("submit") || "Publier"
+                )}
+              </Button>
+            </div>
           </div>
 
           {/* ═══ REDDIT-STYLE COMMUNITY / CATEGORY DROPDOWN PILL ═══ */}
@@ -545,63 +573,11 @@ export function AddPlanForm() {
             )}
           </div>
 
-          {/* ═══ REDDIT-STYLE COMPOSER CARD ═══ */}
-          <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-sm">
-            {/* Reddit-style 3-tab bar */}
-            <div role="tablist" className="grid grid-cols-3 border-b border-[var(--color-border)] bg-[var(--color-bg-surface)]/50">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={composerTab === "media"}
-                onClick={() => setComposerTab("media")}
-                className={cn(
-                  "flex min-h-12 items-center justify-center gap-2 border-b-2 px-3 text-xs font-semibold transition-colors sm:text-sm",
-                  composerTab === "media"
-                    ? "border-[var(--color-primary)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
-                    : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
-                )}
-              >
-                <ImageIcon className="h-4 w-4" />
-                <span>Images &amp; Vidéo</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={composerTab === "text"}
-                onClick={() => setComposerTab("text")}
-                className={cn(
-                  "flex min-h-12 items-center justify-center gap-2 border-b-2 px-3 text-xs font-semibold transition-colors sm:text-sm",
-                  composerTab === "text"
-                    ? "border-[var(--color-primary)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
-                    : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
-                )}
-              >
-                <FileText className="h-4 w-4" />
-                <span>Texte</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={composerTab === "location"}
-                onClick={() => setComposerTab("location")}
-                className={cn(
-                  "flex min-h-12 items-center justify-center gap-2 border-b-2 px-3 text-xs font-semibold transition-colors sm:text-sm",
-                  composerTab === "location"
-                    ? "border-[var(--color-primary)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
-                    : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
-                )}
-              >
-                <MapPin className="h-4 w-4" />
-                <span>Lieu &amp; Carte</span>
-                {(errors.ville || !watchedVille) && (
-                  <span className="h-2 w-2 rounded-full bg-[var(--color-primary)]" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-
+          {/* ═══ CONTENU ÉPURÉ POSÉ DIRECTEMENT SUR LA PAGE (SANS BLOC NI BORDURES) ═══ */}
+          <div className="space-y-6">
             {/* ═══ BARRE DE PROGRESSION UPLOAD ═══ */}
             {createPlan.isPending && (
-              <div className="border-b border-[var(--color-border)] bg-[var(--color-primary-light)]/60 px-4 py-2.5">
+              <div className="rounded-xl bg-[var(--color-primary-light)]/60 px-4 py-2.5">
                 <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[var(--color-primary)]">
                   <span>
                     {createPlan.uploadStage === "uploading"
@@ -630,17 +606,17 @@ export function AddPlanForm() {
               </div>
             )}
 
-            <div className="space-y-5 p-4 sm:p-6">
-              {/* ── Titre (toujours visible en haut façon Reddit) ── */}
+            <div className="space-y-6">
+              {/* ── Titre immersif sans bordure ── */}
               <div>
-                <div className="relative">
+                <div className="flex items-baseline gap-3 border-b border-[var(--color-border)]/70 pb-2">
                   <input
                     {...register("titre")}
                     placeholder={t("titlePlaceholder") || "Titre du bon plan*"}
                     maxLength={TITLE_MAX}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3 pr-16 text-base font-semibold text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-border-strong)]"
+                    className="w-full border-none bg-transparent text-2xl font-bold text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]/70 sm:text-3xl"
                   />
-                  <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[11px] font-medium tabular-nums text-[var(--color-text-tertiary)]">
+                  <span className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--color-text-tertiary)]">
                     {watchedTitre.length}/{TITLE_MAX}
                   </span>
                 </div>
@@ -652,9 +628,39 @@ export function AddPlanForm() {
                 )}
               </div>
 
-              {/* ── Onglet Images & Vidéo ── */}
-              {composerTab === "media" && (
-                <div className="space-y-3">
+              {/* ── Description immersive sans bordure ── */}
+              <div>
+                <textarea
+                  {...register("description")}
+                  placeholder={
+                    t("descriptionPlaceholder") || "Racontez-nous en plus sur ce plan..."
+                  }
+                  rows={3}
+                  maxLength={DESCRIPTION_MAX}
+                  className="w-full resize-none border-none bg-transparent text-base leading-relaxed text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]/70"
+                />
+                <div className="mt-1 flex items-center justify-between">
+                  {errors.description ? (
+                    <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                      <AlertCircle className="h-3 w-3" />
+                      {t(errors.description.message as string) || errors.description.message}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[var(--color-text-tertiary)]">
+                      {watchedDescription.length < DESCRIPTION_MIN
+                        ? t("charsRemaining", { count: DESCRIPTION_MIN - watchedDescription.length })
+                        : " "}
+                    </p>
+                  )}
+                  <span className="text-[11px] tabular-nums text-[var(--color-text-tertiary)]">
+                    {watchedDescription.length}/{DESCRIPTION_MAX}
+                  </span>
+                </div>
+              </div>
+
+              {/* ── Média obligatoire (Photos ou Vidéo) ── */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -673,6 +679,8 @@ export function AddPlanForm() {
                       {t("videos") || "Vidéos"}
                     </button>
                   </div>
+                  <span className="text-xs text-[var(--color-text-tertiary)]">Média requis*</span>
+                </div>
               {mediaTab === "video" && isProbingVideo ? (
                 <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)]">
                   <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
@@ -814,43 +822,10 @@ export function AddPlanForm() {
                   />
                 </label>
               )}
-                </div>
-              )}
-
-              {/* ── Description (visible dans Médias & Texte) ── */}
-              {(composerTab === "media" || composerTab === "text") && (
-                <div>
-                  <textarea
-                    {...register("description")}
-                    placeholder={
-                      t("descriptionPlaceholder") || "Racontez-nous en plus sur ce plan..."
-                    }
-                    rows={composerTab === "text" ? 7 : 4}
-                    maxLength={DESCRIPTION_MAX}
-                    className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3 text-sm leading-relaxed text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-border-strong)]"
-                  />
-                  <div className="mt-1 flex items-center justify-between">
-                    {errors.description ? (
-                      <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
-                        <AlertCircle className="h-3 w-3" />
-                        {t(errors.description.message as string) || errors.description.message}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-[var(--color-text-tertiary)]">
-                        {watchedDescription.length < DESCRIPTION_MIN
-                          ? t("charsRemaining", { count: DESCRIPTION_MIN - watchedDescription.length })
-                          : " "}
-                      </p>
-                    )}
-                    <span className="text-[11px] tabular-nums text-[var(--color-text-tertiary)]">
-                      {watchedDescription.length}/{DESCRIPTION_MAX}
-                    </span>
-                  </div>
-                </div>
-              )}
+              </div>
 
             {/* ── Panneau bas : ville, carte interactive, Reels ── */}
-            <div className="space-y-5 border-t border-[var(--color-border)] pt-5">
+            <div className="space-y-5 pt-2">
               {/* Ville (pill) */}
               <div className="relative" ref={cityRef} data-field-name="ville">
                 <button
@@ -1044,34 +1019,6 @@ export function AddPlanForm() {
                   )
                 )}
               </div>
-              </div>
-            </div>
-
-            {/* ── Barre d'actions Reddit en bas de carte ── */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] bg-[var(--color-bg-surface)]/50 px-4 py-3 sm:px-6">
-              <p className="text-xs text-[var(--color-text-tertiary)]">
-                Votre plan sera soumis à validation avant d’apparaître dans le feed.
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={handleCloseForm}
-                  className="rounded-full"
-                >
-                  Annuler
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting || createPlan.isPending}
-                  className="rounded-full bg-[var(--color-primary)] px-6 font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
-                >
-                  {isSubmitting || createPlan.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    t("submit") || "Publier"
-                  )}
-                </Button>
               </div>
             </div>
           </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { feedApi, IS_MOCK_MODE, plansApi } from "@/lib/api";
+import { feedApi, IS_MOCK_MODE, plansApi, unwrapApiData } from "@/lib/api";
 import { normalizePlan, normalizeReelsFeedResponse } from "@/lib/api-adapters";
 import { REELS_PAGE_SIZE } from "@/lib/constants";
 import {
@@ -141,10 +141,11 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
 
       if (parsed.items.length === 0) {
         const fallbackRes = await plansApi.getAll({ page, limit });
-        const rawList = Array.isArray(fallbackRes.data?.data)
-          ? fallbackRes.data.data
-          : Array.isArray(fallbackRes.data)
-            ? fallbackRes.data
+        const unwrapped = unwrapApiData<{ data?: unknown[] } | unknown[]>(fallbackRes.data);
+        const rawList = Array.isArray(unwrapped)
+          ? unwrapped
+          : Array.isArray(unwrapped?.data)
+            ? unwrapped.data
             : [];
         const fallbackPlans = rawList.map(normalizePlan);
         const fallbackItems = plansToReelItems(fallbackPlans);
