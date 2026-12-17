@@ -54,15 +54,25 @@ function hasVideo(plan: Plan): boolean {
 
 function SearchPlanTile({ plan, index, locale }: { plan: Plan; index: number; locale: string }) {
   const thumbnail = getPlanThumbnail(plan);
-  const Icon = hasVideo(plan) ? Play : hasMultiplePhotos(plan) ? Camera : null;
+  const isVideo = hasVideo(plan);
+  const isMultiPhoto = !isVideo && hasMultiplePhotos(plan);
+  const Icon = isVideo ? Play : isMultiPhoto ? Camera : null;
   const category = plan.categories?.[0] ?? plan.category;
+
+  // Mosaïque riche : grands blocs 2x2 pour les plans mis en avant / vedettes,
+  // formats verticaux 1x2 pour les Reels vidéo, et tuiles carrées 1x1 pour le reste.
+  const isLargeTile = Boolean(plan.is_featured) || index % 11 === 0;
+  const isTallReelTile = !isLargeTile && isVideo;
+  const spanClass = isLargeTile
+    ? "col-span-2 row-span-2"
+    : isTallReelTile
+      ? "row-span-2"
+      : "";
 
   return (
     <Link
       href={`/${locale}/plans/${plan.id}`}
-      className={`group relative aspect-square overflow-hidden bg-[var(--color-bg-surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
-        index % 13 === 8 ? "sm:col-span-2 sm:row-span-2" : ""
-      }`}
+      className={`group relative h-full w-full overflow-hidden rounded-xl bg-[var(--color-bg-surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${spanClass}`}
       aria-label={plan.titre}
     >
       {thumbnail ? (
@@ -70,7 +80,7 @@ function SearchPlanTile({ plan, index, locale }: { plan: Plan; index: number; lo
           src={thumbnail}
           alt=""
           fill
-          sizes="(max-width: 640px) 33vw, (max-width: 1160px) 25vw, 220px"
+          sizes={isLargeTile ? "(max-width: 640px) 66vw, 480px" : "(max-width: 640px) 33vw, 240px"}
           className="object-cover transition-transform duration-300 group-hover:scale-105"
           unoptimized
         />
@@ -80,17 +90,22 @@ function SearchPlanTile({ plan, index, locale }: { plan: Plan; index: number; lo
           <span className="line-clamp-2 text-sm font-semibold">{plan.titre}</span>
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 opacity-0 transition-opacity group-hover:opacity-100" />
-      {Icon && (
-        <Icon
-          className="absolute right-2 top-2 h-5 w-5 fill-white text-white drop-shadow"
-          aria-hidden="true"
-        />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-80 transition-opacity sm:opacity-0 sm:group-hover:opacity-100" />
+      {plan.is_featured && (
+        <span className="absolute top-2.5 left-2.5 rounded-full bg-[var(--color-primary)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
+          {locale === "en" ? "Featured" : "À la une"}
+        </span>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex translate-y-2 flex-col gap-1 p-3 text-white opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
-        <span className="line-clamp-2 text-sm font-semibold">{plan.titre}</span>
+      {Icon && (
+        <span className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">
+          <Icon className="h-3.5 w-3.5 fill-white text-white" aria-hidden="true" />
+          {isVideo && <span>Reel</span>}
+        </span>
+      )}
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-2.5 text-white sm:translate-y-2 sm:p-3 sm:opacity-0 sm:transition-all sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+        <span className="line-clamp-2 text-xs font-semibold sm:text-sm">{plan.titre}</span>
         {category && (
-          <span className="flex items-center gap-1 text-xs">
+          <span className="flex items-center gap-1 text-[11px] text-white/85">
             <Tag className="h-3 w-3" aria-hidden="true" />
             {getCategoryLabel(category, locale)}
           </span>
@@ -230,10 +245,10 @@ export default function SearchPage() {
   const showSuggestions = focused && !isTyping;
 
   return (
-    <main className="mx-auto min-h-[calc(100dvh-var(--layout-topbar-height))] w-full max-w-[var(--layout-feed-width)] px-4 pb-20 pt-4 sm:px-0 sm:pb-10">
+    <main className="mx-auto min-h-[calc(100dvh-var(--layout-topbar-height))] w-full max-w-6xl px-3 pb-24 pt-4 sm:px-6 sm:pb-12">
       <form
         onSubmit={handleSubmit}
-        className="sticky top-[calc(var(--layout-topbar-height)+0.5rem)] z-30 mb-5 flex min-h-12 items-center gap-3 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 shadow-sm focus-within:border-[var(--color-border-strong)]"
+        className="sticky top-[calc(var(--layout-topbar-height)+0.5rem)] z-30 mx-auto mb-6 flex min-h-12 max-w-2xl items-center gap-3 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 shadow-sm focus-within:border-[var(--color-border-strong)]"
       >
         <Search className="h-5 w-5 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
         <input
@@ -356,7 +371,7 @@ export default function SearchPage() {
             </div>
           ) : activeTab === "plans" ? (
             currentPlans.length > 0 ? (
-              <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2">
+              <div className="grid grid-flow-dense auto-rows-[130px] grid-cols-3 gap-1.5 sm:auto-rows-[175px] sm:gap-2.5 md:grid-cols-4 lg:auto-rows-[195px] lg:grid-cols-5">
                 {currentPlans.map((plan, index) => <SearchPlanTile key={plan.id} plan={plan} index={index} locale={locale} />)}
               </div>
             ) : <p className="py-12 text-center text-sm text-[var(--color-text-secondary)]">{t("noResults")}</p>
@@ -394,12 +409,19 @@ export default function SearchPage() {
               <button type="button" onClick={() => void refetchFeed()} className="min-h-11 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white">{t("retry")}</button>
             </div>
           ) : isLoading ? (
-            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2" aria-label={t("loading")} role="status">
-              {Array.from({ length: 12 }, (_, index) => <div key={index} className="aspect-square animate-pulse bg-[var(--color-bg-surface)]" />)}
+            <div className="grid grid-flow-dense auto-rows-[130px] grid-cols-3 gap-1.5 sm:auto-rows-[175px] sm:gap-2.5 md:grid-cols-4 lg:auto-rows-[195px] lg:grid-cols-5" aria-label={t("loading")} role="status">
+              {Array.from({ length: 12 }, (_, index) => (
+                <div
+                  key={index}
+                  className={`animate-pulse rounded-xl bg-[var(--color-bg-surface)] ${
+                    index === 0 ? "col-span-2 row-span-2" : index === 3 ? "row-span-2" : ""
+                  }`}
+                />
+              ))}
             </div>
           ) : plans.length > 0 ? (
             <>
-              <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2">
+              <div className="grid grid-flow-dense auto-rows-[130px] grid-cols-3 gap-1.5 sm:auto-rows-[175px] sm:gap-2.5 md:grid-cols-4 lg:auto-rows-[195px] lg:grid-cols-5">
                 {plans.map((plan, index) => <SearchPlanTile key={plan.id} plan={plan} index={index} locale={locale} />)}
               </div>
               {hasNextPage && <div ref={loadMoreRef} className="h-12" aria-label={t("loading")} />}

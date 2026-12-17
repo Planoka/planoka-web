@@ -23,13 +23,14 @@ import {
   Video as VideoIcon,
   Images,
   Loader2,
+  Eye,
 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useCategories } from "@/hooks/useCategories";
 import { useBoostPlan, useDeletePlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { IS_MOCK_MODE } from "@/lib/api";
-import { resolvePlanCategoryMeta } from "@/lib/category-meta";
+import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   cn,
@@ -278,14 +279,8 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
         {/* ═══ TOP SECTION ═══ */}
         <div className={cn("pointer-events-none absolute top-0 left-0 right-0 p-4 sm:p-5", showMenu ? "z-30" : "z-20")}>
           <div className="flex items-start justify-between">
-            {/* Badge Catégorie + indicateurs média */}
+            {/* Indicateurs média (sans pill catégorie en haut) */}
             <div className="pointer-events-auto flex items-center gap-1.5">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg"
-                style={{ backgroundColor: `${cat.color}E6` }}
-              >
-                {cat.label}
-              </span>
               {plan.video_url && (
                 <button
                   type="button"
@@ -459,45 +454,82 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
           </h3>
 
           {/* Ville */}
-          <div className="mb-4 flex items-center gap-1.5 text-sm text-white/90">
+          <div className="mb-2 flex items-center gap-1.5 text-sm text-white/90">
             <MapPin className="h-4 w-4" />
             <span>{plan.ville}</span>
           </div>
 
-          {/* ═══ STATS ROW : J'aime · Commentaires · Partage ═══ */}
-          <div className="pointer-events-auto flex items-center justify-between border-t border-white/20 pt-3">
+          {/* Catégories en #hashtags */}
+          {(() => {
+            const cats = plan.categories?.length
+              ? plan.categories
+              : plan.category
+                ? [plan.category]
+                : [];
+            if (cats.length === 0) return null;
+            return (
+              <div className="pointer-events-auto mb-3 flex flex-wrap gap-x-2 gap-y-0.5">
+                {cats.map((c) => (
+                  <span key={c.id} className="text-xs font-medium text-white/85">
+                    #{getCategoryLabel(c, locale).replace(/\s+/g, "")}
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
+
+          {/* ═══ STATS ROW : Boost · Commentaires · Vues · Partage · Enregistrements ═══ */}
+          <div className="pointer-events-auto flex items-center justify-between gap-1 border-t border-white/20 pt-3 text-xs">
             <button
               type="button"
               onClick={handleLikeClick}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition-colors ${
                 liked
                   ? "bg-[var(--color-primary)] text-white"
                   : "bg-black/45 text-white hover:bg-black/60"
               }`}
               aria-label={locale === "en" ? "Boost" : "Booster"}
             >
-              <Zap className={`h-4 w-4 ${liked ? "fill-white" : ""}`} />
-              <span>{likeCount}</span>
+              <Zap className={`h-3.5 w-3.5 ${liked ? "fill-white" : ""}`} />
+              <span className="tabular-nums">{likeCount}</span>
             </button>
 
             <button
               type="button"
               onClick={handleCommentClick}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+              className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label={`Voir les ${plan.comments_count} commentaires`}
             >
-              <MessageCircle className="h-4 w-4" />
-              <span>{plan.comments_count}</span>
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span className="tabular-nums">{plan.comments_count}</span>
             </button>
+
+            <span
+              className="flex items-center gap-1 px-1.5 py-1 font-medium text-white/85"
+              aria-label={locale === "en" ? `${plan.views_count ?? 0} views` : `${plan.views_count ?? 0} vues`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span className="tabular-nums">{plan.views_count ?? 0}</span>
+            </span>
 
             <button
               type="button"
               onClick={handleShare}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+              className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
               aria-label="Partager ce plan"
             >
-              <Share2 className="h-4 w-4" />
-              <span>{plan.shares_count}</span>
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="tabular-nums">{plan.shares_count}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleFavorite}
+              className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+              aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : ""}`} />
+              <span className="tabular-nums">{plan.favorites_count ?? 0}</span>
             </button>
           </div>
         </div>

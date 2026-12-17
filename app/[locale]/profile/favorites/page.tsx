@@ -17,7 +17,6 @@ import {
   Trash2,
   X,
   Undo2,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -537,7 +536,7 @@ function FavoriteGridCard({
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]">
-                <Sparkles className="h-10 w-10 text-[var(--color-primary)]/30" />
+                <Bookmark className="h-10 w-10 text-[var(--color-primary)]/30" />
               </div>
             );
           })()}
@@ -642,7 +641,7 @@ function FavoriteListCard({
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-bg-surface)]">
-                <Sparkles className="h-8 w-8 text-[var(--color-primary)]/30" />
+                <Bookmark className="h-8 w-8 text-[var(--color-primary)]/30" />
               </div>
             );
           })()}

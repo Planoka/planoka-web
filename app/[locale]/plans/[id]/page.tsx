@@ -48,7 +48,8 @@ import { useCategories } from "@/hooks/useCategories";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
-import { IS_MOCK_MODE } from "@/lib/api";
+import { eventsApi, IS_MOCK_MODE } from "@/lib/api";
+import { getOrCreateFeedSessionId } from "@/lib/feed-session";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { sanitizePlanMediaForUpdate } from "@/lib/media-builder";
 import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/constants";
@@ -507,6 +508,22 @@ function PlanDetailContent() {
       target?.scrollIntoView({ behavior: "smooth" });
     }
   }, [plan]);
+
+  useEffect(() => {
+    if (!plan?.id || plan.status !== "active" || !isSignedIn || IS_MOCK_MODE) return;
+    const sessionId = getOrCreateFeedSessionId();
+    void eventsApi
+      .track({
+        planId: plan.id,
+        type: "VIEW",
+        surface: "FEED",
+        sessionId,
+        clientEventId: `detail-view:${sessionId}:${plan.id}`,
+      })
+      .catch(() => {
+        // Ignore background analytics errors
+      });
+  }, [isSignedIn, plan?.id, plan?.status]);
 
   const handleBackNavigation = useCallback(() => {
     if (typeof window !== "undefined" && window.history.length > 1) {

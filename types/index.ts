@@ -70,6 +70,7 @@ export interface Plan {
   favorites_count?: number;
   comments_count: number;
   shares_count: number;
+  views_count?: number;
   status: PlanStatus;
   is_featured: boolean;
     created_at: string;
