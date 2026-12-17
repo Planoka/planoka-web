@@ -21,7 +21,7 @@ import {
   VolumeX,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
+  Eye,
   Loader2,
   EyeOff,
   Compass,
@@ -31,8 +31,9 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/store/useStore";
 import { useCategories, useToggleHiddenCategory } from "@/hooks/useCategories";
 import { useBoostPlan, useDeletePlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
-import { IS_MOCK_MODE } from "@/lib/api";
-import { resolvePlanCategoryMeta } from "@/lib/category-meta";
+import { eventsApi, IS_MOCK_MODE } from "@/lib/api";
+import { getOrCreateFeedSessionId } from "@/lib/feed-session";
+import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   cn,
@@ -77,6 +78,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const postRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastTapRef = useRef<number>(0);
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const heartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,6 +89,8 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const [showReport, setShowReport] = useState(false);
   const [showBoostBurst, setShowBoostBurst] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [localViewBump, setLocalViewBump] = useState(0);
+  const viewTrackedRef = useRef(false);
 
   const activeUserId = storeUser?.id;
   const isOwner = Boolean(activeUserId && plan.user_id === activeUserId);
@@ -137,8 +141,51 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   useEffect(() => {
     return () => {
       if (heartTimerRef.current) clearTimeout(heartTimerRef.current);
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const container = postRef.current;
+    if (!container || !isSignedIn || IS_MOCK_MODE || plan.status !== "active" || viewTrackedRef.current) {
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !viewTrackedRef.current) {
+          timer = setTimeout(() => {
+            if (viewTrackedRef.current) return;
+            viewTrackedRef.current = true;
+            const sessionId = getOrCreateFeedSessionId();
+            setLocalViewBump(1);
+            void eventsApi
+              .track({
+                planId: plan.id,
+                type: "VIEW",
+                surface: "FEED",
+                sessionId,
+                clientEventId: `feed-view:${sessionId}:${plan.id}`,
+              })
+              .catch(() => {
+                // Ignore background analytics errors
+              });
+          }, 1000);
+        } else if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { threshold: 0.6 },
+    );
+
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [isSignedIn, plan.id, plan.status]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -212,6 +259,27 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
     if (!liked) {
       triggerLike();
     }
+  };
+
+  const handleMediaClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a")) return;
+
+    const now = Date.now();
+    if (now - lastTapRef.current < 260) {
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
+      lastTapRef.current = 0;
+      handleDoubleTapLike(e);
+      return;
+    }
+
+    lastTapRef.current = now;
+    singleTapTimerRef.current = setTimeout(() => {
+      router.push(`/${locale}/plans/${plan.id}`);
+    }, 260);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -315,9 +383,8 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               {plan.is_featured && (
                 <span
                   title={locale === "en" ? "Featured spot" : "Bon plan vedette"}
-                  className="inline-flex items-center gap-0.5 rounded-full bg-[var(--color-primary-light)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-primary)]"
+                  className="inline-flex items-center rounded-full bg-[var(--color-primary-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]"
                 >
-                  <Sparkles className="h-2.5 w-2.5" />
                   Top
                 </span>
               )}
@@ -341,13 +408,6 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <span
-            className="max-w-28 truncate rounded-full px-2.5 py-1 text-xs font-semibold text-white"
-            style={{ backgroundColor: cat.color }}
-          >
-            {cat.label}
-          </span>
-
           <div className="relative">
             <button
               type="button"
@@ -481,12 +541,12 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
         </div>
       </div>
 
-      {/* ═══ MEDIA STAGE (full-bleed Instagram ratio, object-cover, zero stretch) ═══ */}
+      {/* ═══ MEDIA STAGE (full-bleed Instagram ratio, smooth slide transition, click -> detail) ═══ */}
       <div
-        onDoubleClick={handleDoubleTapLike}
+        onClick={handleMediaClick}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full overflow-hidden rounded-[var(--radius-media)] bg-[var(--color-bg-surface)] select-none"
+        className="relative w-full cursor-pointer overflow-hidden rounded-[var(--radius-media)] bg-[var(--color-bg-surface)] select-none"
         style={{ aspectRatio: "4 / 5", maxHeight: "680px" }}
       >
         {optimizedVideoSrc ? (
@@ -513,16 +573,30 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
           </>
-        ) : currentGalleryImage ? (
+        ) : gallery.length > 0 ? (
           <>
-            <Image
-              src={currentGalleryImage}
-              alt={plan.titre}
-              fill
-              priority={priority}
-              className="object-cover object-center"
-              sizes="(max-width: 640px) 100vw, 600px"
-            />
+            <div
+              className="flex h-full w-full transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(-${safeSlideIndex * 100}%)` }}
+            >
+              {gallery.map((imgUrl, idx) => {
+                const optimized = getCloudinaryImageUrl(imgUrl, 1080);
+                return (
+                  <div key={`${imgUrl}-${idx}`} className="relative h-full w-full shrink-0">
+                    {optimized && (
+                      <Image
+                        src={optimized}
+                        alt={`${plan.titre} (${idx + 1}/${gallery.length})`}
+                        fill
+                        priority={priority && idx === 0}
+                        className="object-cover object-center"
+                        sizes="(max-width: 640px) 100vw, 600px"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
             {gallery.length > 1 && (
               <>
                 <button
@@ -583,42 +657,59 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
       </div>
 
       <div className="px-3 pt-2 pb-3 sm:px-4">
-        <div className="mb-2.5 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <m.button
               type="button"
               onClick={triggerLike}
               aria-label={t("boost")}
               whileTap={motionLevel === "off" ? undefined : { scale: 1.25 }}
               transition={spring.soft}
-              className="group flex h-11 cursor-pointer items-center gap-1.5 transition-transform"
+              className="group flex h-10 cursor-pointer items-center gap-1.5 transition-transform"
             >
               <Zap
                 className={cn(
-                  "h-6 w-6 transition-colors",
+                  "h-5 w-5 transition-colors",
                   liked
                     ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
                     : "text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)]"
                 )}
               />
+              <span className="text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+                {likeCount}
+              </span>
             </m.button>
 
             <button
               type="button"
               onClick={handleCommentsClick}
               aria-label={t("comment")}
-              className="group flex h-11 cursor-pointer items-center gap-1.5"
+              className="group flex h-10 cursor-pointer items-center gap-1.5"
             >
-              <MessageCircle className="h-6 w-6 text-[var(--color-text-primary)] transition-colors group-hover:text-[var(--color-primary)]" aria-hidden="true" />
+              <MessageCircle className="h-5 w-5 text-[var(--color-text-primary)] transition-colors group-hover:text-[var(--color-primary)]" aria-hidden="true" />
+              <span className="text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+                {plan.comments_count ?? 0}
+              </span>
             </button>
+
+            <span
+              className="flex h-10 items-center gap-1.5 text-xs font-semibold tabular-nums text-[var(--color-text-tertiary)]"
+              aria-label={locale === "en" ? `${(plan.views_count ?? 0) + localViewBump} views` : `${(plan.views_count ?? 0) + localViewBump} vues`}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              {(plan.views_count ?? 0) + localViewBump}
+            </span>
 
             <button
               type="button"
               onClick={handleShare}
               aria-label={t("share")}
-              className="group flex h-11 cursor-pointer items-center gap-1.5"
+              className="group flex h-10 cursor-pointer items-center gap-1.5"
             >
               <Share2 className="h-5 w-5 text-[var(--color-text-primary)] transition-colors group-hover:text-[var(--color-primary)]" aria-hidden="true" />
+              <span className="text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+                {plan.shares_count ?? 0}
+              </span>
             </button>
           </div>
 
@@ -628,24 +719,23 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
             aria-label={favorited ? t("favorited") : t("favorite")}
             whileTap={motionLevel === "off" ? undefined : { scale: 1.25 }}
             transition={spring.soft}
-            className="flex h-11 w-11 cursor-pointer items-center justify-center"
+            className="flex h-10 cursor-pointer items-center gap-1.5 px-1"
           >
             <Bookmark
               className={cn(
-                "h-6 w-6 transition-colors",
+                "h-5 w-5 transition-colors",
                 favorited
                   ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
                   : "text-[var(--color-text-primary)] hover:text-[var(--color-primary)]"
               )}
             />
+            <span className="text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+              {plan.favorites_count ?? 0}
+            </span>
           </m.button>
         </div>
 
-        <p className="mb-2 text-sm font-semibold text-[var(--color-text-primary)]">
-          {t("boostCount", { count: likeCount })}
-        </p>
-
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <p className="text-sm leading-relaxed text-[var(--color-text-secondary)] break-words [overflow-wrap:anywhere]">
             <Link href={`/${locale}/users/${plan.user_id}`} className="font-semibold text-[var(--color-text-primary)]">
               {plan.author?.nom || t("authorFallback")}
@@ -671,6 +761,31 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               </>
             )}
           </p>
+
+          {(() => {
+            const cats = plan.categories?.length
+              ? plan.categories
+              : plan.category
+                ? [plan.category]
+                : [];
+            if (cats.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                {cats.map((c) => {
+                  const label = getCategoryLabel(c, locale).replace(/\s+/g, "");
+                  return (
+                    <Link
+                      key={c.id}
+                      href={`/${locale}/search?q=${encodeURIComponent(getCategoryLabel(c, locale))}`}
+                      className="text-xs font-medium text-[var(--color-primary)] hover:underline"
+                    >
+                      #{label}
+                    </Link>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
 
         {plan.comments_count > 0 && (

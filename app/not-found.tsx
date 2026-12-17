@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getLocale, getTranslations, getMessages } from "next-intl/server";
 import { NextIntlClientProvider } from "next-intl";
-import { Home, Search, Sparkles } from "lucide-react";
+import { Home, MapPin, Search } from "lucide-react";
 import { Footer } from "@/components/layout/Footer";
 
 export default async function NotFound() {
@@ -63,7 +63,7 @@ export default async function NotFound() {
 
         <div className="pointer-events-none absolute bottom-10 left-10 hidden sm:block">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-primary-light)] shadow-sm">
-            <Sparkles className="h-6 w-6 text-[var(--color-primary)]" />
+            <MapPin className="h-6 w-6 text-[var(--color-primary)]" />
           </div>
         </div>
       </main>

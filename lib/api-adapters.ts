@@ -208,6 +208,7 @@ export function normalizePlan(raw: unknown): Plan {
     favorites_count: Number(p.favoritesCount ?? p.favorites_count ?? count.favorites ?? 0),
     comments_count: Number(p.commentsCount ?? p.comments_count ?? count.comments ?? 0),
     shares_count: Number(p.sharesCount ?? p.shares_count ?? 0),
+    views_count: Number(p.viewsCount ?? p.views_count ?? count.views ?? 0),
     status: normalizePlanStatus(p.status),
     is_featured: Boolean(p.isFeatured ?? p.is_featured ?? false),
     created_at: String(p.createdAt ?? p.created_at ?? new Date().toISOString()),

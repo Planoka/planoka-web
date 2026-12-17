@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations, useLocale } from "next-intl";
@@ -12,7 +13,7 @@ import {
   MapPin,
   Crosshair,
   Loader2,
-  Sparkles,
+  CheckCircle2,
   Camera,
   Image as ImageIcon,
   ChevronDown,
@@ -21,6 +22,8 @@ import {
   Clapperboard,
   Check,
   AlertCircle,
+  FileText,
+  Hash,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,6 +44,18 @@ import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { useCreatePlan } from "@/hooks/useCreatePlan";
 
+const LocationPickerMap = dynamic(
+  () => import("./LocationPickerMap").then((mod) => mod.LocationPickerMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-60 w-full items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-tertiary)]">
+        Chargement de la carte…
+      </div>
+    ),
+  }
+);
+
 /* ─── Media Type ─── */
 type MediaPreview = {
   file: File;
@@ -58,6 +73,8 @@ export function AddPlanForm() {
   const { data: categories = [] } = useCategories();
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [composerTab, setComposerTab] = useState<"media" | "text" | "location">("media");
+  const [showMapPicker, setShowMapPicker] = useState(true);
   const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
@@ -437,92 +454,201 @@ export function AddPlanForm() {
 
   return (
     <>
-      <div className="min-h-screen bg-[var(--color-bg-card)] lg:bg-[var(--color-bg-surface)]">
+      <div className="min-h-screen bg-[var(--color-bg-page)] px-3 py-4 pb-24 sm:px-6 sm:py-8">
         <form
           onSubmit={handleSubmit(onSubmit, onError)}
-          className="mx-auto flex min-h-screen w-full max-w-2xl flex-col bg-[var(--color-bg-card)] lg:my-6 lg:min-h-0 lg:overflow-visible lg:rounded-3xl lg:border lg:border-[var(--color-border)] lg:shadow-sm"
+          className="mx-auto w-full max-w-3xl space-y-4"
         >
-          {/* ═══ HEADER (fixe sous Navbar) ═══ */}
-          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-40 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-3 py-3 backdrop-blur-sm lg:rounded-t-3xl">
-            <button
-              type="button"
-              onClick={handleCloseForm}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)]"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <h1 className="text-base font-bold text-[var(--color-text-primary)]">
-              {t("newPlan") || "Nouveau plan"}
-            </h1>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSubmitting || createPlan.isPending}
-              className="rounded-full bg-[var(--color-primary)] px-5 font-bold text-white hover:brightness-90 disabled:opacity-50"
-            >
-              {isSubmitting || createPlan.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                t("submit") || "Publier"
-              )}
-            </Button>
+          {/* ═══ REDDIT-STYLE TOP HEADER ═══ */}
+          <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleCloseForm}
+                aria-label="Fermer"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <h1 className="text-lg font-bold text-[var(--color-text-primary)] sm:text-xl">
+                {t("newPlan") || "Créer un plan"}
+              </h1>
+            </div>
+            <span className="rounded-full bg-[var(--color-bg-surface)] px-3 py-1 text-xs font-medium text-[var(--color-text-tertiary)]">
+              Modération avant publication
+            </span>
           </div>
 
-          {/* ═══ BARRE DE PROGRESSION UPLOAD ═══ */}
-          {createPlan.isPending && (
-            <div className="border-b border-[var(--color-border)] bg-[var(--color-primary-light)]/60 px-4 py-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[var(--color-primary)]">
-                <span>
-                  {createPlan.uploadStage === "uploading"
-                    ? "Envoi du média vers le serveur..."
-                    : "Publication du plan..."}
-                </span>
-                <span>
-                  {createPlan.uploadStage === "uploading" ? `${createPlan.uploadProgress}%` : "100%"}
-                </span>
-              </div>
-              {createPlan.videoProcessingStatus === "PROCESSING" && (
-                <p className="mb-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
-                  Traitement vidéo en cours (PROCESSING) — elle apparaîtra dans les Reels une fois prête.
-                </p>
-              )}
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
-                <div
-                  className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-200"
-                  style={{
-                    width: `${
-                      createPlan.uploadStage === "creating" ? 100 : createPlan.uploadProgress
-                    }%`,
-                  }}
-                />
-              </div>
+          {/* ═══ REDDIT-STYLE COMMUNITY / CATEGORY SELECTOR ═══ */}
+          <div data-field-name="categorie_id" className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-tertiary)]">
+                <Hash className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                {t("category") || "Catégorie"}
+              </span>
+              {categories.map((cat) => {
+                const isActive = watchedCategory === cat.id;
+                const Icon = getCategoryIcon(cat.slug);
+                const color = cat.couleur || "#E8610A";
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => selectCategory(cat.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm",
+                      isActive
+                        ? "border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]"
+                        : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]"
+                    )}
+                    style={
+                      isActive
+                        ? { borderColor: color, backgroundColor: `${color}14`, color }
+                        : undefined
+                    }
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    #{getCategoryLabel(cat, locale)}
+                  </button>
+                );
+              })}
             </div>
-          )}
+            {errors.categorie_id && (
+              <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                <AlertCircle className="h-3 w-3" />
+                {t(errors.categorie_id.message as string) || errors.categorie_id.message}
+              </p>
+            )}
+          </div>
 
-          {/* ═══ CONTENU (scroll unique, sans étapes) ═══ */}
-          <div className="flex-1 pb-10">
-            {/* ── Onglets Photos / Vidéos ── */}
-            <div className="flex gap-2 px-4 pt-4">
+          {/* ═══ REDDIT-STYLE COMPOSER CARD ═══ */}
+          <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-sm">
+            {/* Reddit-style 3-tab bar */}
+            <div role="tablist" className="grid grid-cols-3 border-b border-[var(--color-border)] bg-[var(--color-bg-surface)]/50">
               <button
                 type="button"
-                onClick={() => setMediaTab("image")}
-                className={pillTabClass(mediaTab === "image")}
+                role="tab"
+                aria-selected={composerTab === "media"}
+                onClick={() => setComposerTab("media")}
+                className={cn(
+                  "flex min-h-12 items-center justify-center gap-2 border-b-2 px-3 text-xs font-semibold transition-colors sm:text-sm",
+                  composerTab === "media"
+                    ? "border-[var(--color-primary)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
+                    : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
+                )}
               >
                 <ImageIcon className="h-4 w-4" />
-                {t("photos") || "Photos"}
+                <span>Images &amp; Vidéo</span>
               </button>
               <button
                 type="button"
-                onClick={() => setMediaTab("video")}
-                className={pillTabClass(mediaTab === "video")}
+                role="tab"
+                aria-selected={composerTab === "text"}
+                onClick={() => setComposerTab("text")}
+                className={cn(
+                  "flex min-h-12 items-center justify-center gap-2 border-b-2 px-3 text-xs font-semibold transition-colors sm:text-sm",
+                  composerTab === "text"
+                    ? "border-[var(--color-primary)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
+                    : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
+                )}
               >
-                <Video className="h-4 w-4" />
-                {t("videos") || "Vidéos"}
+                <FileText className="h-4 w-4" />
+                <span>Texte</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={composerTab === "location"}
+                onClick={() => setComposerTab("location")}
+                className={cn(
+                  "flex min-h-12 items-center justify-center gap-2 border-b-2 px-3 text-xs font-semibold transition-colors sm:text-sm",
+                  composerTab === "location"
+                    ? "border-[var(--color-primary)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
+                    : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
+                )}
+              >
+                <MapPin className="h-4 w-4" />
+                <span>Lieu &amp; Carte</span>
+                {(errors.ville || !watchedVille) && (
+                  <span className="h-2 w-2 rounded-full bg-[var(--color-primary)]" aria-hidden="true" />
+                )}
               </button>
             </div>
 
-            {/* ── Zone média ── */}
-            <div className="px-4 pt-3">
+            {/* ═══ BARRE DE PROGRESSION UPLOAD ═══ */}
+            {createPlan.isPending && (
+              <div className="border-b border-[var(--color-border)] bg-[var(--color-primary-light)]/60 px-4 py-2.5">
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[var(--color-primary)]">
+                  <span>
+                    {createPlan.uploadStage === "uploading"
+                      ? "Envoi du média vers le serveur..."
+                      : "Publication du plan..."}
+                  </span>
+                  <span>
+                    {createPlan.uploadStage === "uploading" ? `${createPlan.uploadProgress}%` : "100%"}
+                  </span>
+                </div>
+                {createPlan.videoProcessingStatus === "PROCESSING" && (
+                  <p className="mb-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
+                    Traitement vidéo en cours (PROCESSING) — elle apparaîtra dans les Reels une fois prête.
+                  </p>
+                )}
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-200"
+                    style={{
+                      width: `${
+                        createPlan.uploadStage === "creating" ? 100 : createPlan.uploadProgress
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-5 p-4 sm:p-6">
+              {/* ── Titre (toujours visible en haut façon Reddit) ── */}
+              <div>
+                <div className="relative">
+                  <input
+                    {...register("titre")}
+                    placeholder={t("titlePlaceholder") || "Titre du bon plan*"}
+                    maxLength={TITLE_MAX}
+                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3 pr-16 text-base font-semibold text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-border-strong)]"
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[11px] font-medium tabular-nums text-[var(--color-text-tertiary)]">
+                    {watchedTitre.length}/{TITLE_MAX}
+                  </span>
+                </div>
+                {errors.titre && (
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                    <AlertCircle className="h-3 w-3" />
+                    {t(errors.titre.message as string) || errors.titre.message}
+                  </p>
+                )}
+              </div>
+
+              {/* ── Onglet Images & Vidéo ── */}
+              {composerTab === "media" && (
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMediaTab("image")}
+                      className={pillTabClass(mediaTab === "image")}
+                    >
+                      <ImageIcon className="h-4 w-4" />
+                      {t("photos") || "Photos"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMediaTab("video")}
+                      className={pillTabClass(mediaTab === "video")}
+                    >
+                      <Video className="h-4 w-4" />
+                      {t("videos") || "Vidéos"}
+                    </button>
+                  </div>
               {mediaTab === "video" && isProbingVideo ? (
                 <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)]">
                   <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
@@ -664,59 +790,43 @@ export function AddPlanForm() {
                   />
                 </label>
               )}
-            </div>
+                </div>
+              )}
 
-            {/* ── Titre & description (champs sans bordure) ── */}
-            <div className="px-4 pt-5">
-              <input
-                {...register("titre")}
-                placeholder={t("titlePlaceholder") || "Un titre accrocheur..."}
-                maxLength={TITLE_MAX}
-                className="w-full border-none bg-transparent text-xl font-bold text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]/70"
-              />
-              <div className="mt-0.5 flex items-center justify-between">
-                {errors.titre ? (
-                  <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
-                    <AlertCircle className="h-3 w-3" />
-                    {t(errors.titre.message as string) || errors.titre.message}
-                  </p>
-                ) : (
-                  <span />
-                )}
-                <span className="text-[11px] text-[var(--color-text-tertiary)]">
-                  {watchedTitre.length}/{TITLE_MAX}
-                </span>
-              </div>
+              {/* ── Description (visible dans Médias & Texte) ── */}
+              {(composerTab === "media" || composerTab === "text") && (
+                <div>
+                  <textarea
+                    {...register("description")}
+                    placeholder={
+                      t("descriptionPlaceholder") || "Racontez-nous en plus sur ce plan..."
+                    }
+                    rows={composerTab === "text" ? 7 : 4}
+                    maxLength={DESCRIPTION_MAX}
+                    className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3 text-sm leading-relaxed text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-border-strong)]"
+                  />
+                  <div className="mt-1 flex items-center justify-between">
+                    {errors.description ? (
+                      <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                        <AlertCircle className="h-3 w-3" />
+                        {t(errors.description.message as string) || errors.description.message}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-[var(--color-text-tertiary)]">
+                        {watchedDescription.length < DESCRIPTION_MIN
+                          ? t("charsRemaining", { count: DESCRIPTION_MIN - watchedDescription.length })
+                          : " "}
+                      </p>
+                    )}
+                    <span className="text-[11px] tabular-nums text-[var(--color-text-tertiary)]">
+                      {watchedDescription.length}/{DESCRIPTION_MAX}
+                    </span>
+                  </div>
+                </div>
+              )}
 
-              <textarea
-                {...register("description")}
-                placeholder={
-                  t("descriptionPlaceholder") || "Racontez-nous en plus sur ce plan..."
-                }
-                maxLength={DESCRIPTION_MAX}
-                className="mt-2 min-h-[60px] w-full resize-none border-none bg-transparent text-sm leading-relaxed text-[var(--color-text-secondary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
-              />
-              <div className="flex items-center justify-between">
-                {errors.description ? (
-                  <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
-                    <AlertCircle className="h-3 w-3" />
-                    {t(errors.description.message as string) || errors.description.message}
-                  </p>
-                ) : (
-                  <p className="text-xs text-[var(--color-text-tertiary)]">
-                    {watchedDescription.length < DESCRIPTION_MIN
-                      ? t("charsRemaining", { count: DESCRIPTION_MIN - watchedDescription.length })
-                      : " "}
-                  </p>
-                )}
-                <span className="text-[11px] text-[var(--color-text-tertiary)]">
-                  {watchedDescription.length}/{DESCRIPTION_MAX}
-                </span>
-              </div>
-            </div>
-
-            {/* ── Panneau bas : ville, catégorie, position ── */}
-            <div className="mt-5 space-y-6 rounded-t-3xl bg-[var(--color-bg-surface)] px-4 pt-5 pb-8">
+            {/* ── Panneau bas : ville, carte interactive, Reels ── */}
+            <div className="space-y-5 border-t border-[var(--color-border)] pt-5">
               {/* Ville (pill) */}
               <div className="relative" ref={cityRef} data-field-name="ville">
                 <button
@@ -795,42 +905,6 @@ export function AddPlanForm() {
                 )}
               </div>
 
-              {/* Catégorie (pills) */}
-              <div data-field-name="categorie_id">
-                <p className="mb-2 text-xs font-bold tracking-wide text-[var(--color-text-tertiary)]">
-                  {(t("category") || "Catégorie").toUpperCase()}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => {
-                    const isActive = watchedCategory === cat.id;
-                    const Icon = getCategoryIcon(cat.slug);
-                    const color = cat.couleur || "#E8610A";
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => selectCategory(cat.id)}
-                        className="flex items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-sm font-semibold transition-all"
-                        style={{
-                          borderColor: isActive ? color : "var(--color-border)",
-                          backgroundColor: isActive ? `${color}12` : "var(--color-bg-card)",
-                          color: isActive ? color : "var(--color-text-secondary)",
-                        }}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {getCategoryLabel(cat, locale)}
-                      </button>
-                    );
-                  })}
-                </div>
-                {errors.categorie_id && (
-                  <p className="mt-2 flex items-center gap-1 text-xs text-[var(--color-danger)]">
-                    <AlertCircle className="h-3 w-3" />
-                    {t(errors.categorie_id.message as string) || errors.categorie_id.message}
-                  </p>
-                )}
-              </div>
-
               {/* Option Afficher dans les Reels */}
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3">
                 <div className="flex items-center gap-3">
@@ -867,17 +941,44 @@ export function AddPlanForm() {
                 </button>
               </div>
 
-              {/* Position GPS (optionnelle) */}
-              <div>
-                <p className="mb-2 flex items-center gap-2 text-xs font-bold tracking-wide text-[var(--color-text-tertiary)]">
-                  {(t("location") || "Position").toUpperCase()}
-                  <span className="font-normal normal-case text-[var(--color-text-tertiary)]">
-                    ({t("optional") || "optionnel"})
-                  </span>
-                </p>
+              {/* Position sur la carte (glisser avec le doigt) ou GPS */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-[var(--color-text-tertiary)]">
+                    {(t("location") || "Position exacte").toUpperCase()}
+                    <span className="font-normal normal-case text-[var(--color-text-tertiary)]">
+                      ({t("optional") || "optionnel"})
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowMapPicker((v) => !v)}
+                    className="text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                  >
+                    {showMapPicker ? "Masquer la carte" : "Placer sur la carte"}
+                  </button>
+                </div>
+
+                {showMapPicker && (
+                  <LocationPickerMap
+                    value={location}
+                    city={watchedVille}
+                    onChange={(coords) => {
+                      setLocation({
+                        ...coords,
+                        accuracy: 0,
+                        label: "Position choisie sur la carte",
+                      });
+                      setValue("latitude", coords.latitude);
+                      setValue("longitude", coords.longitude);
+                    }}
+                    onUseGps={getLocation}
+                    gpsLoading={locationLoading}
+                  />
+                )}
 
                 {location ? (
-                  <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-3">
+                  <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-success)]/10">
                       <MapPin className="h-4 w-4 text-[var(--color-success)]" />
                     </div>
@@ -885,36 +986,68 @@ export function AddPlanForm() {
                       <p className="text-xs font-medium text-[var(--color-text-primary)]">
                         {t("locationSuccess") || "Position capturée"}
                       </p>
-                      <p className="truncate text-[11px] text-[var(--color-text-tertiary)]">
+                      <p className="truncate font-mono text-[11px] text-[var(--color-text-tertiary)]">
                         {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={removeLocation}
-                      className="shrink-0 rounded-full p-1.5 text-[var(--color-text-tertiary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-danger)]"
+                      aria-label="Effacer la position"
+                      className="shrink-0 rounded-full p-1.5 text-[var(--color-text-tertiary)] transition-colors hover:bg-[var(--color-bg-card)] hover:text-[var(--color-danger)]"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={getLocation}
-                    disabled={locationLoading}
-                    className={cn(
-                      "flex items-center gap-2 rounded-full border border-dashed border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition-all",
-                      locationLoading ? "opacity-60" : "hover:border-[var(--color-primary)]"
-                    )}
-                  >
-                    {locationLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
-                    ) : (
-                      <Crosshair className="h-4 w-4 text-[var(--color-primary)]" />
-                    )}
-                    {t("locationCapture") || "Capturer ma position"}
-                  </button>
+                  !showMapPicker && (
+                    <button
+                      type="button"
+                      onClick={getLocation}
+                      disabled={locationLoading}
+                      className={cn(
+                        "flex items-center gap-2 rounded-full border border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition-all",
+                        locationLoading ? "opacity-60" : "hover:border-[var(--color-border-strong)]"
+                      )}
+                    >
+                      {locationLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
+                      ) : (
+                        <Crosshair className="h-4 w-4 text-[var(--color-primary)]" />
+                      )}
+                      {t("locationCapture") || "Capturer ma position"}
+                    </button>
+                  )
                 )}
+              </div>
+              </div>
+            </div>
+
+            {/* ── Barre d'actions Reddit en bas de carte ── */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] bg-[var(--color-bg-surface)]/50 px-4 py-3 sm:px-6">
+              <p className="text-xs text-[var(--color-text-tertiary)]">
+                Votre plan sera soumis à validation avant d’apparaître dans le feed.
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handleCloseForm}
+                  className="rounded-full"
+                >
+                  Annuler
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting || createPlan.isPending}
+                  className="rounded-full bg-[var(--color-primary)] px-6 font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                >
+                  {isSubmitting || createPlan.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    t("submit") || "Publier"
+                  )}
+                </Button>
               </div>
             </div>
           </div>
@@ -936,7 +1069,7 @@ export function AddPlanForm() {
               className="fixed top-1/2 left-1/2 z-[3001] flex w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-3xl bg-[var(--color-bg-card)] p-8 text-center shadow-2xl"
             >
               <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[var(--color-primary)]/10">
-                <Sparkles className="h-10 w-10 text-[var(--color-primary)]" />
+                <CheckCircle2 className="h-10 w-10 text-[var(--color-primary)]" />
               </div>
               <h2 className="mb-2 text-2xl font-bold text-[var(--color-text-primary)]">
                 🎉 Plan soumis !

@@ -83,7 +83,12 @@ export function OnboardingClient() {
   };
 
   const handleSkip = () => {
-    router.push(`/${locale}`);
+    try {
+      localStorage.setItem("planoka-onboarding", JSON.stringify({ completed: false, skipped: true }));
+    } catch {
+      // Ignore storage errors
+    }
+    router.push(`/${locale}/plans`);
   };
 
   const stepLabels = [
