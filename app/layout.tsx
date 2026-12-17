@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
 import { ThemeProviderWrapper } from "@/components/providers/ThemeProviderWrapper";
 import { MotionProvider } from "@/components/providers/MotionProvider";
+import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
+import { PwaSplashScreen } from "@/components/common/PwaSplashScreen";
 import "@/app/[locale]/globals.css";
 
 const inter = Inter({
@@ -27,7 +29,7 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f0e8" },
+    { media: "(prefers-color-scheme: light)", color: "#e8610a" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
@@ -40,18 +42,24 @@ export const metadata: Metadata = {
   },
   description:
     "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Planoka",
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-status-bar-style": "default",
+    "apple-mobile-web-app-title": "Planoka",
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     type: "website",
@@ -61,7 +69,7 @@ export const metadata: Metadata = {
       "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
     images: [
       {
-        url: "/icons/icon-512x512.png",
+        url: "/icons/icon-512.png",
         width: 512,
         height: 512,
         alt: "Planoka",
@@ -73,7 +81,7 @@ export const metadata: Metadata = {
     title: "Planoka — Les meilleurs bons plans au Cameroun",
     description:
       "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs.",
-    images: ["/icons/icon-512x512.png"],
+    images: ["/icons/icon-512.png"],
   },
 };
 
@@ -93,7 +101,11 @@ export default function RootLayout({
           <style>{".landing-reveal{opacity:1!important;transform:none!important}"}</style>
         </noscript>
         <MotionProvider>
-          <ThemeProviderWrapper>{children}</ThemeProviderWrapper>
+          <ThemeProviderWrapper>
+            <ServiceWorkerRegister />
+            <PwaSplashScreen />
+            {children}
+          </ThemeProviderWrapper>
         </MotionProvider>
       </body>
     </html>

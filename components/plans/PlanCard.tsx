@@ -9,11 +9,11 @@ import { m } from "motion/react";
 import { useMotionLevel } from "@/lib/motion";
 import {
   MapPin,
-  Heart,
+  Zap,
   Bookmark,
   MessageCircle,
   Share2,
-  MoreVertical,
+  MoreHorizontal,
   Flag,
   Copy,
   Pencil,
@@ -35,7 +35,7 @@ import {
   cn,
   getCloudinaryImageUrl,
   getCloudinaryVideoPoster,
-  getCloudinaryVideoUrl,
+  getPlayableVideoSource,
 } from "@/lib/utils";
 import { releaseFeedVideoPlay, requestFeedVideoPlay } from "@/lib/video-coordinator";
 import type { Plan } from "@/types";
@@ -84,10 +84,12 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
     };
   }, []);
 
+  const videoMedia = plan.media?.find((item) => item.type === "VIDEO");
+  const hasVideo = Boolean(videoMedia?.url || plan.video_url);
   useEffect(() => {
     const video = videoRef.current;
     const container = cardRef.current;
-    if (!video || !container || !plan.video_url) return;
+    if (!video || !container || !hasVideo) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -105,13 +107,13 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
       observer.disconnect();
       releaseFeedVideoPlay(video);
     };
-  }, [plan.video_url]);
+  }, [hasVideo]);
 
   const handleFavorite = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour sauvegarder ce plan.");
+      toast.info(locale === "en" ? "Sign in to save this plan." : "Connectez-vous pour sauvegarder ce plan.");
       return;
     }
     favoritePlan.mutate(plan.id);
@@ -119,7 +121,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
 
   const triggerLike = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour aimer ce plan.");
+      toast.info(locale === "en" ? "Sign in to boost this plan." : "Connectez-vous pour booster ce plan.");
       return;
     }
     boostPlan.mutate(plan.id);
@@ -205,12 +207,12 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
     }
   };
 
-  const optimizedVideoSrc = getCloudinaryVideoUrl(plan.video_url);
-  const optimizedImageSrc = getCloudinaryImageUrl(plan.image_url, 720);
+  const optimizedVideoSrc = getPlayableVideoSource(videoMedia ?? { url: plan.video_url });
+  const optimizedImageSrc = getCloudinaryImageUrl(videoMedia?.posterUrl ?? plan.image_url, 720);
   const videoPoster =
     optimizedImageSrc ??
-    getCloudinaryVideoPoster(plan.video_url) ??
-    "/images/mascotte-introuvable.png";
+    getCloudinaryVideoPoster(videoMedia?.url ?? plan.video_url) ??
+    undefined;
   const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 80, "fill");
 
   return (
@@ -266,10 +268,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
           className="absolute inset-0 z-10 rounded-[28px] md:rounded-2xl"
         />
 
-        {/* Double-tap heart burst */}
+        {/* Double-tap boost burst */}
         {showHeartBurst && (
           <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-            <Heart className="h-20 w-20 animate-ping fill-red-500 text-red-500 drop-shadow-2xl" />
+            <Zap className="h-20 w-20 animate-ping fill-[var(--color-primary)] text-[var(--color-primary)] drop-shadow-2xl" />
           </div>
         )}
 
@@ -337,7 +339,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                     setShowMenu((prev) => !prev);
                   }}
                 >
-                  <MoreVertical className="h-5 w-5" />
+                  <MoreHorizontal className="h-5 w-5" />
                 </button>
 
                 {showMenu && (
@@ -469,12 +471,12 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               onClick={handleLikeClick}
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
                 liked
-                  ? "bg-red-500 text-white"
+                  ? "bg-[var(--color-primary)] text-white"
                   : "bg-black/45 text-white hover:bg-black/60"
               }`}
-              aria-label="J'aime"
+              aria-label={locale === "en" ? "Boost" : "Booster"}
             >
-              <Heart className={`h-4 w-4 ${liked ? "fill-white" : ""}`} />
+              <Zap className={`h-4 w-4 ${liked ? "fill-white" : ""}`} />
               <span>{likeCount}</span>
             </button>
 

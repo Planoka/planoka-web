@@ -1,52 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Download, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PWA_INSTALL_EVENT, setPwaInstallState } from "@/lib/pwa-install";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
+import {
+  getDeferredPwaPrompt,
+  initPwaInstallListener,
+  PWA_INSTALL_EVENT,
+  PWA_PROMPT_READY_EVENT,
+  setPwaInstallState,
+  triggerPwaInstall,
+} from "@/lib/pwa-install";
 
 const DISMISS_KEY = "planoka_pwa_dismissed_v1";
 
 export function InstallPwaBanner() {
   const t = useTranslations("pwa");
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [hasPrompt, setHasPrompt] = useState(() => Boolean(getDeferredPwaPrompt()));
   const [isIos, setIsIos] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
-  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
 
   const handleInstallClick = useCallback(async () => {
-    const prompt = deferredPromptRef.current;
-    if (!prompt) return;
-
-    deferredPromptRef.current = null;
-    setDeferredPrompt(null);
-    setPwaInstallState("installing");
-
-    try {
-      await prompt.prompt();
-      const { outcome } = await prompt.userChoice;
-      if (outcome === "accepted") {
-        setPwaInstallState("success");
-        setShowBanner(false);
-        localStorage.setItem(DISMISS_KEY, "true");
-      } else {
-        setPwaInstallState("idle");
-      }
-    } catch (error) {
-      setPwaInstallState("idle");
-      console.error("[PWA] Install prompt failed:", error);
+    const outcome = await triggerPwaInstall();
+    setHasPrompt(false);
+    if (outcome === "accepted") {
+      setShowBanner(false);
+      localStorage.setItem(DISMISS_KEY, "true");
     }
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    initPwaInstallListener();
 
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -66,11 +53,13 @@ export function InstallPwaBanner() {
       }, 4500);
     }
 
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      const promptEvent = e as BeforeInstallPromptEvent;
-      deferredPromptRef.current = promptEvent;
-      setDeferredPrompt(promptEvent);
+    if (getDeferredPwaPrompt() && !wasDismissed) {
+      setHasPrompt(true);
+      setShowBanner(true);
+    }
+
+    const handlePromptReady = () => {
+      setHasPrompt(true);
       if (!wasDismissed) setShowBanner(true);
     };
 
@@ -79,19 +68,18 @@ export function InstallPwaBanner() {
     };
     const handleAppInstalled = () => {
       setPwaInstallState("success");
-      deferredPromptRef.current = null;
-      setDeferredPrompt(null);
+      setHasPrompt(false);
       setShowBanner(false);
       localStorage.setItem(DISMISS_KEY, "true");
     };
 
-    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener(PWA_PROMPT_READY_EVENT, handlePromptReady);
     window.addEventListener(PWA_INSTALL_EVENT, handleInstallRequest);
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
       if (iosTimer) clearTimeout(iosTimer);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener(PWA_PROMPT_READY_EVENT, handlePromptReady);
       window.removeEventListener(PWA_INSTALL_EVENT, handleInstallRequest);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
@@ -113,7 +101,7 @@ export function InstallPwaBanner() {
       <div className="flex items-start justify-between gap-3">
         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[#f5f0e8]">
           <Image
-            src="/icons/icon-192x192.png"
+            src="/icons/icon-192.png"
             alt="Planoka"
             fill
             sizes="48px"
@@ -129,7 +117,7 @@ export function InstallPwaBanner() {
             {t("installDesc")}
           </p>
 
-          {isIos && !deferredPrompt ? (
+          {isIos && !hasPrompt ? (
             <p className="flex items-center gap-1.5 pt-1 text-xs font-semibold text-[var(--color-primary)]">
               <Share className="h-3.5 w-3.5 shrink-0" />
               <span>{t("iosInstruction")}</span>

@@ -5,14 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useUser } from "@clerk/nextjs";
-import { motion, AnimatePresence } from "motion/react";
+import { m, AnimatePresence } from "motion/react";
 import {
   Settings,
   Share2,
   MapPin,
   Bookmark,
   MessageCircle,
-  Heart,
+  Zap,
   BadgeCheck,
   Camera,
   Video,
@@ -110,7 +110,7 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
   const catColor = plan.category?.couleur || CAT_COLORS[plan.categorie_id] || "#E8610A";
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.3) }}
@@ -144,6 +144,23 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
           </span>
         )}
 
+        {(plan.status === "pending" || plan.status === "rejected") && (
+          <span
+            className={cn(
+              "absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm",
+              plan.status === "pending" ? "bg-amber-500/90" : "bg-red-500/90",
+            )}
+          >
+            {plan.status === "pending"
+              ? locale === "en"
+                ? "Pending"
+                : "En attente"
+              : locale === "en"
+                ? "Rejected"
+                : "Rejeté"}
+          </span>
+        )}
+
         {/* Bottom info */}
         <div className="absolute right-0 bottom-0 left-0 p-3">
           <h3 className="line-clamp-2 text-sm leading-tight font-bold text-white drop-shadow-sm">
@@ -151,7 +168,7 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
           </h3>
           <div className="mt-1.5 flex items-center gap-2 text-[11px] text-white/70">
             <span className="flex items-center gap-0.5">
-              <Heart className="h-3 w-3" />
+              <Zap className="h-3 w-3" />
               {plan.boosts_count}
             </span>
             <span className="flex items-center gap-0.5">
@@ -161,7 +178,7 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
           </div>
         </div>
       </Link>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -246,7 +263,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ═══ PROFILE CARD ═══ */}
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
@@ -323,7 +340,7 @@ export default function ProfilePage() {
             <Share2 className="h-5 w-5 text-[var(--color-text-secondary)]" />
           </button>
         </div>
-      </motion.div>
+      </m.div>
 
       {/* ═══ TABS ═══ */}
       <div className="mx-auto mt-8 max-w-2xl">
@@ -341,7 +358,7 @@ export default function ProfilePage() {
             >
               {t(`tabs.${tab}`)}
               {activeTab === tab && (
-                <motion.div
+                <m.div
                   layoutId="profile-tab-indicator"
                   className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[var(--color-primary)]"
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
@@ -355,7 +372,7 @@ export default function ProfilePage() {
         <div className="px-4 pt-5">
           <AnimatePresence mode="wait">
             {currentPlans.length === 0 ? (
-              <motion.div
+              <m.div
                 key="empty"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -366,7 +383,7 @@ export default function ProfilePage() {
                   {activeTab === "saved" ? (
                     <Bookmark className="h-7 w-7 text-[var(--color-text-tertiary)]" />
                   ) : activeTab === "liked" ? (
-                    <Heart className="h-7 w-7 text-[var(--color-text-tertiary)]" />
+                    <Zap className="h-7 w-7 text-[var(--color-text-tertiary)]" />
                   ) : (
                     <Camera className="h-7 w-7 text-[var(--color-text-tertiary)]" />
                   )}
@@ -377,9 +394,9 @@ export default function ProfilePage() {
                 <p className="max-w-xs text-xs text-[var(--color-text-tertiary)]">
                   {t(`empty.${activeTab}Desc`)}
                 </p>
-              </motion.div>
+              </m.div>
             ) : (
-              <motion.div
+              <m.div
                 key={activeTab}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -390,7 +407,7 @@ export default function ProfilePage() {
                 {currentPlans.map((plan, i) => (
                   <ProfilePlanCard key={plan.id} plan={plan} locale={locale} index={i} />
                 ))}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </div>

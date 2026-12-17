@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Bookmark,
-  Heart,
+  Zap,
   MessageCircle,
   Search,
   Grid3X3,
@@ -224,7 +224,7 @@ export default function FavoritesPage() {
           >
             <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-primary)]/10">
-                <Heart className="h-7 w-7 text-[var(--color-primary)]" />
+                <Bookmark className="h-7 w-7 text-[var(--color-primary)]" />
               </div>
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
@@ -234,7 +234,7 @@ export default function FavoritesPage() {
               </div>
               <div className="sm:ml-auto">
                 <Badge variant="secondary" className="rounded-full px-3 py-1 text-sm">
-                  <Heart className="mr-1 h-3.5 w-3.5 fill-[var(--color-primary)] text-[var(--color-primary)]" />
+                  <Bookmark className="mr-1 h-3.5 w-3.5 fill-[var(--color-primary)] text-[var(--color-primary)]" />
                   {t("count", { count: allFavorites.length })}
                 </Badge>
               </div>
@@ -579,7 +579,7 @@ function FavoriteGridCard({
         <div className="flex items-center justify-between px-3 py-2.5">
           <div className="flex items-center gap-3 text-[11px] text-[var(--color-text-tertiary)]">
             <span className="flex items-center gap-1">
-              <Heart className="h-3 w-3" />
+              <Zap className="h-3 w-3" />
               {plan.boosts_count}
             </span>
             <span className="flex items-center gap-1">
@@ -690,7 +690,7 @@ function FavoriteListCard({
 
           <div className="flex items-center gap-3 text-[11px] text-[var(--color-text-tertiary)]">
             <span className="flex items-center gap-1">
-              <Heart className="h-3 w-3" />
+              <Zap className="h-3 w-3" />
               {plan.boosts_count}
             </span>
             <span className="flex items-center gap-1">

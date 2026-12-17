@@ -42,7 +42,7 @@ export function StepCity({ selected, onSelect }: StepCityProps) {
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("city.searchPlaceholder")}
           aria-label={t("city.searchPlaceholder")}
-          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] py-2.5 pr-4 pl-10 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)]"
+          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] py-2.5 pr-4 pl-10 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-border-strong)]"
         />
       </div>
 

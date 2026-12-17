@@ -111,7 +111,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const videoPoster =
     getCloudinaryImageUrl(videoMedia?.posterUrl ?? plan.image_url, 1080) ??
     getCloudinaryVideoPoster(videoMedia?.url ?? plan.video_url) ??
-    "/images/mascotte-introuvable.png";
+    undefined;
   const avatarSrc = getCloudinaryImageUrl(plan.author?.avatar_url, 96, "fill");
 
   const sourceLabel =

@@ -680,7 +680,7 @@ export function DiscoverFeed({
           const videoPoster = primaryVideo
             ? primaryVideo.posterUrl ||
               getCloudinaryVideoPoster(primaryVideo.url) ||
-              "/images/mascotte-introuvable.png"
+              undefined
             : undefined;
 
           const activePhotoIdx = Math.min(

@@ -750,7 +750,7 @@ export function AddPlanForm() {
                           value={citySearch}
                           onChange={(e) => setCitySearch(e.target.value)}
                           placeholder={t("citySearch") || "Rechercher une ville"}
-                          className="mb-1 h-9 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 text-sm outline-none focus:border-[var(--color-primary)]"
+                          className="mb-1 h-9 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 text-sm outline-none focus:border-[var(--color-border-strong)]"
                         />
                       </div>
                       <div className="max-h-48 overflow-y-auto">

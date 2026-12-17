@@ -89,7 +89,7 @@ export function ReportPlanDialog({ planId, open, onOpenChange }: ReportPlanDialo
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               placeholder="Précisions complémentaires (optionnel)..."
-              className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-primary)]"
+              className="w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-border-strong)]"
             />
           </div>
 
