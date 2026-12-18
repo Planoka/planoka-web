@@ -52,34 +52,51 @@ export function formatVideoDuration(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-/** Optimise une URL image Cloudinary (format/qualité auto, largeur ciblée) */
+/** Détecte si l'utilisateur est sur une connexion lente ou en économie de données */
+function isLowBandwidthConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const conn = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  return conn.effectiveType === "slow-2g" || conn.effectiveType === "2g" || conn.effectiveType === "3g";
+}
+
+/** Optimise une URL image Cloudinary (format/qualité auto, largeur ciblée, économie de données) */
 export function getCloudinaryImageUrl(
   imageUrl?: string | null,
   width = 800,
-  crop: "limit" | "fill" = "limit"
+  crop: "limit" | "fill" = "limit",
+  quality: "eco" | "good" = "eco"
 ): string | undefined {
   if (!imageUrl) return undefined;
   if (imageUrl.includes("res.cloudinary.com") && imageUrl.includes("/image/upload/")) {
     if (/\/image\/upload\/[^/]*(f_auto|q_auto|w_\d+)/.test(imageUrl)) return imageUrl;
+    const targetWidth = isLowBandwidthConnection() ? Math.min(width, 480) : width;
+    const qParam = quality === "good" ? "q_auto:good" : "q_auto:eco";
     const transform =
       crop === "fill"
-        ? `f_auto,q_auto:good,w_${width},h_${width},c_fill,g_auto`
-        : `f_auto,q_auto:good,w_${width},c_limit`;
+        ? `f_auto,${qParam},dpr_auto,w_${targetWidth},h_${targetWidth},c_fill,g_auto`
+        : `f_auto,${qParam},dpr_auto,w_${targetWidth},c_limit`;
     return imageUrl.replace("/image/upload/", `/image/upload/${transform}/`);
   }
   return imageUrl;
 }
 
-/** Optimise une URL vidéo Cloudinary pour le mobile (streaming léger, codec/qualité auto, max 720p) */
+/** Optimise une URL vidéo Cloudinary pour le mobile (streaming progressif, codec/qualité auto) */
 export function getCloudinaryVideoUrl(videoUrl?: string | null): string | undefined {
   if (!videoUrl) return undefined;
   if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
+    const width = isLowBandwidthConnection() ? "w_480" : "w_720";
     const mp4Url = videoUrl
       .replace(
         "/video/upload/",
         videoUrl.includes("/video/upload/f_mp4")
           ? "/video/upload/"
-          : "/video/upload/f_mp4,q_auto:good,vc_h264,w_720,c_limit/"
+          : `/video/upload/f_mp4,q_auto:eco,vc_h264,${width},c_limit/`
       )
       .replace(/\.(?:m3u8|mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".mp4$1");
     return mp4Url;
@@ -91,6 +108,19 @@ export function getPlayableVideoSource(media?: {
   url?: string | null;
   streamUrl?: string | null;
 }): string | undefined {
+  // Utiliser le streaming HLS adaptatif natif si le navigateur le supporte (Safari/iOS)
+  const streamUrl = media?.streamUrl?.trim();
+  if (
+    streamUrl &&
+    /\.m3u8(?:[?#].*)?$/i.test(streamUrl) &&
+    typeof document !== "undefined"
+  ) {
+    const probe = document.createElement("video");
+    if (probe.canPlayType("application/vnd.apple.mpegurl")) {
+      return streamUrl;
+    }
+  }
+
   const sourceUrl = media?.url?.trim();
   if (sourceUrl) {
     if (
@@ -102,17 +132,16 @@ export function getPlayableVideoSource(media?: {
     if (!/\.m3u8(?:[?#].*)?$/i.test(sourceUrl)) return sourceUrl;
   }
 
-  const streamUrl = media?.streamUrl?.trim();
   if (streamUrl && !/\.m3u8(?:[?#].*)?$/i.test(streamUrl)) return streamUrl;
   return undefined;
 }
 
-/** Extrait automatiquement une miniature JPG de la 1ère frame d'une vidéo Cloudinary */
+/** Extrait automatiquement une miniature JPG légère de la 1ère frame d'une vidéo Cloudinary */
 export function getCloudinaryVideoPoster(videoUrl?: string | null): string | undefined {
   if (!videoUrl) return undefined;
   if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
     return videoUrl
-      .replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto,w_720,c_limit/")
+      .replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto:eco,w_540,c_limit/")
       .replace(/\.(m3u8|mp4|mov|webm|mkv|avi|m4v)(\?.*)?$/i, ".jpg$2");
   }
   return undefined;

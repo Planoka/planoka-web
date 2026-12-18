@@ -73,8 +73,7 @@ export function useRecommendedFeed(limit = FEED_PAGE_SIZE) {
       }
 
       if (!isSignedIn) {
-        if (page > 1) return [];
-        const res = await feedApi.getTop();
+        const res = await feedApi.getTop({ page, limit });
         return extractPlansArray(res.data);
       }
 

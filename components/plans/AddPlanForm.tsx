@@ -385,7 +385,9 @@ export function AddPlanForm() {
     [imagePreviews, mediaTab, setValue, videoPreview]
   );
 
-  const handleNextStep = async () => {
+  const handleNextStep = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
     if (step === 1) {
       if (isProbingVideo) {
         toast.info("Préparation de la vidéo en cours...", { position: "top-center" });
@@ -430,6 +432,7 @@ export function AddPlanForm() {
   };
 
   const onSubmit = async (data: AddPlanFormData) => {
+    if (step !== 3) return;
     if (isProbingVideo) {
       toast.info("Préparation de la vidéo en cours...", { position: "top-center" });
       return;
@@ -545,6 +548,7 @@ export function AddPlanForm() {
           <div className="flex items-center gap-2">
             {step < 3 ? (
               <Button
+                key="next-step-btn"
                 type="button"
                 size="sm"
                 disabled={step === 1 && (!hasMedia || isProbingVideo)}
@@ -556,6 +560,7 @@ export function AddPlanForm() {
               </Button>
             ) : (
               <Button
+                key="submit-plan-btn"
                 type="submit"
                 size="sm"
                 disabled={isSubmitting || createPlan.isPending}

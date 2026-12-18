@@ -144,7 +144,8 @@ export const plansApi = {
 };
 
 export const feedApi = {
-  getTop: () => apiClient.get("/api/feed/top"),
+  getTop: (params?: { page?: number; limit?: number }) =>
+    apiClient.get("/api/feed/top", { params }),
   getRecommended: (params?: {
     page?: number;
     limit?: number;
