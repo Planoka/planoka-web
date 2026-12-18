@@ -20,8 +20,10 @@ import {
   Sun,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { handleHomeIconClick } from "@/lib/home-navigation";
+import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { useNotifications } from "@/hooks/useNotifications";
 
 const navLinks = [
@@ -38,6 +40,7 @@ export function Navbar() {
   const router = useRouter();
   const { signOut } = useClerk();
   const { user } = useUser();
+  const queryClient = useQueryClient();
   const { resolvedTheme, setTheme } = useTheme();
   const { unreadCount } = useNotifications(20);
   const [pendingNav, setPendingNav] = useState<{ from: string; href: string } | null>(null);
@@ -221,8 +224,9 @@ export function Navbar() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       setMenuOpen(false);
+                      await clearAllClientCaches(queryClient);
                       void signOut({ redirectUrl: `/${locale}` });
                     }}
                     className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"

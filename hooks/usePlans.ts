@@ -89,7 +89,7 @@ export interface UsePlansOptions {
 
 export function usePlans(
   categoryIdOrOptions?: string | null | UsePlansOptions,
-  limitArg = 100
+  limitArg = 50
 ) {
   const opts: UsePlansOptions =
     typeof categoryIdOrOptions === "object" && categoryIdOrOptions !== null
@@ -100,7 +100,7 @@ export function usePlans(
   const userId = opts.userId ?? null;
   const favoritedBy = opts.favoritedBy ?? null;
   const boostedBy = opts.boostedBy ?? null;
-  const limit = opts.limit ?? limitArg;
+  const limit = Math.min(Math.max(opts.limit ?? limitArg, 1), 50);
   const enabled = opts.enabled ?? true;
 
   return useQuery<Plan[]>({

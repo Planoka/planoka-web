@@ -197,15 +197,25 @@ export default function ProfilePage() {
   const storeUser = useStore((s) => s.currentUser);
   const apiUser = currentUser ?? storeUser;
   const { data: publicProfile } = usePublicUser(apiUser?.id ?? null);
-  const { data: createdPlans = [] } = usePlans({
+  const {
+    data: createdPlans = [],
+    isLoading: isLoadingCreated,
+    isError: isErrorCreated,
+    refetch: refetchCreated,
+  } = usePlans({
     userId: apiUser?.id ?? null,
     enabled: Boolean(apiUser?.id),
   });
-  const { data: boostedPlans = [] } = usePlans({
+  const {
+    data: boostedPlans = [],
+    isLoading: isLoadingBoosted,
+    isError: isErrorBoosted,
+    refetch: refetchBoosted,
+  } = usePlans({
     boostedBy: apiUser?.id ?? null,
     enabled: Boolean(apiUser?.id),
   });
-  const { data: myFavorites = [] } = useMyFavorites();
+  const { data: myFavorites = [], isLoading: isLoadingFavorites } = useMyFavorites();
   const [activeTab, setActiveTab] = useState<TabKey>("posts");
 
   /* Compute plans per tab */
@@ -334,7 +344,7 @@ export default function ProfilePage() {
                 toast.error("Impossible de copier le lien");
               }
             }}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] active:scale-95"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-surface)] active:scale-95"
             aria-label={t("shareProfile")}
           >
             <Share2 className="h-5 w-5 text-[var(--color-text-secondary)]" />
@@ -371,7 +381,46 @@ export default function ProfilePage() {
         {/* ─── Tab content ─── */}
         <div className="px-4 pt-5">
           <AnimatePresence mode="wait">
-            {currentPlans.length === 0 ? (
+            {(activeTab === "posts" && isLoadingCreated) ||
+            (activeTab === "liked" && isLoadingBoosted) ||
+            (activeTab === "saved" && isLoadingFavorites) ? (
+              <m.div
+                key="loading"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+              >
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="aspect-[4/5] animate-pulse rounded-2xl bg-[var(--color-border)]"
+                  />
+                ))}
+              </m.div>
+            ) : (activeTab === "posts" && isErrorCreated) ||
+              (activeTab === "liked" && isErrorBoosted) ? (
+              <m.div
+                key="error"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="flex flex-col items-center gap-3 py-16 text-center"
+              >
+                <p className="text-sm font-medium text-[var(--color-text-secondary)]">
+                  Impossible de charger les plans pour le moment.
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    activeTab === "posts" ? void refetchCreated() : void refetchBoosted()
+                  }
+                  className="rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+                >
+                  Réessayer
+                </button>
+              </m.div>
+            ) : currentPlans.length === 0 ? (
               <m.div
                 key="empty"
                 initial={{ opacity: 0, y: 10 }}

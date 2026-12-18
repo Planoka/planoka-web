@@ -81,8 +81,15 @@ export function useNotifications(limit = 30) {
       };
     },
     enabled: !IS_MOCK_MODE && isLoaded && Boolean(isSignedIn),
-    refetchInterval: 30_000,
-    staleTime: 15_000,
+    refetchInterval: () =>
+      typeof document !== "undefined" && document.visibilityState === "visible"
+        ? 60_000
+        : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
+    retry: 2,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30_000),
+    staleTime: 30_000,
   });
 
   const markReadMutation = useMutation({

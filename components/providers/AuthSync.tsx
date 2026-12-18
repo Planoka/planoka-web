@@ -13,6 +13,7 @@ import {
   usersApi,
 } from "@/lib/api";
 import { extractFavoritePlans, normalizeUser } from "@/lib/api-adapters";
+import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 
@@ -57,6 +58,7 @@ export function AuthSync() {
       setCurrentUser(null);
       if (!IS_MOCK_MODE) {
         clearFavorites();
+        void clearAllClientCaches(queryClient);
       }
       queryClient.removeQueries({ queryKey: queryKeys.auth.me });
       queryClient.removeQueries({ queryKey: queryKeys.auth.favorites });
