@@ -595,3 +595,14 @@ select:focus-visible {
     cursor: not-allowed;
   }
 }
+
+/* Masquer les mentions "Secured by Clerk" et "Development mode" sur tous les composants auth */
+.cl-badge,
+.cl-footer a[href*="clerk.com"],
+.cl-footer div:has(> a[href*="clerk.com"]),
+.cl-userButtonPopoverFooter a[href*="clerk.com"],
+.cl-userButtonPopoverFooter div:has(> a[href*="clerk.com"]),
+[class*="securedBy"],
+[data-localization-key*="developmentMode"] {
+  display: none !important;
+}

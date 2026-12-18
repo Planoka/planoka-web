@@ -51,6 +51,7 @@ function plansToReelItems(plans: Plan[]): ReelItem[] {
         reelFormat: videoMedia || p.video_url ? "VIDEO" : "PHOTOS",
         media,
         title: p.titre,
+        description: p.description || undefined,
         ville: p.ville,
         categories: p.categories ?? (p.category ? [p.category] : []),
         author: p.author,

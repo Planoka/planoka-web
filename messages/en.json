@@ -67,7 +67,21 @@
     "title": "Notifications",
     "markAllAsRead": "Mark all as read",
     "emptyTitle": "No notifications",
-    "emptyDesc": "You don't have any new notifications yet."
+    "emptyDesc": "You don't have any new notifications yet.",
+    "pushTitle": "Notifications on this device",
+    "pushEnabledDesc": "Enabled — you will receive alerts even in the background.",
+    "pushDeniedDesc": "Blocked by browser — allow notifications in site settings.",
+    "pushPromptDesc": "Receive boosts, comments, and new followers on your phone.",
+    "pushEnable": "Enable",
+    "pushDisable": "Disable",
+    "pushUnsupported": "Your browser does not support push notifications.",
+    "pushSignIn": "Sign in to enable notifications on this device.",
+    "pushDeniedToast": "Permission denied in browser.",
+    "pushNotConfigured": "Push server (VAPID) is not configured yet.",
+    "pushEnabledToast": "Background notifications enabled on this device!",
+    "pushEnableError": "Unable to enable push notifications.",
+    "pushDisabledToast": "Push notifications disabled on this device.",
+    "pushDisableError": "Unable to disable push notifications."
   },
   "favorites": {
     "title": "My Favorites",

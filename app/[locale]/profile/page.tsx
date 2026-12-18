@@ -16,6 +16,7 @@ import {
   BadgeCheck,
   Camera,
   Video,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
@@ -170,6 +171,10 @@ function ProfilePlanCard({ plan, locale, index }: { plan: Plan; locale: string; 
             <span className="flex items-center gap-0.5">
               <Zap className="h-3 w-3" />
               {plan.boosts_count}
+            </span>
+            <span className="flex items-center gap-0.5">
+              <Eye className="h-3 w-3" />
+              {plan.views_count ?? 0}
             </span>
             <span className="flex items-center gap-0.5">
               <MessageCircle className="h-3 w-3" />

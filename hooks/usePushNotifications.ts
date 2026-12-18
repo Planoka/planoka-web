@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { IS_MOCK_MODE, notificationsApi, unwrapApiData } from "@/lib/api";
 
@@ -18,6 +19,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 export function usePushNotifications() {
+  const t = useTranslations("notifications");
   const { isLoaded, isSignedIn } = useAuth();
   const isSupported =
     typeof window !== "undefined" &&
@@ -67,11 +69,11 @@ export function usePushNotifications() {
 
   const enablePush = useCallback(async () => {
     if (!isSupported) {
-      toast.error("Votre navigateur ne supporte pas les notifications push.");
+      toast.error(t("pushUnsupported"));
       return false;
     }
     if (!isSignedIn || IS_MOCK_MODE) {
-      toast.info("Connectez-vous pour activer les notifications sur cet appareil.");
+      toast.info(t("pushSignIn"));
       return false;
     }
 
@@ -80,7 +82,7 @@ export function usePushNotifications() {
       const nextPermission = await window.Notification.requestPermission();
       setPermission(nextPermission);
       if (nextPermission !== "granted") {
-        toast.error("Permission refusée dans le navigateur.");
+        toast.error(t("pushDeniedToast"));
         return false;
       }
 
@@ -88,7 +90,7 @@ export function usePushNotifications() {
       const keyData = unwrapApiData<{ publicKey: string | null; enabled: boolean }>(keyRes.data);
       if (!keyData?.enabled || !keyData.publicKey) {
         setIsConfigured(false);
-        toast.error("Le serveur push (VAPID) n'est pas encore configuré.");
+        toast.error(t("pushNotConfigured"));
         return false;
       }
       setIsConfigured(true);
@@ -104,7 +106,7 @@ export function usePushNotifications() {
 
       const json = sub.toJSON();
       if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
-        throw new Error("Souscription push incomplète.");
+        throw new Error("Push subscription incomplete.");
       }
 
       await notificationsApi.subscribePush({
@@ -113,15 +115,15 @@ export function usePushNotifications() {
       });
 
       setIsSubscribed(true);
-      toast.success("Notifications en arrière-plan activées sur cet appareil !");
+      toast.success(t("pushEnabledToast"));
       return true;
     } catch {
-      toast.error("Impossible d'activer les notifications push.");
+      toast.error(t("pushEnableError"));
       return false;
     } finally {
       setIsLoading(false);
     }
-  }, [isSignedIn, isSupported]);
+  }, [isSignedIn, isSupported, t]);
 
   const disablePush = useCallback(async () => {
     if (!isSupported) return;
@@ -134,13 +136,13 @@ export function usePushNotifications() {
         await sub.unsubscribe();
       }
       setIsSubscribed(false);
-      toast.success("Notifications push désactivées sur cet appareil.");
+      toast.success(t("pushDisabledToast"));
     } catch {
-      toast.error("Impossible de désactiver les notifications push.");
+      toast.error(t("pushDisableError"));
     } finally {
       setIsLoading(false);
     }
-  }, [isSupported]);
+  }, [isSupported, t]);
 
   return {
     isSupported,

@@ -99,6 +99,7 @@ export function DiscoverFeed({
   >({});
   const [pendingActionByPlan, setPendingActionByPlan] = useState<Record<string, boolean>>({});
   const [heartBurstPlanId, setHeartBurstPlanId] = useState<string | null>(null);
+  const [expandedDescByPlan, setExpandedDescByPlan] = useState<Record<string, boolean>>({});
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
   const [pageVisible, setPageVisible] = useState(true);
   const playVideo = useCallback((video: HTMLVideoElement, planId: string) => {
@@ -731,12 +732,12 @@ export function DiscoverFeed({
                 setPaused(false);
                 isLongPressRef.current = false;
               }}
-              className="relative flex h-full w-full snap-start snap-always items-center justify-center gap-6 select-none md:px-6 md:py-4"
+              className="relative flex h-full w-full snap-start snap-always items-center justify-center select-none md:grid md:grid-cols-[1fr_minmax(0,420px)_1fr] md:items-stretch md:gap-4 md:px-4 md:py-4"
             >
-              {/* ── DESKTOP LEFT PANEL : Infos créateur & plan hors de la carte ── */}
+              {/* ── DESKTOP LEFT PANEL : Rapproché de la carte centrée ── */}
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="hidden w-60 shrink-0 flex-col justify-end self-end pb-6 text-left md:flex xl:w-72"
+                className="hidden w-full max-w-[260px] flex-col justify-end justify-self-end self-end pb-6 text-left md:flex"
               >
                 {item.author && (
                   <Link
@@ -764,11 +765,23 @@ export function DiscoverFeed({
                   </Link>
                 )}
 
-                <h2 className="mb-2 text-xl font-bold leading-snug text-white xl:text-2xl">
+                <Link
+                  href={`/${locale}/plans/${item.planId}`}
+                  onClick={() => {
+                    reelsTracker.track({
+                      planId: item.planId,
+                      type: "PLAN_CLICK",
+                      sessionId: getOrCreateReelsSessionId(),
+                      mediaIndex: activePhotoIdx,
+                      source: item.source,
+                    });
+                  }}
+                  className="mb-2 block text-xl font-bold leading-snug text-white transition-colors hover:text-[var(--color-primary)] xl:text-2xl"
+                >
                   {item.title}
-                </h2>
+                </Link>
 
-                <div className="mb-3 flex flex-wrap items-center gap-2">
+                <div className="mb-2.5 flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1 text-xs text-white/80">
                     <MapPin size={12} />
                     {item.ville}
@@ -781,21 +794,39 @@ export function DiscoverFeed({
                   </span>
                 </div>
 
-                <Link
-                  href={`/${locale}/plans/${item.planId}`}
-                  onClick={() => {
-                    reelsTracker.track({
-                      planId: item.planId,
-                      type: "PLAN_CLICK",
-                      sessionId: getOrCreateReelsSessionId(),
-                      mediaIndex: activePhotoIdx,
-                      source: item.source,
-                    });
-                  }}
-                  className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] transition-all hover:gap-2.5"
-                >
-                  {t("viewPlan")} →
-                </Link>
+                {item.description && (() => {
+                  const isExpanded = Boolean(expandedDescByPlan[item.planId]);
+                  const isLong = item.description.length > 110;
+                  const shownDesc =
+                    !isExpanded && isLong
+                      ? `${item.description.slice(0, 110).trimEnd()}…`
+                      : item.description;
+                  return (
+                    <p className="text-xs leading-relaxed text-white/80 break-words [overflow-wrap:anywhere]">
+                      {shownDesc}
+                      {isLong && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedDescByPlan((prev) => ({
+                              ...prev,
+                              [item.planId]: !isExpanded,
+                            }))
+                          }
+                          className="ml-1.5 inline cursor-pointer font-semibold text-[var(--color-primary)] hover:underline"
+                        >
+                          {isExpanded
+                            ? locale === "en"
+                              ? "See less"
+                              : "Voir moins"
+                            : locale === "en"
+                              ? "See more"
+                              : "Voir plus"}
+                        </button>
+                      )}
+                    </p>
+                  );
+                })()}
               </div>
 
               <div
@@ -819,7 +850,7 @@ export function DiscoverFeed({
                     changePhotoSlide(item, dx < 0 ? 1 : -1);
                   }
                 }}
-                className="relative h-full w-full overflow-hidden bg-black md:max-w-[420px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl"
+                className="relative h-full w-full overflow-hidden bg-black md:w-full md:max-w-[420px] md:justify-self-center md:rounded-3xl md:border md:border-white/15 md:shadow-2xl"
               >
                 {isVisible && backdropSrc && (
                   <Image
@@ -1209,10 +1240,10 @@ export function DiscoverFeed({
                 )}
               </div>
 
-              {/* ── DESKTOP RIGHT ACTION RAIL : Plus grand et hors de la carte ── */}
+              {/* ── DESKTOP RIGHT ACTION RAIL : Plus grand et rapproché de la carte ── */}
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="hidden shrink-0 flex-col items-center justify-end gap-5 self-end pb-6 md:flex"
+                className="hidden shrink-0 flex-col items-center justify-end justify-self-start gap-5 self-end pb-6 md:flex"
               >
                 <button
                   type="button"

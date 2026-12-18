@@ -286,6 +286,7 @@ export function normalizeReelItem(raw: unknown): ReelItem {
     reelFormat: rawFormat,
     media,
     title: String(r.title ?? r.titre ?? ""),
+    description: typeof r.description === "string" && r.description.trim() ? r.description.trim() : undefined,
     ville: String(r.ville ?? ""),
     categories,
     author: r.author && typeof r.author === "object" ? normalizeUser(r.author) : undefined,

@@ -496,10 +496,10 @@ export function LandingPageClient() {
                 {rt("footerDescription")}
               </p>
               <a
-                href="mailto:bonjour@planoka.cm"
+                href="mailto:support@planoka.app"
                 className="mt-2 inline-block text-sm font-semibold text-[var(--color-primary)]"
               >
-                bonjour@planoka.cm
+                support@planoka.app
               </a>
             </div>
             <nav aria-label={rt("footerLinksLabel")} className="flex flex-wrap gap-x-6 gap-y-3">
