@@ -10,10 +10,6 @@ export default function NotFound() {
 
   return (
     <div className="flex min-h-[80dvh] flex-col items-center justify-center px-4 text-center">
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 -left-40 h-80 w-80 rounded-full bg-[var(--color-primary)]/5 blur-3xl" />
-        <div className="absolute -right-40 -bottom-40 h-80 w-80 rounded-full bg-[var(--color-primary)]/5 blur-3xl" />
-      </div>
 
       <div className="relative">
         <h1 className="text-[120px] leading-none font-black text-[var(--color-primary)]/10 sm:text-[180px]">
@@ -43,7 +39,7 @@ export default function NotFound() {
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <Link
           href={`/${locale}`}
-          className="flex items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-8 py-3.5 text-sm font-semibold text-white shadow-[var(--color-primary)]/25 shadow-lg transition-all hover:brightness-90 active:scale-95"
+          className="flex items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] active:scale-95"
         >
           <Home className="h-4 w-4" />
           {t("backHome")}
