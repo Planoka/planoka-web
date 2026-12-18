@@ -117,6 +117,7 @@ export function DiscoverFeed({
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const photoSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const isLongPressRef = useRef(false);
 
   const impressedRef = useRef<Set<string>>(new Set());
@@ -730,9 +731,96 @@ export function DiscoverFeed({
                 setPaused(false);
                 isLongPressRef.current = false;
               }}
-              className="relative flex h-full w-full snap-start snap-always items-center justify-center select-none md:py-4"
+              className="relative flex h-full w-full snap-start snap-always items-center justify-center gap-6 select-none md:px-6 md:py-4"
             >
-              <div className="relative h-full w-full overflow-hidden bg-black md:max-w-[420px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl">
+              {/* ── DESKTOP LEFT PANEL : Infos créateur & plan hors de la carte ── */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="hidden w-60 shrink-0 flex-col justify-end self-end pb-6 text-left md:flex xl:w-72"
+              >
+                {item.author && (
+                  <Link
+                    href={`/${locale}/users/${item.author.id}`}
+                    className="mb-3 inline-flex items-center gap-2.5 hover:opacity-85"
+                  >
+                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-white/50">
+                      {item.author.avatar_url ? (
+                        <Image
+                          src={item.author.avatar_url}
+                          alt={item.author.nom}
+                          fill
+                          className="object-cover"
+                          sizes="40px"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-[var(--color-primary)] text-xs font-bold text-white">
+                          {item.author.nom.charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <span className="truncate text-sm font-semibold text-white">
+                      {item.author.nom}
+                    </span>
+                  </Link>
+                )}
+
+                <h2 className="mb-2 text-xl font-bold leading-snug text-white xl:text-2xl">
+                  {item.title}
+                </h2>
+
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="flex items-center gap-1 text-xs text-white/80">
+                    <MapPin size={12} />
+                    {item.ville}
+                  </span>
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                    style={{ backgroundColor: `${cat.color}CC` }}
+                  >
+                    {cat.label}
+                  </span>
+                </div>
+
+                <Link
+                  href={`/${locale}/plans/${item.planId}`}
+                  onClick={() => {
+                    reelsTracker.track({
+                      planId: item.planId,
+                      type: "PLAN_CLICK",
+                      sessionId: getOrCreateReelsSessionId(),
+                      mediaIndex: activePhotoIdx,
+                      source: item.source,
+                    });
+                  }}
+                  className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] transition-all hover:gap-2.5"
+                >
+                  {t("viewPlan")} →
+                </Link>
+              </div>
+
+              <div
+                onTouchStart={(e) => {
+                  if (item.reelFormat !== "PHOTOS" || item.media.length <= 1) return;
+                  const touch = e.touches[0];
+                  if (touch) {
+                    photoSwipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+                  }
+                }}
+                onTouchEnd={(e) => {
+                  const start = photoSwipeStartRef.current;
+                  photoSwipeStartRef.current = null;
+                  if (!start || item.reelFormat !== "PHOTOS" || item.media.length <= 1) return;
+                  const touch = e.changedTouches[0];
+                  if (!touch) return;
+                  const dx = touch.clientX - start.x;
+                  const dy = touch.clientY - start.y;
+                  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                    e.stopPropagation();
+                    changePhotoSlide(item, dx < 0 ? 1 : -1);
+                  }
+                }}
+                className="relative h-full w-full overflow-hidden bg-black md:max-w-[420px] md:rounded-3xl md:border md:border-white/15 md:shadow-2xl"
+              >
                 {isVisible && backdropSrc && (
                   <Image
                     src={backdropSrc}
@@ -899,7 +987,7 @@ export function DiscoverFeed({
                             changePhotoSlide(item, -1);
                           }}
                           aria-label="Diapositive précédente"
-                          className="absolute top-1/2 left-2.5 z-30 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-90"
+                          className="absolute top-1/2 left-2.5 z-30 hidden h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-90 md:flex"
                         >
                           <ChevronLeft size={18} />
                         </button>
@@ -910,7 +998,7 @@ export function DiscoverFeed({
                             changePhotoSlide(item, 1);
                           }}
                           aria-label="Diapositive suivante"
-                          className="absolute top-1/2 right-2.5 z-30 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-90"
+                          className="absolute top-1/2 right-2.5 z-30 hidden h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-90 md:flex"
                         >
                           <ChevronRight size={18} />
                         </button>
@@ -958,7 +1046,7 @@ export function DiscoverFeed({
                   }}
                   aria-hidden={!isCurrent}
                   style={{ pointerEvents: isCurrent ? "auto" : "none" }}
-                  className="absolute right-3 bottom-4 z-30 flex flex-col items-center gap-4 md:right-4 md:bottom-5"
+                  className="absolute right-3 bottom-4 z-30 flex flex-col items-center gap-4 md:hidden"
                 >
                   <m.button
                     type="button"
@@ -1052,7 +1140,7 @@ export function DiscoverFeed({
 
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-16 bottom-4 left-0 z-20 px-4 md:bottom-5 md:px-6"
+                  className="absolute right-16 bottom-4 left-0 z-20 px-4 md:hidden"
                 >
                   {item.author && (
                     <Link
@@ -1119,6 +1207,71 @@ export function DiscoverFeed({
                     {locale === "en" ? "You're all caught up" : "Vous avez tout vu"}
                   </div>
                 )}
+              </div>
+
+              {/* ── DESKTOP RIGHT ACTION RAIL : Plus grand et hors de la carte ── */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="hidden shrink-0 flex-col items-center justify-end gap-5 self-end pb-6 md:flex"
+              >
+                <button
+                  type="button"
+                  disabled={pendingActionByPlan[`like:${item.planId}`]}
+                  onClick={() => void handleLike(item)}
+                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90 disabled:opacity-60"
+                  aria-label="J'aime"
+                >
+                  <Zap
+                    size={30}
+                    className={cn(
+                      "transition-all",
+                      state.boosted
+                        ? "scale-110 fill-[var(--color-primary)] text-[var(--color-primary)]"
+                        : "text-white"
+                    )}
+                  />
+                  <span className="text-xs font-semibold text-white">{state.boosts}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCommentsPlan(reelToCommentPlan(item))}
+                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90"
+                  aria-label="Commentaires"
+                >
+                  <MessageCircle size={29} />
+                  <span className="text-xs font-semibold text-white">
+                    {item.counters.comments}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={pendingActionByPlan[`fav:${item.planId}`]}
+                  onClick={() => void handleFavorite(item)}
+                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90 disabled:opacity-60"
+                  aria-label="Sauvegarder"
+                >
+                  <Bookmark
+                    size={29}
+                    className={cn(
+                      "transition-all",
+                      state.favorited
+                        ? "scale-110 fill-[var(--color-primary)] text-[var(--color-primary)]"
+                        : "text-white"
+                    )}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleShare(item)}
+                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90"
+                  aria-label="Partager"
+                >
+                  <Share2 size={28} />
+                  <span className="text-xs font-semibold text-white">{state.shares}</span>
+                </button>
               </div>
             </div>
           );

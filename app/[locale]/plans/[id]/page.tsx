@@ -28,9 +28,12 @@ import {
   Pencil,
   Navigation,
   Loader2,
+  Banknote,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { toast } from "sonner";
 import {
+  buildWhatsAppUrl,
   cn,
   getCloudinaryImageUrl,
   getCloudinaryVideoPoster,
@@ -1020,6 +1023,29 @@ function PlanDetailContent() {
                   {followUser.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {following ? t("following") : t("follow")}
                 </motion.button>
+              )}
+            </div>
+          )}
+
+          {/* Budget & WhatsApp */}
+          {(plan.budget || buildWhatsAppUrl(plan.whatsapp)) && (
+            <div className="mb-6 flex flex-wrap items-center gap-3">
+              {plan.budget && (
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text-primary)]">
+                  <Banknote className="h-4 w-4 text-[var(--color-primary)]" />
+                  <span>{plan.budget}</span>
+                </div>
+              )}
+              {buildWhatsAppUrl(plan.whatsapp) && (
+                <a
+                  href={buildWhatsAppUrl(plan.whatsapp)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  <WhatsAppIcon className="h-4 w-4" />
+                  <span>{locale === "en" ? "Contact on WhatsApp" : "Contacter sur WhatsApp"}</span>
+                </a>
               )}
             </div>
           )}

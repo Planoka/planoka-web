@@ -62,6 +62,8 @@ export interface Plan {
   titre: string;
   description: string;
   ville: string;
+  budget?: string | null;
+  whatsapp?: string | null;
   image_url: string | null;
   images?: string[];
   video_url: string | null;
@@ -215,6 +217,8 @@ export interface CreatePlanPayload {
   titre: string;
   description: string;
   ville: string;
+  budget?: string;
+  whatsapp?: string;
   categoryIds: string[];
   showInReels?: boolean;
   media?: PlanMediaItem[];

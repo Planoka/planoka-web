@@ -24,7 +24,9 @@ import {
   Images,
   Loader2,
   Eye,
+  Banknote,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { memo, useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useCategories } from "@/hooks/useCategories";
@@ -33,6 +35,7 @@ import { IS_MOCK_MODE } from "@/lib/api";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
+  buildWhatsAppUrl,
   cn,
   getCloudinaryImageUrl,
   getCloudinaryVideoPoster,
@@ -468,12 +471,31 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                 : [];
             if (cats.length === 0) return null;
             return (
-              <div className="pointer-events-auto mb-3 flex flex-wrap gap-x-2 gap-y-0.5">
+              <div className="pointer-events-auto mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {cats.map((c) => (
                   <span key={c.id} className="text-xs font-medium text-white/85">
                     #{getCategoryLabel(c, locale).replace(/\s+/g, "")}
                   </span>
                 ))}
+                {plan.budget && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <Banknote className="h-3 w-3 text-emerald-300" />
+                    {plan.budget}
+                  </span>
+                )}
+                {buildWhatsAppUrl(plan.whatsapp) && (
+                  <a
+                    href={buildWhatsAppUrl(plan.whatsapp)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label="Contacter sur WhatsApp"
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-500/85 px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-500"
+                  >
+                    <WhatsAppIcon className="h-3 w-3" />
+                    WhatsApp
+                  </a>
+                )}
               </div>
             );
           })()}

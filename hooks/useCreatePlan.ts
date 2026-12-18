@@ -24,6 +24,8 @@ export interface CreatePlanInput {
   titre: string;
   description: string;
   ville: string;
+  budget?: string;
+  whatsapp?: string;
   categoryIds: string[];
   showInReels?: boolean;
   imageFiles?: File[];
@@ -193,6 +195,8 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         titre: input.titre,
         description: input.description,
         ville: input.ville,
+        ...(input.budget ? { budget: input.budget } : {}),
+        ...(input.whatsapp ? { whatsapp: input.whatsapp } : {}),
         categoryIds: input.categoryIds,
         ...(typeof input.showInReels === "boolean" ? { showInReels: input.showInReels } : {}),
         ...(media.length > 0 ? { media } : {}),

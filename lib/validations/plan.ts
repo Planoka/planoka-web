@@ -38,6 +38,17 @@ export const addPlanSchema = z.object({
     .string()
     .trim()
     .min(1, "validation.cityRequired"),
+  budget: z
+    .string()
+    .trim()
+    .max(80)
+    .optional(),
+  whatsapp: z
+    .string()
+    .trim()
+    .max(32)
+    .refine((val) => !val || /^[+\d\s()-]{6,32}$/.test(val), "Numéro WhatsApp invalide")
+    .optional(),
   image_file: z
     .instanceof(File)
     .nullable()

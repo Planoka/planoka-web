@@ -268,4 +268,10 @@ export const notificationsApi = {
     apiClient.patch(`/api/notifications/${encodeURIComponent(id)}/read`),
   markAllAsRead: () =>
     apiClient.patch("/api/notifications/read-all"),
+  getVapidPublicKey: () =>
+    apiClient.get<{ publicKey: string | null; enabled: boolean }>("/api/notifications/vapid-public-key"),
+  subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    apiClient.post("/api/notifications/push/subscribe", subscription),
+  unsubscribePush: (endpoint: string) =>
+    apiClient.post("/api/notifications/push/unsubscribe", { endpoint }),
 };

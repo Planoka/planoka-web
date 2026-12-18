@@ -25,7 +25,9 @@ import {
   Loader2,
   EyeOff,
   Compass,
+  Banknote,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { memo, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/store/useStore";
@@ -36,6 +38,7 @@ import { getOrCreateFeedSessionId } from "@/lib/feed-session";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
+  buildWhatsAppUrl,
   cn,
   getCloudinaryImageUrl,
   getCloudinaryVideoPoster,
@@ -610,7 +613,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                     setSlideIndex((i) => (i - 1 + gallery.length) % gallery.length);
                   }}
                   aria-label={t("previousImage")}
-                  className="absolute top-1/2 left-2.5 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
+                  className="absolute top-1/2 left-2.5 z-20 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md md:flex"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -621,7 +624,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                     setSlideIndex((i) => (i + 1) % gallery.length);
                   }}
                   aria-label={t("nextImage")}
-                  className="absolute top-1/2 right-2.5 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
+                  className="absolute top-1/2 right-2.5 z-20 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md md:flex"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -772,9 +775,10 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               : plan.category
                 ? [plan.category]
                 : [];
-            if (cats.length === 0) return null;
+            if (cats.length === 0 && !plan.budget && !buildWhatsAppUrl(plan.whatsapp)) return null;
+            const waUrl = buildWhatsAppUrl(plan.whatsapp);
             return (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-1">
                 {cats.map((c) => {
                   const label = getCategoryLabel(c, locale).replace(/\s+/g, "");
                   return (
@@ -787,6 +791,23 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                     </Link>
                   );
                 })}
+                {plan.budget && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-surface)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-text-primary)]">
+                    <Banknote className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    {plan.budget}
+                  </span>
+                )}
+                {waUrl && (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 transition-colors hover:bg-emerald-500/25 dark:text-emerald-400"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
+                    WhatsApp
+                  </a>
+                )}
               </div>
             );
           })()}
