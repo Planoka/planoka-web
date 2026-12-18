@@ -1,5 +1,6 @@
 import { SignIn } from "@clerk/nextjs";
 import { getClerkPaths } from "@/lib/clerk-paths";
+import { AuthShell, planokaClerkAppearance } from "@/components/auth/AuthShell";
 
 type SignInPageProps = {
   params: Promise<{ locale: string }>;
@@ -10,14 +11,15 @@ export default async function SignInPage({ params }: SignInPageProps) {
   const paths = getClerkPaths(locale);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-page)]">
+    <AuthShell locale={locale} mode="sign-in">
       <SignIn
         routing="path"
         path={paths.signIn}
         signUpUrl={paths.signUp}
         fallbackRedirectUrl={paths.afterSignIn}
         signUpFallbackRedirectUrl={paths.afterSignUp}
+        appearance={planokaClerkAppearance}
       />
-    </div>
+    </AuthShell>
   );
 }

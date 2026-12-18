@@ -168,8 +168,13 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
       return parsed;
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || !Array.isArray(lastPage.items) || lastPage.items.length === 0) {
+      if (!lastPage || !Array.isArray(lastPage.items) || lastPage.items.length < limit) {
         return undefined;
+      }
+      if (allPages.length > 1) {
+        const prevIds = new Set(allPages.slice(0, -1).flatMap((p) => p.items.map((i) => i.planId)));
+        const hasNew = lastPage.items.some((i) => i.planId && !prevIds.has(i.planId));
+        if (!hasNew) return undefined;
       }
       return allPages.length + 1;
     },

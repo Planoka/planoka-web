@@ -244,15 +244,15 @@ function PlansPageContent() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          fetchNextPage();
+          void fetchNextPage();
         }
       },
-      { rootMargin: "800px" }
+      { rootMargin: "400px" }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, visiblePlans.length]);
 
   return (
     <div
@@ -367,7 +367,19 @@ function PlansPageContent() {
                   ))}
                 </AnimatePresence>
               </m.div>
-              <div ref={loadMoreRef} className="h-4" aria-hidden="true" />
+              <div ref={loadMoreRef} className="flex min-h-12 items-center justify-center py-4">
+                {isFetchingNextPage ? (
+                  <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
+                ) : hasNextPage ? (
+                  <button
+                    type="button"
+                    onClick={() => void fetchNextPage()}
+                    className="rounded-full bg-[var(--color-bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)]/60"
+                  >
+                    Charger plus de plans
+                  </button>
+                ) : null}
+              </div>
             </>
           ) : (
             <EmptyStateCard

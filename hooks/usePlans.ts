@@ -89,7 +89,7 @@ export interface UsePlansOptions {
 
 export function usePlans(
   categoryIdOrOptions?: string | null | UsePlansOptions,
-  limitArg = 50
+  limitArg = 20
 ) {
   const opts: UsePlansOptions =
     typeof categoryIdOrOptions === "object" && categoryIdOrOptions !== null
