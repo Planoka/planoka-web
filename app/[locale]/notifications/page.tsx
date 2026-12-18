@@ -5,8 +5,9 @@ import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
-import { Bell, Zap, MessageCircle, Info, Check, ArrowLeft, UserPlus } from "lucide-react";
+import { Bell, BellRing, Zap, MessageCircle, Info, Check, ArrowLeft, UserPlus, Loader2 } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { NotificationType } from "@/types";
@@ -25,6 +26,7 @@ export default function NotificationsPage() {
   const dateLocale = locale === "fr" ? fr : enUS;
 
   const { notifications, isLoading, markAsRead, markAllAsRead } = useNotifications(50);
+  const push = usePushNotifications();
 
   // Mark all as read when leaving the page? No, let the user click them or use the mark all button.
 
@@ -61,6 +63,47 @@ export default function NotificationsPage() {
           </button>
         )}
       </div>
+
+      {push.isSupported && push.isConfigured !== false && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+              <BellRing size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                Notifications sur cet appareil
+              </p>
+              <p className="text-xs text-[var(--color-text-secondary)]">
+                {push.isSubscribed
+                  ? "Activées — vous recevrez les alertes même en arrière-plan."
+                  : push.permission === "denied"
+                    ? "Bloquées par le navigateur — autorisez-les dans les paramètres du site."
+                    : "Recevez les boosts, commentaires et abonnements sur votre téléphone."}
+              </p>
+            </div>
+          </div>
+          {push.isSubscribed ? (
+            <button
+              type="button"
+              disabled={push.isLoading}
+              onClick={() => void push.disablePush()}
+              className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)]/50 disabled:opacity-50"
+            >
+              {push.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Désactiver"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={push.isLoading || push.permission === "denied"}
+              onClick={() => void push.enablePush()}
+              className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+            >
+              {push.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Activer"}
+            </button>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">

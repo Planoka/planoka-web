@@ -38,7 +38,8 @@ export function InstallPwaBanner() {
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (isStandalone) return;
+    const isDesktopViewport = window.matchMedia("(min-width: 768px)").matches;
+    if (isStandalone || isDesktopViewport) return;
 
     const wasDismissed = localStorage.getItem(DISMISS_KEY) === "true";
 
@@ -98,7 +99,7 @@ export function InstallPwaBanner() {
     <div
       role="dialog"
       aria-label={t("installTitle")}
-      className="fixed left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]/95 p-4 shadow-2xl backdrop-blur-xl bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:bottom-6 md:left-auto md:right-6"
+      className="fixed left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]/95 p-4 shadow-2xl backdrop-blur-xl bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:hidden"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[#f5f0e8]">

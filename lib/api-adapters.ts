@@ -217,6 +217,8 @@ export function normalizePlan(raw: unknown): Plan {
     titre: String(p.titre ?? ""),
     description: String(p.description ?? ""),
     ville: String(p.ville ?? ""),
+    budget: typeof p.budget === "string" && p.budget.trim() ? p.budget.trim() : null,
+    whatsapp: typeof p.whatsapp === "string" && p.whatsapp.trim() ? p.whatsapp.trim() : null,
     image_url: imageUrl,
     images,
     video_url: videoUrl,

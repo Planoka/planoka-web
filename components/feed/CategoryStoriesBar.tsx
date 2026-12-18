@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
-import { ChevronRight, LayoutGrid, RotateCw, Tag } from "lucide-react";
+import { ChevronLeft, LayoutGrid, RotateCw, Tag } from "lucide-react";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { cn } from "@/lib/utils";
@@ -18,11 +18,11 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
   const t = useTranslations("feed");
   const { data: categories = [], isLoading, isError, refetch } = useCategories();
   const listRef = useRef<HTMLDivElement>(null);
-  const [canScroll, setCanScroll] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
 
   const updateScrollState = useCallback(() => {
     const list = listRef.current;
-    setCanScroll(Boolean(list && list.scrollLeft + list.clientWidth < list.scrollWidth - 2));
+    setCanScrollLeft(Boolean(list && list.scrollLeft > 2));
   }, []);
 
   useEffect(() => {
@@ -39,11 +39,11 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
     };
   }, [categories.length, updateScrollState]);
 
-  const scrollNext = () => {
+  const scrollPrev = () => {
     const list = listRef.current;
     if (!list) return;
     list.scrollBy({
-      left: Math.max(160, list.clientWidth * 0.75),
+      left: -Math.max(160, list.clientWidth * 0.75),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
@@ -139,14 +139,14 @@ export function CategoryStoriesBar({ selected, onSelect }: CategoryStoriesBarPro
               );
             })}
           </div>
-          {canScroll && (
+          {canScrollLeft && (
             <button
               type="button"
-              onClick={scrollNext}
-              aria-label={t("categoryNext")}
-              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)] shadow-sm"
+              onClick={scrollPrev}
+              aria-label="Catégories précédentes"
+              className="absolute left-0 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-primary)] shadow-sm transition-colors hover:bg-[var(--color-bg-surface)] md:flex"
             >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           )}
           {isError && categories.length > 0 && (

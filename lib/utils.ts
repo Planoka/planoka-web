@@ -156,3 +156,11 @@ export function escapeHtml(input: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+/** Construit un lien WhatsApp sûr (wa.me) à partir d'un numéro saisi */
+export function buildWhatsAppUrl(phone?: string | null): string | undefined {
+  if (!phone) return undefined;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 6 || digits.length > 15) return undefined;
+  return `https://wa.me/${digits}`;
+}

@@ -21,7 +21,9 @@ import {
   Clapperboard,
   Check,
   AlertCircle,
+  Banknote,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,6 +96,8 @@ export function AddPlanForm() {
       description: "",
       categorie_ids: [],
       ville: "",
+      budget: "",
+      whatsapp: "",
       image_file: null,
       video_file: null,
       latitude: null,
@@ -407,7 +411,7 @@ export function AddPlanForm() {
     }
 
     if (step === 2) {
-      const ok = await trigger(["titre", "description", "categorie_ids", "ville"]);
+      const ok = await trigger(["titre", "description", "categorie_ids", "ville", "budget", "whatsapp"]);
       if (!ok) {
         toast.error(t("formError") || "Veuillez remplir tous les champs obligatoires.", {
           position: "top-center",
@@ -453,6 +457,8 @@ export function AddPlanForm() {
       titre: data.titre.trim(),
       description: data.description.trim(),
       ville: data.ville.trim(),
+      ...(data.budget?.trim() ? { budget: data.budget.trim() } : {}),
+      ...(data.whatsapp?.trim() ? { whatsapp: data.whatsapp.trim() } : {}),
       categoryIds: data.categorie_ids,
       showInReels: isReelEligible ? showInReels : false,
       imageFiles: imagePreviews.map((p) => p.file),
@@ -971,6 +977,39 @@ export function AddPlanForm() {
                     {t(errors.description.message as string) || errors.description.message}
                   </p>
                 )}
+              </div>
+
+              {/* ── Budget & WhatsApp (optionnels) ── */}
+              <div className="grid gap-3 pt-2 sm:grid-cols-2">
+                <div>
+                  <div className="flex items-center gap-2.5 border-b border-[var(--color-border)]/70 pb-2">
+                    <Banknote className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                    <input
+                      {...register("budget")}
+                      maxLength={80}
+                      placeholder={locale === "en" ? "Budget (e.g. 5 000 FCFA)" : "Budget (ex: 5 000 FCFA)"}
+                      className="w-full border-none bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]/75"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2.5 border-b border-[var(--color-border)]/70 pb-2">
+                    <WhatsAppIcon className="h-4 w-4 shrink-0 text-emerald-500" />
+                    <input
+                      {...register("whatsapp")}
+                      type="tel"
+                      maxLength={32}
+                      placeholder={locale === "en" ? "WhatsApp (optional)" : "WhatsApp (optionnel)"}
+                      className="w-full border-none bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]/75"
+                    />
+                  </div>
+                  {errors.whatsapp && (
+                    <p className="mt-1 flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.whatsapp.message}
+                    </p>
+                  )}
+                </div>
               </div>
             </motion.div>
           )}

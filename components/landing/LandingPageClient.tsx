@@ -6,13 +6,15 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { m } from "motion/react";
 import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
+  Clapperboard,
+  MapPin,
   Menu,
+  PlusCircle,
   Search,
   X,
 } from "lucide-react";
@@ -21,15 +23,7 @@ import { PlanCard } from "@/components/plans/PlanCard";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { PwaInstallSection } from "@/components/landing/PwaInstallSection";
-import { LandingPhoneDemo } from "@/components/landing/LandingPhoneDemo";
-import {
-  AnimatedWords,
-  LandingFloat,
-  LandingReveal,
-} from "@/components/landing/LandingMotion";
-import { useFeed } from "@/hooks/useFeed";
 import { usePlans } from "@/hooks/usePlans";
-import { dur, ease, spring, useMotionLevel } from "@/lib/motion";
 
 const navigation = [
   { id: "decouvrir", key: "discover" },
@@ -48,25 +42,14 @@ export function LandingPageClient() {
   const pathname = usePathname();
   const router = useRouter();
   const { isSignedIn } = useUser();
-  const motionLevel = useMotionLevel();
-  const reduceMotion = motionLevel === "off";
+
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [heroSearch, setHeroSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(true);
-  const [activeSection, setActiveSection] = useState("decouvrir");
-  const [showStickyCta, setShowStickyCta] = useState(false);
   const [openFaq, setOpenFaq] = useState<string | null>("free");
 
-  const { data: allPlans = [] } = usePlans(null, 24);
-  const { data: feedPlans = [] } = useFeed();
-
-  const featuredPlans = useMemo(() => {
-    if (feedPlans.length > 0) return feedPlans.slice(0, 6);
-    const featured = allPlans.filter((plan) => plan.is_featured);
-    return (featured.length > 0 ? featured : allPlans).slice(0, 6);
-  }, [feedPlans, allPlans]);
+  const { data: allPlans = [] } = usePlans(null, 12);
 
   const filteredPlans = useMemo(() => {
     const plans = selectedCategory
@@ -78,69 +61,53 @@ export function LandingPageClient() {
             plan.categories?.some((category) => category.id === selectedCategory)
         )
       : allPlans;
-    return plans.slice(0, 3);
+    return plans.slice(0, 6);
   }, [selectedCategory, allPlans]);
 
   const openAppHref = isSignedIn ? `/${locale}/plans` : `/${locale}/sign-up`;
+  const isEn = locale === "en";
+
+  const pillars = isEn
+    ? [
+        {
+          icon: MapPin,
+          title: "Interactive local map",
+          description: "Find restaurants, events, outings, and services pinned around your city.",
+        },
+        {
+          icon: Clapperboard,
+          title: "Real photos & Reels",
+          description: "Browse authentic community photos and short videos before you go.",
+        },
+        {
+          icon: PlusCircle,
+          title: "Share in seconds",
+          description: "Post your favorite spots with photos or video and help others discover them.",
+        },
+      ]
+    : [
+        {
+          icon: MapPin,
+          title: "Carte locale interactive",
+          description: "Repérez en un coup d'œil les restaurants, sorties et services autour de vous.",
+        },
+        {
+          icon: Clapperboard,
+          title: "Photos & Reels authentiques",
+          description: "Consultez les avis visuels et vidéos partagés par la communauté avant de sortir.",
+        },
+        {
+          icon: PlusCircle,
+          title: "Partagez vos bons plans",
+          description: "Publiez vos meilleures adresses avec photos ou vidéo et géolocalisation.",
+        },
+      ];
 
   useEffect(() => {
-    let previousY = window.scrollY;
-    let frame = 0;
-    const handleScroll = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        const currentY = window.scrollY;
-        setScrolled(currentY > 24);
-        if (Math.abs(currentY - previousY) > 5) {
-          setHeaderVisible(currentY < 96 || currentY < previousY);
-          previousY = currentY;
-        }
-        frame = 0;
-      });
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
-    const hero = document.getElementById("landing-hero");
-    const installer = document.getElementById("installer");
-    let heroPast = false;
-    let inInstaller = false;
-    const syncCta = () => setShowStickyCta(heroPast && !inInstaller);
-    const heroObserver = hero
-      ? new IntersectionObserver(([entry]) => {
-          heroPast = !entry.isIntersecting && entry.boundingClientRect.top < 0;
-          syncCta();
-        })
-      : null;
-    const installerObserver = installer
-      ? new IntersectionObserver(([entry]) => {
-          inInstaller = entry.isIntersecting;
-          syncCta();
-        })
-      : null;
-    if (hero) heroObserver?.observe(hero);
-    if (installer) installerObserver?.observe(installer);
-
-    const sections = navigation
-      .map((item) => document.getElementById(item.id))
-      .filter((section): section is HTMLElement => section !== null);
-    const sectionObserver = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible?.target.id) setActiveSection(visible.target.id);
-      },
-      { rootMargin: "-20% 0px -65% 0px", threshold: [0, 0.2, 0.5] }
-    );
-    sections.forEach((section) => sectionObserver.observe(section));
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-      heroObserver?.disconnect();
-      installerObserver?.disconnect();
-      sectionObserver.disconnect();
-    };
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const changeLocale = (nextLocale: "fr" | "en") => {
@@ -155,22 +122,15 @@ export function LandingPageClient() {
   };
 
   return (
-    <div
-      id="top"
-      className="min-h-screen bg-[var(--color-bg-page)] [&_button]:!rounded-[50%]"
-    >
-      <m.header
-        animate={{
-          y: reduceMotion || headerVisible ? 0 : "-100%",
-          scale: !reduceMotion && scrolled ? 0.985 : 1,
-        }}
-        transition={{ duration: reduceMotion ? dur.micro : dur.base, ease: ease.standard }}
-        className={`sticky top-0 origin-top z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 pt-[env(safe-area-inset-top)] ${
-          scrolled ? "shadow-sm backdrop-blur-md" : ""
+    <div id="top" className="min-h-screen bg-[var(--color-bg-page)]">
+      {/* ═══ HEADER ÉPURÉ ═══ */}
+      <header
+        className={`sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-shadow ${
+          scrolled ? "shadow-sm" : ""
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-8">
-          <Link href="#top" aria-label="Planoka — accueil" className="shrink-0">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link href="#top" aria-label="Planoka" className="shrink-0">
             <Image
               src="/icons/logo.png"
               alt="Planoka"
@@ -186,16 +146,9 @@ export function LandingPageClient() {
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="relative py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
+                className="py-2 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-primary)]"
               >
                 {rt(`navigation.${item.key}`)}
-                {activeSection === item.id && (
-                  <m.span
-                    layoutId={reduceMotion ? undefined : "landing-nav-indicator"}
-                    className="absolute inset-x-0 -bottom-1 h-0.5 bg-[var(--color-primary)]"
-                    transition={reduceMotion ? { duration: dur.micro } : spring.soft}
-                  />
-                )}
               </a>
             ))}
           </nav>
@@ -208,10 +161,10 @@ export function LandingPageClient() {
                   type="button"
                   aria-pressed={locale === language}
                   onClick={() => changeLocale(language)}
-                  className={`px-2 py-1 text-xs font-semibold uppercase ${
+                  className={`rounded-md px-2 py-1 text-xs font-semibold uppercase transition-colors ${
                     locale === language
                       ? "text-[var(--color-primary)]"
-                      : "text-[var(--color-text-tertiary)]"
+                      : "text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
                   }`}
                 >
                   {language}
@@ -221,13 +174,13 @@ export function LandingPageClient() {
             <ThemeToggle />
             <Link
               href={`/${locale}/sign-in`}
-              className="text-sm font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
+              className="px-2 text-sm font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-primary)]"
             >
               {navT("signIn")}
             </Link>
             <Link
               href={openAppHref}
-              className="inline-flex min-h-10 items-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:brightness-95"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
             >
               {rt("openPlanoka")}
               <ArrowUpRight className="h-4 w-4" />
@@ -238,7 +191,7 @@ export function LandingPageClient() {
             <ThemeToggle />
             <Link
               href={openAppHref}
-              className="inline-flex min-h-10 items-center rounded-[50%] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+              className="inline-flex h-9 items-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
             >
               {rt("openShort")}
             </Link>
@@ -248,7 +201,7 @@ export function LandingPageClient() {
               aria-expanded={menuOpen}
               aria-controls="landing-mobile-menu"
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex h-10 w-10 items-center justify-center text-[var(--color-text-primary)]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -261,7 +214,7 @@ export function LandingPageClient() {
             aria-label={rt("navigationLabel")}
             className="border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-4 lg:hidden"
           >
-            <div className="mx-auto flex max-w-7xl flex-col">
+            <div className="mx-auto flex max-w-6xl flex-col">
               {navigation.map((item) => (
                 <a
                   key={item.id}
@@ -304,130 +257,119 @@ export function LandingPageClient() {
             </div>
           </nav>
         )}
-      </m.header>
+      </header>
 
-      <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
-        <section id="landing-hero" className="border-b border-[var(--color-border)]">
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
+      <main>
+        {/* ═══ HERO CLAIR ET DIRECT ═══ */}
+        <section className="border-b border-[var(--color-border)]">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-20">
             <div>
               <p className="text-sm font-semibold text-[var(--color-primary)]">
                 {rt("heroEyebrow")}
               </p>
-              <LandingFloat className="mt-4" distance={4} duration={6.5}>
-                <h1
-                  aria-label={`${rt("heroTitle")} ${rt("heroHighlight")}`}
-                  className="landing-display max-w-2xl text-balance text-4xl font-bold leading-[1.08] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl"
-                >
-                  <AnimatedWords text={rt("heroTitle")} delay={0.12} />
-                  {" "}
-                  <AnimatedWords
-                    text={rt("heroHighlight")}
-                    delay={0.32}
-                    className="text-[var(--color-primary)]"
-                  />
-                </h1>
-              </LandingFloat>
-              <p className="mt-5 max-w-xl text-base leading-7 text-[var(--color-text-secondary)] sm:text-lg">
+              <h1 className="mt-3 max-w-xl text-balance text-3xl font-bold leading-tight tracking-tight text-[var(--color-text-primary)] sm:text-5xl">
+                {rt("heroTitle")}{" "}
+                <span className="text-[var(--color-primary)]">{rt("heroHighlight")}</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--color-text-secondary)] sm:text-lg">
                 {rt("heroDescription")}
               </p>
 
               <form
                 onSubmit={handleSearch}
-                className="mt-8 flex max-w-xl items-center py-2"
+                className="mt-7 flex max-w-lg items-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] py-1.5 pr-1.5 pl-4 shadow-xs"
               >
-                <Search className="h-5 w-5 shrink-0 text-[var(--color-text-tertiary)]" />
+                <Search className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" />
                 <input
                   value={heroSearch}
                   onChange={(event) => setHeroSearch(event.target.value)}
                   aria-label={t("heroSearchPlaceholder")}
                   placeholder={t("heroSearchPlaceholder")}
-                  className="landing-search-input min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
+                  className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
                 />
                 <Button
                   type="submit"
                   size="icon"
                   aria-label={rt("searchButton")}
-                  className="h-10 w-10 shrink-0 rounded-[50%] bg-[var(--color-primary)] text-white"
+                  className="h-9 w-9 shrink-0 rounded-full bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </form>
 
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Link
                   href={openAppHref}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-6 font-semibold text-white hover:brightness-95"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
                 >
                   {rt("openPlanoka")}
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
                 <a
                   href="#installer"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-6 font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)]"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-6 text-sm font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)]"
                 >
                   <ArrowDown className="h-4 w-4" />
                   {rt("installApp")}
                 </a>
               </div>
-              <m.p
-                initial={false}
-                animate={{ opacity: 1 }}
-                transition={{ duration: reduceMotion ? dur.micro : 0.5, delay: 0.55 }}
-                className="mt-4 text-xs text-[var(--color-text-tertiary)] sm:text-sm"
-              >
+              <p className="mt-4 text-xs text-[var(--color-text-tertiary)] sm:text-sm">
                 {rt("heroFootnote")}
-              </m.p>
+              </p>
             </div>
 
-            <m.div
-              initial={false}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={reduceMotion ? { duration: dur.micro } : { ...spring.soft, delay: 0.18 }}
-              className="landing-hero-visual relative"
-            >
-              <LandingFloat className="relative">
-                <LandingPhoneDemo plans={featuredPlans} locale={locale} />
-              </LandingFloat>
-            </m.div>
-          </div>
-
-          <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-tertiary)]">
-              {rt("categoriesLabel")}
-            </p>
-            <CategoryPills
-              selected={selectedCategory}
-              onSelect={setSelectedCategory}
-              marquee
-            />
+            {/* ── Ce que permet Planoka concrètement ── */}
+            <div className="space-y-3">
+              {pillars.map(({ icon: Icon, title, description }) => (
+                <div
+                  key={title}
+                  className="flex items-start gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
+                    <p className="mt-1 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                      {description}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section id="decouvrir" className="scroll-mt-24 py-16 sm:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <LandingReveal className="grid items-end gap-6 md:grid-cols-[1fr_auto]">
+        {/* ═══ PLANS RÉELS DE LA COMMUNAUTÉ ═══ */}
+        <section id="decouvrir" className="scroll-mt-24 py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div className="max-w-2xl">
                 <p className="text-sm font-semibold text-[var(--color-primary)]">
                   {rt("discoverEyebrow")}
                 </p>
-                <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
                   {rt("discoverTitle")}{" "}
                   <span className="text-[var(--color-primary)]">{rt("discoverHighlight")}</span>
                 </h2>
-                <p className="mt-4 leading-7 text-[var(--color-text-secondary)]">
+                <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-base">
                   {rt("discoverDescription")}
                 </p>
               </div>
               <Link
                 href={`/${locale}/plans`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-[50%] border-b border-[var(--color-text-primary)] text-sm font-semibold text-[var(--color-text-primary)]"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] hover:underline"
               >
                 {rt("viewAllPlans")}
                 <ArrowRight className="h-4 w-4" />
               </Link>
-            </LandingReveal>
+            </div>
 
-            <LandingReveal id="plans-grid" className="mt-8 scroll-mt-24" delay={0.08}>
+            <div className="mt-6">
+              <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
+            </div>
+
+            <div className="mt-8">
               {filteredPlans.length > 0 ? (
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredPlans.map((plan) => (
@@ -435,7 +377,7 @@ export function LandingPageClient() {
                   ))}
                 </div>
               ) : (
-                <div className="border-y border-[var(--color-border)] py-14 text-center">
+                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] py-12 text-center">
                   <p className="font-semibold text-[var(--color-text-primary)]">
                     {rt("noPlansTitle")}
                   </p>
@@ -444,191 +386,103 @@ export function LandingPageClient() {
                   </p>
                 </div>
               )}
-            </LandingReveal>
+            </div>
           </div>
         </section>
 
-        <section className="border-y border-[var(--color-border)] py-16 sm:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <LandingReveal className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-              <div>
-                <p className="text-sm font-semibold text-[var(--color-primary)]">
-                  {rt("features.aroundEyebrow")}
-                </p>
-                <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
-                  {rt("features.aroundTitle")}{" "}
-                  <span className="text-[var(--color-primary)]">
-                    {rt("features.aroundHighlight")}
-                  </span>
-                </h2>
-                <p className="mt-4 leading-7 text-[var(--color-text-secondary)]">
-                  {rt("features.aroundDescription")}
-                </p>
-              </div>
-              <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
-                {[
-                  ["mapTitle", "mapDescription", "openMap", `/${locale}/explore`],
-                  ["previewTitle", "previewDescription", "seePlans", `/${locale}/plans`],
-                  ["saveTitle", "saveDescription", "myFavorites", `/${locale}/profile/favorites`],
-                ].map(([title, description, link, href], index) => (
-                  <LandingFloat
-                    key={title}
-                    className="h-full"
-                    distance={3}
-                    duration={6.5 + index * 0.7}
-                    delay={index * 0.45}
-                  >
-                    <div className="h-full border-t border-[var(--color-border)] pt-5">
-                      <h3 className="text-xl font-bold text-[var(--color-text-primary)]">
-                        {rt(`features.${title}`)}
-                      </h3>
-                      <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">
-                        {rt(`features.${description}`)}
-                      </p>
-                      <Link
-                        href={href}
-                        className="mt-4 inline-flex items-center gap-2 rounded-[50%] text-sm font-semibold text-[var(--color-primary)]"
-                      >
-                        {rt(link)}
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </div>
-                  </LandingFloat>
-                ))}
-              </div>
-            </LandingReveal>
-          </div>
-        </section>
-
+        {/* ═══ COMMENT ÇA MARCHE ═══ */}
         <section
-          id="pour-les-pros"
-          className="scroll-mt-24 bg-[var(--color-primary)] py-16 text-white sm:py-20"
+          id="comment-ca-marche"
+          className="scroll-mt-24 border-y border-[var(--color-border)] bg-[var(--color-bg-card)] py-14 sm:py-20"
         >
-          <LandingReveal className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_auto] lg:items-end lg:px-8">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <p className="text-sm font-semibold text-[var(--color-primary)]">
+              {rt("stepsEyebrow")}
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
+              {rt("stepsTitle")}
+            </h2>
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {["chooseCity", "discoverNearby", "goAndShare"].map((key, index) => (
+                <div
+                  key={key}
+                  className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-page)] p-6"
+                >
+                  <span className="text-sm font-bold text-[var(--color-primary)]">
+                    0{index + 1}
+                  </span>
+                  <h3 className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">
+                    {rt(`steps.${key}`)}
+                  </h3>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ═══ PUBLIER UN PLAN / PROS ═══ */}
+        <section id="pour-les-pros" className="scroll-mt-24 bg-[var(--color-primary)] py-14 text-white sm:py-16">
+          <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:px-6 lg:flex-row lg:items-center lg:px-8">
             <div>
-              <p className="text-sm font-semibold text-white/75">{rt("prosEyebrow")}</p>
-              <h2 className="landing-display mt-3 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
+              <p className="text-sm font-semibold text-white/80">{rt("prosEyebrow")}</p>
+              <h2 className="mt-2 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">
                 {rt("prosTitle")}
               </h2>
-              <p className="mt-4 max-w-2xl leading-7 text-white/85">
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
                 {rt("prosDescription")}
               </p>
             </div>
             <Link
               href={`/${locale}/plans/new`}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-white px-6 font-semibold text-white hover:bg-white hover:text-[var(--color-primary)]"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-white px-6 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-[var(--color-primary)]"
             >
               {rt("publishPlan")}
               <ArrowUpRight className="h-4 w-4" />
             </Link>
-          </LandingReveal>
-        </section>
-
-        <section
-          id="comment-ca-marche"
-          className="scroll-mt-24 border-b border-[var(--color-border)] py-16 sm:py-24"
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <LandingReveal>
-              <p className="text-sm font-semibold text-[var(--color-primary)]">
-                {rt("stepsEyebrow")}
-              </p>
-              <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
-                {rt("stepsTitle")}
-              </h2>
-            </LandingReveal>
-            <LandingReveal className="mt-10 grid gap-8 md:grid-cols-3">
-              {["chooseCity", "discoverNearby", "goAndShare"].map((key, index) => (
-                <div key={key} className="border-t border-[var(--color-border)] pt-5">
-                  <span className="text-sm font-semibold text-[var(--color-primary)]">
-                    0{index + 1}
-                  </span>
-                  <h3 className="mt-3 text-xl font-bold text-[var(--color-text-primary)]">
-                    {rt(`steps.${key}`)}
-                  </h3>
-                </div>
-              ))}
-            </LandingReveal>
           </div>
         </section>
 
         <PwaInstallSection />
 
-        <section id="faq" className="scroll-mt-24 py-16 sm:py-24">
+        {/* ═══ FAQ ═══ */}
+        <section id="faq" className="scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">
-            <LandingReveal>
-              <p className="text-sm font-semibold text-[var(--color-primary)]">
-                {rt("faqEyebrow")}
-              </p>
-              <h2 className="landing-display mt-3 text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
-                {rt("faqTitle")}{" "}
-                <span className="text-[var(--color-primary)]">{rt("faqHighlight")}</span>
-              </h2>
-            </LandingReveal>
+            <p className="text-sm font-semibold text-[var(--color-primary)]">{rt("faqEyebrow")}</p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
+              {rt("faqTitle")}{" "}
+              <span className="text-[var(--color-primary)]">{rt("faqHighlight")}</span>
+            </h2>
             <div className="mt-8 border-t border-[var(--color-border)]">
               {faqItems.map((item) => {
                 const isOpen = openFaq === item;
                 return (
-                <div key={item} className="border-b border-[var(--color-border)] py-5">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenFaq(isOpen ? null : item)}
-                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 text-left font-semibold text-[var(--color-text-primary)]"
-                  >
-                    {rt(`faq.items.${item}.question`)}
-                    <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  <m.div
-                    initial={false}
-                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
-                    transition={{
-                      duration: reduceMotion ? 0 : dur.base,
-                      ease: ease.standard,
-                    }}
-                    className="overflow-hidden"
-                    aria-hidden={!isOpen}
-                  >
-                    <p className="max-w-2xl pt-3 text-sm leading-7 text-[var(--color-text-secondary)]">
-                      {rt(`faq.items.${item}.answer`)}
-                    </p>
-                  </m.div>
-                </div>
+                  <div key={item} className="border-b border-[var(--color-border)] py-4">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? null : item)}
+                      className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-4 text-left text-sm font-semibold text-[var(--color-text-primary)] sm:text-base"
+                    >
+                      {rt(`faq.items.${item}.question`)}
+                      <ChevronDown
+                        className={`h-5 w-5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="max-w-2xl pt-2.5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                        {rt(`faq.items.${item}.answer`)}
+                      </p>
+                    )}
+                  </div>
                 );
               })}
             </div>
           </div>
         </section>
-
-        <section className="border-t border-[var(--color-border)] py-16 sm:py-20">
-          <LandingReveal className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-            <h2 className="landing-display text-balance text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
-              {rt("finalTitle")}{" "}
-              <span className="text-[var(--color-primary)]">{rt("finalHighlight")}</span>
-            </h2>
-            <p className="mt-4 text-[var(--color-text-secondary)]">{rt("finalDescription")}</p>
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                href={openAppHref}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-6 font-semibold text-white"
-              >
-                {rt("openPlanoka")}
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-              <a
-                href="#installer"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-6 font-semibold text-[var(--color-text-primary)]"
-              >
-                {rt("installApp")}
-                <ArrowDown className="h-4 w-4" />
-              </a>
-            </div>
-          </LandingReveal>
-        </section>
       </main>
 
-      <footer className="border-t border-[var(--color-border)] pb-24 pt-10 md:pb-10">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <footer className="border-t border-[var(--color-border)] py-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-[1fr_auto]">
             <div className="max-w-md">
               <Image
@@ -638,69 +492,39 @@ export function LandingPageClient() {
                 height={40}
                 className="h-8 w-auto"
               />
-              <p className="mt-4 text-sm leading-6 text-[var(--color-text-secondary)]">
+              <p className="mt-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
                 {rt("footerDescription")}
               </p>
               <a
                 href="mailto:bonjour@planoka.cm"
-                className="mt-3 inline-block text-sm font-semibold text-[var(--color-primary)]"
+                className="mt-2 inline-block text-sm font-semibold text-[var(--color-primary)]"
               >
                 bonjour@planoka.cm
               </a>
             </div>
             <nav aria-label={rt("footerLinksLabel")} className="flex flex-wrap gap-x-6 gap-y-3">
-              <a href="#decouvrir" className="text-sm text-[var(--color-text-secondary)]">
+              <a href="#decouvrir" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("navigation.discover")}
               </a>
-              <a href="#pour-les-pros" className="text-sm text-[var(--color-text-secondary)]">
+              <a href="#pour-les-pros" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("navigation.forPros")}
               </a>
-              <a href="#faq" className="text-sm text-[var(--color-text-secondary)]">
+              <a href="#faq" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("navigation.faq")}
               </a>
-              <Link href={`/${locale}/privacy`} className="text-sm text-[var(--color-text-secondary)]">
+              <Link href={`/${locale}/privacy`} className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("privacy")}
               </Link>
-              <Link href={`/${locale}/terms`} className="text-sm text-[var(--color-text-secondary)]">
+              <Link href={`/${locale}/terms`} className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("terms")}
               </Link>
             </nav>
           </div>
           <p className="mt-8 border-t border-[var(--color-border)] pt-5 text-xs text-[var(--color-text-tertiary)]">
-            © 2026 Planoka. {rt("copyright")}
+            © {new Date().getFullYear()} Planoka. {rt("copyright")}
           </p>
         </div>
       </footer>
-
-      <m.div
-        initial={false}
-        animate={{
-          y: reduceMotion || showStickyCta ? 0 : "110%",
-          opacity: showStickyCta ? 1 : 0,
-        }}
-        transition={{ duration: reduceMotion ? dur.micro : dur.base, ease: ease.standard }}
-        aria-hidden={!showStickyCta}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3"
-      >
-        <div className="mx-auto flex max-w-lg gap-2">
-          <Link
-            tabIndex={showStickyCta ? 0 : -1}
-            href={openAppHref}
-            className="pointer-events-auto inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[50%] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
-          >
-            {rt("openPlanoka")}
-            <ArrowUpRight className="h-4 w-4" />
-          </Link>
-          <a
-            tabIndex={showStickyCta ? 0 : -1}
-            href="#installer"
-            className="pointer-events-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-[50%] border border-[var(--color-border-strong)] px-4 text-sm font-semibold text-[var(--color-text-primary)]"
-          >
-            {rt("installShort")}
-            <ArrowDown className="h-4 w-4" />
-          </a>
-        </div>
-      </m.div>
     </div>
   );
 }
