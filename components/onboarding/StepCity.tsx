@@ -54,10 +54,10 @@ export function StepCity({ selected, onSelect }: StepCityProps) {
             onClick={() => onSelect(city)}
             aria-pressed={selected === city}
             className={cn(
-              "flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left sm:px-4 sm:py-3",
+              "flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors sm:px-4 sm:py-3",
               selected === city
-                ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
-                : "border-[var(--color-border)] bg-[var(--color-bg-card)] hover:border-[var(--color-primary)]",
+                ? "border-transparent bg-[var(--color-primary-light)]"
+                : "border-[var(--color-border)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-surface)]",
             )}
           >
             <div

@@ -34,7 +34,7 @@ import {
   MAX_VIDEO_SIZE,
   VALID_CAMEROON_CITIES_LIST,
 } from "@/lib/validations/plan";
-import { getApiErrorMessage } from "@/lib/api";
+import { executePlanSubmissionWithToast } from "@/lib/pending-plan-retry";
 import { cn } from "@/lib/utils";
 import { MAX_PLAN_MEDIA, MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
 import { reorderMediaItems } from "@/lib/media-builder";
@@ -474,41 +474,8 @@ export function AddPlanForm() {
       longitude: data.longitude ?? null,
     };
 
-    const toastId = toast.loading("Publication du plan… 0%", {
-      position: "top-center",
-    });
-
     router.push(`/${locale}/plans`);
-
-    void createPlan
-      .mutateAsync({
-        ...payload,
-        onProgress: (percent, stage) => {
-          toast.loading(
-            stage === "uploading"
-              ? `Envoi des médias… ${percent}%`
-              : "Finalisation du plan… 100%",
-            { id: toastId, position: "top-center" }
-          );
-        },
-      })
-      .then(() => {
-        toast.dismiss(toastId);
-        toast.success("Plan posté avec succès !", {
-          position: "top-center",
-          duration: 4500,
-        });
-      })
-      .catch((err) => {
-        toast.dismiss(toastId);
-        toast.error(
-          getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."),
-          {
-            position: "top-center",
-            duration: 5000,
-          }
-        );
-      });
+    executePlanSubmissionWithToast(payload, (p) => createPlan.mutateAsync(p));
   };
 
   const onError = () => {

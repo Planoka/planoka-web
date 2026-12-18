@@ -169,7 +169,7 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
       return parsed;
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || !Array.isArray(lastPage.items) || lastPage.items.length < limit) {
+      if (!lastPage || !Array.isArray(lastPage.items) || lastPage.items.length === 0) {
         return undefined;
       }
       if (allPages.length > 1) {

@@ -92,7 +92,7 @@ export function useRecommendedFeed(limit = FEED_PAGE_SIZE) {
       return extractPlansArray(res.data);
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (!Array.isArray(lastPage) || lastPage.length < limit) return undefined;
+      if (!Array.isArray(lastPage) || lastPage.length === 0) return undefined;
 
       if (allPages.length > 1) {
         const prevIds = new Set(allPages.slice(0, -1).flat().map((p) => p.id));

@@ -74,10 +74,10 @@ export function StepCategories({ selected, onSelect }: StepCategoriesProps) {
               onClick={() => toggle(cat.id)}
               aria-pressed={isSelected}
               className={cn(
-                "relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border p-3 text-center",
+                "relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-colors",
                 isSelected
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-text-primary)]"
-                  : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]",
+                  ? "border-transparent bg-[var(--color-primary-light)] text-[var(--color-text-primary)]"
+                  : "border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]",
               )}
             >
               <div
