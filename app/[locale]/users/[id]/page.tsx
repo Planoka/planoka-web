@@ -145,7 +145,7 @@ export default function PublicUserProfilePage() {
   const { isSignedIn } = useAuth();
   const { data: currentUser } = useCurrentUser();
   const { data: publicUser, isLoading, isError } = usePublicUser(userId);
-  const { data: creatorPlans = [] } = usePlans({
+  const { data: creatorPlans = [], isLoading: isLoadingCreatorPlans } = usePlans({
     userId,
     enabled: Boolean(userId),
   });
@@ -315,7 +315,7 @@ export default function PublicUserProfilePage() {
                 }
               }
             }}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] active:scale-95"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-surface)] active:scale-95"
             aria-label={t("shareProfile")}
           >
             <Share2 className="h-5 w-5 text-[var(--color-text-secondary)]" />
@@ -330,7 +330,16 @@ export default function PublicUserProfilePage() {
             </h2>
           </div>
 
-          {userPlans.length === 0 ? (
+          {isLoadingCreatorPlans && userPlans.length === 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="aspect-[4/5] animate-pulse rounded-2xl bg-[var(--color-border)]"
+                />
+              ))}
+            </div>
+          ) : userPlans.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] py-12 text-center">
               <Camera className="mb-3 h-10 w-10 text-[var(--color-text-tertiary)] opacity-40" />
               <p className="text-sm font-semibold text-[var(--color-text-secondary)]">

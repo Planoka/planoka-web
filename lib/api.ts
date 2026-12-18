@@ -212,6 +212,16 @@ export const uploadApi = {
     formData.append("timestamp", String(sig.timestamp));
     formData.append("signature", sig.signature);
     formData.append("folder", sig.folder);
+    const sigExtra = sig as UploadSignatureResponse & {
+      allowedFormats?: string;
+      context?: string;
+    };
+    if (sigExtra.allowedFormats) {
+      formData.append("allowed_formats", sigExtra.allowedFormats);
+    }
+    if (sigExtra.context) {
+      formData.append("context", sigExtra.context);
+    }
 
     const { data } = await axios.post<{
       secure_url: string;

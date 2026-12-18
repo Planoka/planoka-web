@@ -48,3 +48,8 @@ pdf_output.txt
 
 # clerk configuration (can include secrets)
 /.clerk/
+
+# API collections / exported docs (may contain tokens)
+Planoka webclient.yml
+*.bruno*
+*documentation*.html

@@ -29,12 +29,11 @@ export const addPlanSchema = z.object({
     .max(TITLE_MAX, "validation.titleMax"),
   description: z
     .string()
-    .min(1, "validation.descriptionRequired")
-    .min(DESCRIPTION_MIN, "validation.descriptionMin")
-    .max(DESCRIPTION_MAX, "validation.descriptionMax"),
-  categorie_id: z
-    .string()
-    .min(1, "validation.categoryRequired"),
+    .min(1, "validation.descriptionRequired"),
+  categorie_ids: z
+    .array(z.string())
+    .min(1, "validation.categoryRequired")
+    .max(10),
   ville: z
     .string()
     .trim()

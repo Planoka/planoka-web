@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { createElement, useState, useRef, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,7 +13,6 @@ import {
   MapPin,
   Crosshair,
   Loader2,
-  CheckCircle2,
   Camera,
   Image as ImageIcon,
   ChevronDown,
@@ -22,8 +21,6 @@ import {
   Clapperboard,
   Check,
   AlertCircle,
-  FileText,
-  Hash,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,12 +28,11 @@ import {
   addPlanSchema,
   type AddPlanFormData,
   TITLE_MAX,
-  DESCRIPTION_MAX,
-  DESCRIPTION_MIN,
   MAX_IMAGE_SIZE,
   MAX_VIDEO_SIZE,
   VALID_CAMEROON_CITIES_LIST,
 } from "@/lib/validations/plan";
+import { getApiErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { MAX_PLAN_MEDIA, MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
 import { reorderMediaItems } from "@/lib/media-builder";
@@ -49,14 +45,13 @@ const LocationPickerMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-60 w-full items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-tertiary)]">
+      <div className="flex h-64 w-full items-center justify-center rounded-2xl bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-tertiary)]">
         Chargement de la carte…
       </div>
     ),
   }
 );
 
-/* ─── Media Type ─── */
 type MediaPreview = {
   file: File;
   url: string;
@@ -66,69 +61,30 @@ type MediaPreview = {
   durationMs?: number;
 };
 
+type WizardStep = 1 | 2 | 3;
+
+const STEP_LABELS: Record<WizardStep, string> = {
+  1: "Médias",
+  2: "Détails",
+  3: "Localisation",
+};
+
 export function AddPlanForm() {
   const t = useTranslations("form");
   const locale = useLocale();
   const router = useRouter();
   const { data: categories = [] } = useCategories();
 
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [composerTab, setComposerTab] = useState<"media" | "text" | "location">("media");
-  const [showMapPicker, setShowMapPicker] = useState(true);
+  const [step, setStep] = useState<WizardStep>(1);
   const [categoryOpen, setCategoryOpen] = useState(false);
-  const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
-  const isMountedRef = useRef(true);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
+  const createPlan = useCreatePlan({ suppressToasts: true });
 
-  const handleSuccess = (data: { id: string }) => {
-    setCreatedPlanId(data.id);
-    setShowSuccessModal(true);
-    // Fire confetti en chargement paresseux
-    import("canvas-confetti")
-      .then(({ default: confetti }) => {
-        if (!isMountedRef.current) return;
-        const duration = 2600;
-        const end = Date.now() + duration;
-
-        const frame = () => {
-          if (!isMountedRef.current) return;
-          confetti({
-            particleCount: 5,
-            angle: 60,
-            spread: 55,
-            origin: { x: 0 },
-            colors: ["#E8610A", "#FFFFFF"],
-          });
-          confetti({
-            particleCount: 5,
-            angle: 120,
-            spread: 55,
-            origin: { x: 1 },
-            colors: ["#E8610A", "#FFFFFF"],
-          });
-
-          if (Date.now() < end && isMountedRef.current) {
-            requestAnimationFrame(frame);
-          }
-        };
-        frame();
-      })
-      .catch(() => {});
-  };
-
-  const createPlan = useCreatePlan({ onSuccess: handleSuccess });
-
-  /* ─── Form ─── */
   const {
     register,
     handleSubmit,
     setValue,
+    trigger,
     control,
     formState: { errors, isSubmitting },
   } = useForm<AddPlanFormData>({
@@ -136,7 +92,7 @@ export function AddPlanForm() {
     defaultValues: {
       titre: "",
       description: "",
-      categorie_id: "",
+      categorie_ids: [],
       ville: "",
       image_file: null,
       video_file: null,
@@ -147,11 +103,10 @@ export function AddPlanForm() {
   });
 
   const watchedTitre = useWatch({ control, name: "titre" });
-  const watchedDescription = useWatch({ control, name: "description" });
-  const watchedCategory = useWatch({ control, name: "categorie_id" });
+  const watchedCategories = useWatch({ control, name: "categorie_ids" });
   const watchedVille = useWatch({ control, name: "ville" });
 
-  /* ─── Media State (supports up to 10 ordered photos OR 1 video) ─── */
+  /* ─── Media State (up to 10 ordered photos OR 1 video) ─── */
   const [imagePreviews, setImagePreviews] = useState<MediaPreview[]>([]);
   const [videoPreview, setVideoPreview] = useState<MediaPreview | null>(null);
   const [mediaTab, setMediaTab] = useState<"image" | "video">("image");
@@ -174,7 +129,6 @@ export function AddPlanForm() {
     label: string;
   } | null>(null);
 
-  /* ─── Close city dropdown on outside click ─── */
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (cityRef.current && !cityRef.current.contains(e.target as Node)) {
@@ -185,12 +139,12 @@ export function AddPlanForm() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  /* ─── Filtered cities ─── */
   const filteredCities = VALID_CAMEROON_CITIES_LIST.filter((c) =>
     c.toLowerCase().includes(citySearch.toLowerCase())
   );
 
-  /* ─── Handle Media Upload ─── */
+  const hasMedia = imagePreviews.length > 0 || Boolean(videoPreview);
+
   const handleFileSelect = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
       const files = Array.from(e.target.files ?? []);
@@ -200,7 +154,7 @@ export function AddPlanForm() {
         const validImages: MediaPreview[] = [];
         for (const file of files) {
           if (file.size > MAX_IMAGE_SIZE) {
-            toast.error(t("imageTooLarge"));
+            toast.error(t("imageTooLarge"), { position: "top-center" });
             continue;
           }
           if (!file.type.startsWith("image/")) continue;
@@ -214,7 +168,7 @@ export function AddPlanForm() {
         }
         const merged = [...imagePreviews, ...validImages].slice(0, MAX_PLAN_MEDIA);
         if (imagePreviews.length + validImages.length > MAX_PLAN_MEDIA) {
-          toast.info(`Maximum ${MAX_PLAN_MEDIA} photos par plan.`);
+          toast.info(`Maximum ${MAX_PLAN_MEDIA} photos par plan.`, { position: "top-center" });
         }
         setImagePreviews(merged);
         setValue("image_file", merged[0]?.file ?? null);
@@ -228,12 +182,12 @@ export function AddPlanForm() {
         file.type.startsWith("video/") ||
         /\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(file.name);
       if (!isVideoMimeOrExt) {
-        toast.error("Format vidéo non supporté.");
+        toast.error("Format vidéo non supporté.", { position: "top-center" });
         e.target.value = "";
         return;
       }
       if (file.size > MAX_VIDEO_SIZE) {
-        toast.error(t("videoTooLarge"));
+        toast.error(t("videoTooLarge"), { position: "top-center" });
         e.target.value = "";
         return;
       }
@@ -255,7 +209,6 @@ export function AddPlanForm() {
       };
 
       const probeTimeout = setTimeout(() => {
-        // Ne pas bloquer l'interface si le codec mobile ne déclenche pas loadedmetadata rapidement
         applyVideoPreview();
       }, 3000);
 
@@ -269,7 +222,9 @@ export function AddPlanForm() {
             settled = true;
             setIsProbingVideo(false);
             URL.revokeObjectURL(objectUrl);
-            toast.error(`La vidéo doit durer au moins ${MIN_VIDEO_DURATION} secondes.`);
+            toast.error(`La vidéo doit durer au moins ${MIN_VIDEO_DURATION} secondes.`, {
+              position: "top-center",
+            });
           }
           return;
         }
@@ -278,7 +233,9 @@ export function AddPlanForm() {
             settled = true;
             setIsProbingVideo(false);
             URL.revokeObjectURL(objectUrl);
-            toast.error(`La vidéo ne doit pas dépasser ${MAX_VIDEO_DURATION / 60} minutes.`);
+            toast.error(`La vidéo ne doit pas dépasser ${MAX_VIDEO_DURATION / 60} minutes.`, {
+              position: "top-center",
+            });
           }
           return;
         }
@@ -318,7 +275,6 @@ export function AddPlanForm() {
     [imagePreviews, setValue]
   );
 
-  /* ─── Remove Media ─── */
   const removeMedia = useCallback(() => {
     imagePreviews.forEach((p) => URL.revokeObjectURL(p.url));
     if (videoPreview) URL.revokeObjectURL(videoPreview.url);
@@ -330,10 +286,11 @@ export function AddPlanForm() {
     if (videoInputRef.current) videoInputRef.current.value = "";
   }, [imagePreviews, setValue, videoPreview]);
 
-  /* ─── Get Location ─── */
   const getLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      toast.error("La géolocalisation n'est pas supportée par votre navigateur");
+      toast.error("La géolocalisation n'est pas supportée par votre navigateur", {
+        position: "top-center",
+      });
       return;
     }
 
@@ -351,29 +308,30 @@ export function AddPlanForm() {
         setValue("longitude", loc.longitude);
         setValue("accuracy", loc.accuracy);
         setLocationLoading(false);
-        toast.success("Position capturée !");
+        toast.success("Position capturée !", { position: "top-center" });
       },
       (err) => {
         setLocationLoading(false);
         switch (err.code) {
           case err.PERMISSION_DENIED:
-            toast.error("Localisation refusée. Vous pouvez publier sans position.");
+            toast.error("Localisation refusée. Vous pouvez publier sans position.", {
+              position: "top-center",
+            });
             break;
           case err.POSITION_UNAVAILABLE:
-            toast.error("Position indisponible");
+            toast.error("Position indisponible", { position: "top-center" });
             break;
           case err.TIMEOUT:
-            toast.error("Délai de localisation dépassé");
+            toast.error("Délai de localisation dépassé", { position: "top-center" });
             break;
           default:
-            toast.error("Erreur de localisation");
+            toast.error("Erreur de localisation", { position: "top-center" });
         }
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   }, [setValue]);
 
-  /* ─── Remove Location ─── */
   const removeLocation = useCallback(() => {
     setLocation(null);
     setValue("latitude", null);
@@ -381,44 +339,119 @@ export function AddPlanForm() {
     setValue("accuracy", null);
   }, [setValue]);
 
-  /* ─── Handle City Select ─── */
   const selectCity = useCallback(
     (city: string) => {
-      setValue("ville", city);
+      setValue("ville", city, { shouldValidate: true });
       setCitySearch(city);
       setCityOpen(false);
     },
     [setValue]
   );
 
-  /* ─── Handle Category Select ─── */
-  const selectCategory = useCallback(
+  const toggleCategory = useCallback(
     (catId: string) => {
-      setValue("categorie_id", catId);
+      const current = watchedCategories ?? [];
+      const exists = current.includes(catId);
+      const next = exists
+        ? current.filter((id) => id !== catId)
+        : current.length < 10
+          ? [...current, catId]
+          : current;
+      if (!exists && current.length >= 10) {
+        toast.info("Maximum 10 catégories par plan.", { position: "top-center" });
+        return;
+      }
+      setValue("categorie_ids", next, { shouldValidate: true });
     },
-    [setValue]
+    [setValue, watchedCategories]
   );
 
-  /* ─── Submit ─── */
-  const onSubmit = async (data: AddPlanFormData) => {
-    if (isProbingVideo) {
-      toast.info("Préparation de la vidéo en cours...");
+  const switchMediaTab = useCallback(
+    (nextTab: "image" | "video") => {
+      if (nextTab === mediaTab) return;
+      if (nextTab === "video" && imagePreviews.length > 0) {
+        imagePreviews.forEach((p) => URL.revokeObjectURL(p.url));
+        setImagePreviews([]);
+        setValue("image_file", null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      } else if (nextTab === "image" && videoPreview) {
+        URL.revokeObjectURL(videoPreview.url);
+        setVideoPreview(null);
+        setValue("video_file", null);
+        if (videoInputRef.current) videoInputRef.current.value = "";
+      }
+      setMediaTab(nextTab);
+    },
+    [imagePreviews, mediaTab, setValue, videoPreview]
+  );
+
+  const handleNextStep = async () => {
+    if (step === 1) {
+      if (isProbingVideo) {
+        toast.info("Préparation de la vidéo en cours...", { position: "top-center" });
+        return;
+      }
+      if (!hasMedia) {
+        toast.error(
+          locale === "en"
+            ? "Please add at least one photo or video."
+            : "Ajoutez au moins une photo ou une vidéo pour continuer.",
+          { position: "top-center" }
+        );
+        return;
+      }
+      setStep(2);
       return;
     }
-    if (imagePreviews.length === 0 && !data.video_file) {
+
+    if (step === 2) {
+      const ok = await trigger(["titre", "description", "categorie_ids", "ville"]);
+      if (!ok) {
+        toast.error(t("formError") || "Veuillez remplir tous les champs obligatoires.", {
+          position: "top-center",
+        });
+        return;
+      }
+      setStep(3);
+    }
+  };
+
+  const handlePrevStep = () => {
+    if (step === 2) setStep(1);
+    else if (step === 3) setStep(2);
+  };
+
+  const handleCloseForm = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(`/${locale}/plans`);
+    }
+  };
+
+  const onSubmit = async (data: AddPlanFormData) => {
+    if (isProbingVideo) {
+      toast.info("Préparation de la vidéo en cours...", { position: "top-center" });
+      return;
+    }
+    if (!hasMedia) {
+      setStep(1);
       toast.error(
         locale === "en"
           ? "Please add at least one photo or video."
-          : "Ajoutez au moins une photo ou une vidéo pour publier un plan."
+          : "Ajoutez au moins une photo ou une vidéo pour publier un plan.",
+        { position: "top-center" }
       );
       return;
     }
-    createPlan.mutate({
+
+    const isReelEligible = Boolean(videoPreview) || imagePreviews.length >= 2;
+    const payload = {
       titre: data.titre.trim(),
       description: data.description.trim(),
       ville: data.ville.trim(),
-      categoryIds: [data.categorie_id],
-      showInReels,
+      categoryIds: data.categorie_ids,
+      showInReels: isReelEligible ? showInReels : false,
       imageFiles: imagePreviews.map((p) => p.file),
       videoFile: data.video_file,
       videoMeta: videoPreview
@@ -430,47 +463,60 @@ export function AddPlanForm() {
         : null,
       latitude: data.latitude ?? null,
       longitude: data.longitude ?? null,
+    };
+
+    const toastId = toast.loading("Publication du plan en cours...", {
+      position: "top-center",
     });
+
+    router.push(`/${locale}/plans`);
+
+    void createPlan
+      .mutateAsync(payload)
+      .then(() => {
+        toast.success("Votre plan a bien été publié ! Il sera visible après validation.", {
+          id: toastId,
+          position: "top-center",
+          duration: 4500,
+        });
+      })
+      .catch((err) => {
+        toast.error(
+          getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."),
+          {
+            id: toastId,
+            position: "top-center",
+            duration: 5000,
+          }
+        );
+      });
   };
 
-  const onError = (err: Record<string, unknown>) => {
-    void err;
-    toast.error(t("formError") || "Veuillez remplir tous les champs obligatoires.");
-    const firstKey = Object.keys(err)[0];
-    if (firstKey && typeof document !== "undefined") {
-      const target =
-        document.querySelector(`[data-field-name="${firstKey}"]`) ||
-        document.querySelector(`[name="${firstKey}"]`);
-      target?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  };
-
-  const handleCloseForm = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push(`/${locale}/plans`);
-    }
+  const onError = () => {
+    toast.error(t("formError") || "Veuillez vérifier les champs obligatoires.", {
+      position: "top-center",
+    });
+    setStep(2);
   };
 
   const pillTabClass = (active: boolean) =>
     cn(
-      "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all",
+      "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
       active
-        ? "bg-[var(--color-primary)] text-white shadow-sm"
+        ? "bg-[var(--color-primary)] text-white"
         : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-border)]/60"
     );
 
   return (
-    <>
-      <div className="min-h-screen bg-[var(--color-bg-page)] px-3 py-4 pb-24 sm:px-6 sm:py-8">
-        <form
-          onSubmit={handleSubmit(onSubmit, onError)}
-          className="mx-auto w-full max-w-3xl space-y-4"
-        >
-          {/* ═══ HEADER ÉPURÉ AVEC ACTIONS EN HAUT ═══ */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
-            <div className="flex items-center gap-2.5">
+    <div className="min-h-screen bg-[var(--color-bg-page)] px-4 py-4 pb-24 sm:px-6 sm:py-8">
+      <form
+        onSubmit={handleSubmit(onSubmit, onError)}
+        className="mx-auto flex w-full max-w-2xl flex-col"
+      >
+        {/* ═══ HEADER ÉPURÉ AVEC NAVIGATION & ACTION ═══ */}
+        <div className="flex items-center justify-between gap-3 pb-4">
+          <div className="flex items-center gap-2.5">
+            {step === 1 ? (
               <button
                 type="button"
                 onClick={handleCloseForm}
@@ -479,25 +525,41 @@ export function AddPlanForm() {
               >
                 <X className="h-5 w-5" />
               </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePrevStep}
+                aria-label="Étape précédente"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)]"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            )}
+            <div>
               <h1 className="text-lg font-bold text-[var(--color-text-primary)] sm:text-xl">
-                {t("newPlan") || "Créer un plan"}
+                {STEP_LABELS[step]}
               </h1>
             </div>
-            <div className="flex items-center gap-2">
+          </div>
+
+          <div className="flex items-center gap-2">
+            {step < 3 ? (
               <Button
                 type="button"
-                variant="ghost"
                 size="sm"
-                onClick={handleCloseForm}
-                className="rounded-full"
+                disabled={step === 1 && (!hasMedia || isProbingVideo)}
+                onClick={handleNextStep}
+                className="rounded-full bg-[var(--color-primary)] px-5 font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-45"
               >
-                Annuler
+                Suivant
+                <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
+            ) : (
               <Button
                 type="submit"
                 size="sm"
                 disabled={isSubmitting || createPlan.isPending}
-                className="rounded-full bg-[var(--color-primary)] px-5 font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                className="rounded-full bg-[var(--color-primary)] px-6 font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
               >
                 {isSubmitting || createPlan.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -505,108 +567,368 @@ export function AddPlanForm() {
                   t("submit") || "Publier"
                 )}
               </Button>
-            </div>
-          </div>
-
-          {/* ═══ REDDIT-STYLE COMMUNITY / CATEGORY DROPDOWN PILL ═══ */}
-          <div data-field-name="categorie_id" className="relative flex flex-wrap items-center justify-between gap-3">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setCategoryOpen((o) => !o)}
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-4 text-sm font-semibold text-[var(--color-text-primary)] shadow-xs transition-colors hover:bg-[var(--color-bg-surface)]"
-              >
-                {(() => {
-                  const selectedCat = categories.find((c) => c.id === watchedCategory);
-                  if (selectedCat) {
-                    const CatIcon = getCategoryIcon(selectedCat.slug);
-                    return (
-                      <>
-                        <CatIcon className="h-4 w-4 text-[var(--color-primary)]" />
-                        <span>#{getCategoryLabel(selectedCat, locale)}</span>
-                      </>
-                    );
-                  }
-                  return <span>Sélectionner une catégorie</span>;
-                })()}
-                <ChevronDown className="h-4 w-4 text-[var(--color-text-tertiary)]" />
-              </button>
-
-              {categoryOpen && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setCategoryOpen(false)} />
-                  <div className="absolute left-0 top-12 z-40 max-h-72 w-64 overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-xl">
-                    {categories.map((cat) => {
-                      const isActive = watchedCategory === cat.id;
-                      const Icon = getCategoryIcon(cat.slug);
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => {
-                            selectCategory(cat.id);
-                            setCategoryOpen(false);
-                          }}
-                          className={cn(
-                            "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors",
-                            isActive
-                              ? "bg-[var(--color-primary-light)] text-[var(--color-primary)]"
-                              : "text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                          )}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">#{getCategoryLabel(cat, locale)}</span>
-                          {isActive && <Check className="ml-auto h-4 w-4" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {errors.categorie_id && (
-              <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
-                <AlertCircle className="h-3 w-3" />
-                {t(errors.categorie_id.message as string) || errors.categorie_id.message}
-              </p>
             )}
           </div>
+        </div>
 
-          {/* ═══ CONTENU ÉPURÉ POSÉ DIRECTEMENT SUR LA PAGE (SANS BLOC NI BORDURES) ═══ */}
-          <div className="space-y-6">
-            {/* ═══ BARRE DE PROGRESSION UPLOAD ═══ */}
-            {createPlan.isPending && (
-              <div className="rounded-xl bg-[var(--color-primary-light)]/60 px-4 py-2.5">
-                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[var(--color-primary)]">
-                  <span>
-                    {createPlan.uploadStage === "uploading"
-                      ? "Envoi du média vers le serveur..."
-                      : "Publication du plan..."}
-                  </span>
-                  <span>
-                    {createPlan.uploadStage === "uploading" ? `${createPlan.uploadProgress}%` : "100%"}
+        {/* ═══ CONTENU DES ÉTAPES ═══ */}
+        <AnimatePresence mode="wait">
+          {step === 1 && (
+            <motion.div
+              key="step-1"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => switchMediaTab("image")}
+                    className={pillTabClass(mediaTab === "image")}
+                  >
+                    <ImageIcon className="h-4 w-4" />
+                    {t("photos") || "Photos"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMediaTab("video")}
+                    className={pillTabClass(mediaTab === "video")}
+                  >
+                    <Video className="h-4 w-4" />
+                    {t("videos") || "Vidéo"}
+                  </button>
+                </div>
+                <span className="text-xs text-[var(--color-text-tertiary)]">
+                  {mediaTab === "image" ? `Jusqu'à ${MAX_PLAN_MEDIA} photos` : "Max 100 Mo"}
+                </span>
+              </div>
+
+              {mediaTab === "video" && isProbingVideo ? (
+                <div className="flex h-80 flex-col items-center justify-center gap-3 rounded-2xl bg-[var(--color-bg-surface)]">
+                  <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
+                  <span className="text-sm font-medium text-[var(--color-text-secondary)]">
+                    Analyse de la vidéo...
                   </span>
                 </div>
-                {createPlan.videoProcessingStatus === "PROCESSING" && (
-                  <p className="mb-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
-                    Traitement vidéo en cours (PROCESSING) — elle apparaîtra dans les Reels une fois prête.
-                  </p>
-                )}
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
-                  <div
-                    className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-200"
-                    style={{
-                      width: `${
-                        createPlan.uploadStage === "creating" ? 100 : createPlan.uploadProgress
-                      }%`,
-                    }}
+              ) : mediaTab === "video" && videoPreview ? (
+                <div className="relative flex max-h-[520px] min-h-[280px] w-full items-center justify-center overflow-hidden rounded-2xl bg-black">
+                  <video
+                    src={videoPreview.url}
+                    className="max-h-[520px] w-full object-contain"
+                    muted
+                    loop
+                    autoPlay
+                    playsInline
+                    controls
                   />
+                  <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+                    <Video className="h-3 w-3" />
+                    {(videoPreview.file.size / (1024 * 1024)).toFixed(1)} Mo
+                    {videoPreview.durationMs
+                      ? ` · ${Math.round(videoPreview.durationMs / 1000)}s`
+                      : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeMedia}
+                    aria-label="Supprimer la vidéo"
+                    className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black/90"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : mediaTab === "image" && imagePreviews.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="relative flex max-h-[460px] min-h-[260px] w-full items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-bg-surface)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imagePreviews[0].url}
+                      alt="Aperçu"
+                      className="max-h-[460px] w-full object-contain"
+                    />
+                    <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-xs font-medium text-white">
+                      <Camera className="h-3 w-3" />
+                      {imagePreviews.length} photo{imagePreviews.length > 1 ? "s" : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={removeMedia}
+                      aria-label="Tout retirer"
+                      className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-black/85"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {imagePreviews.map((img, idx) => (
+                      <div
+                        key={img.url}
+                        className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={img.url} alt="" className="h-full w-full object-cover" />
+                        <span className="absolute top-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeImageAt(idx)}
+                          className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white"
+                          aria-label="Retirer la photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                        {imagePreviews.length > 1 && (
+                          <div className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveImage(idx, idx - 1)}
+                              aria-label="Déplacer à gauche"
+                              className="flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
+                            >
+                              <ChevronLeft className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === imagePreviews.length - 1}
+                              onClick={() => moveImage(idx, idx + 1)}
+                              aria-label="Déplacer à droite"
+                              className="flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
+                            >
+                              <ChevronRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {imagePreviews.length < MAX_PLAN_MEDIA && (
+                      <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]">
+                        <Camera className="h-4 w-4 text-[var(--color-primary)]" />
+                        <span className="mt-0.5 text-[10px]">
+                          +{imagePreviews.length}/{MAX_PLAN_MEDIA}
+                        </span>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => handleFileSelect(e, "image")}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <label className="flex h-[58vh] min-h-[320px] max-h-[520px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] transition-colors hover:border-[var(--color-primary)]">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-bg-card)]">
+                    {mediaTab === "video" ? (
+                      <Video className="h-6 w-6 text-[var(--color-primary)]" />
+                    ) : (
+                      <Camera className="h-6 w-6 text-[var(--color-primary)]" />
+                    )}
+                  </div>
+                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    {mediaTab === "video"
+                      ? t("videoLabel") || "Choisir une vidéo (max 100 Mo)"
+                      : `Choisir des photos (1 à ${MAX_PLAN_MEDIA})`}
+                  </span>
+                  <span className="text-xs text-[var(--color-text-tertiary)]">
+                    Appuyez pour parcourir votre galerie
+                  </span>
+                  <input
+                    ref={mediaTab === "video" ? videoInputRef : fileInputRef}
+                    type="file"
+                    accept={mediaTab === "video" ? "video/*,.mp4,.mov,.webm,.m4v" : "image/*"}
+                    multiple={mediaTab === "image"}
+                    className="hidden"
+                    onChange={(e) => handleFileSelect(e, mediaTab)}
+                  />
+                </label>
+              )}
+            </motion.div>
+          )}
+
+          {step === 2 && (
+            <motion.div
+              key="step-2"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-6"
+            >
+              {/* ── Catégories (multi-sélection) & Ville en pills épurées ── */}
+              <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative" data-field-name="categorie_ids">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryOpen((o) => !o)}
+                    className={cn(
+                      "inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-bg-surface)] px-4 text-sm font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-border)]/50",
+                      errors.categorie_ids && "ring-1 ring-[var(--color-danger)]"
+                    )}
+                  >
+                    {(() => {
+                      const selectedList = categories.filter((c) =>
+                        (watchedCategories ?? []).includes(c.id)
+                      );
+                      if (selectedList.length > 0) {
+                        const first = selectedList[0];
+                        return (
+                          <>
+                            {createElement(getCategoryIcon(first.slug), {
+                              className: "h-4 w-4 text-[var(--color-primary)]",
+                            })}
+                            <span>
+                              #{getCategoryLabel(first, locale)}
+                              {selectedList.length > 1 ? ` +${selectedList.length - 1}` : ""}
+                            </span>
+                          </>
+                        );
+                      }
+                      return <span>Catégories*</span>;
+                    })()}
+                    <ChevronDown className="h-4 w-4 text-[var(--color-text-tertiary)]" />
+                  </button>
+
+                  {categoryOpen && (
+                    <>
+                      <div className="fixed inset-0 z-30" onClick={() => setCategoryOpen(false)} />
+                      <div className="absolute left-0 top-12 z-40 max-h-72 w-64 overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-xl">
+                        {categories.map((cat) => {
+                          const isActive = (watchedCategories ?? []).includes(cat.id);
+                          const Icon = getCategoryIcon(cat.slug);
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => toggleCategory(cat.id)}
+                              className={cn(
+                                "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors",
+                                isActive
+                                  ? "bg-[var(--color-primary-light)] font-semibold text-[var(--color-primary)]"
+                                  : "text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                              )}
+                            >
+                              <Icon className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
+                              <span className="flex-1 truncate">
+                                #{getCategoryLabel(cat, locale)}
+                              </span>
+                              {isActive && <Check className="h-4 w-4 text-[var(--color-primary)]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="relative" ref={cityRef} data-field-name="ville">
+                  <button
+                    type="button"
+                    onClick={() => setCityOpen(!cityOpen)}
+                    className={cn(
+                      "inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-bg-surface)] px-4 text-sm font-semibold transition-colors hover:bg-[var(--color-border)]/50",
+                      errors.ville
+                        ? "text-[var(--color-danger)] ring-1 ring-[var(--color-danger)]"
+                        : "text-[var(--color-text-primary)]"
+                    )}
+                  >
+                    <MapPin className="h-4 w-4 text-[var(--color-primary)]" />
+                    <span>{watchedVille || t("cityPlaceholder") || "Ville*"}</span>
+                    <ChevronDown
+                      className={cn("h-3.5 w-3.5 transition-transform", cityOpen && "rotate-180")}
+                    />
+                  </button>
+
+                  {cityOpen && (
+                    <div className="absolute top-12 left-0 z-50 w-64 max-w-[90vw] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-xl">
+                      <div className="p-2">
+                        <input
+                          value={citySearch}
+                          onChange={(e) => setCitySearch(e.target.value)}
+                          placeholder={t("citySearch") || "Rechercher une ville"}
+                          className="mb-1 h-9 w-full rounded-xl bg-[var(--color-bg-surface)] px-3 text-sm outline-none"
+                        />
+                      </div>
+                      <div className="max-h-48 overflow-y-auto">
+                        {filteredCities.map((city) => (
+                          <button
+                            key={city}
+                            type="button"
+                            onClick={() => selectCity(city)}
+                            className={cn(
+                              "flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-[var(--color-bg-surface)]",
+                              watchedVille === city
+                                ? "font-semibold text-[var(--color-primary)]"
+                                : "text-[var(--color-text-secondary)]"
+                            )}
+                          >
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <span>{city}</span>
+                            {watchedVille === city && (
+                              <Check className="ml-auto h-4 w-4 text-[var(--color-primary)]" />
+                            )}
+                          </button>
+                        ))}
+                        {filteredCities.length === 0 && citySearch.trim().length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => selectCity(citySearch.trim())}
+                            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-bg-surface)]"
+                          >
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <span>Utiliser « {citySearch.trim()} »</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
+              {(watchedCategories ?? []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {categories
+                    .filter((c) => (watchedCategories ?? []).includes(c.id))
+                    .map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => toggleCategory(cat.id)}
+                        className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-light)] px-3 py-1 text-xs font-semibold text-[var(--color-primary)] transition-colors hover:opacity-80"
+                      >
+                        <span>#{getCategoryLabel(cat, locale)}</span>
+                        <X className="h-3 w-3" />
+                      </button>
+                    ))}
+                </div>
+              )}
+              </div>
 
-            <div className="space-y-6">
+              {(errors.categorie_ids || errors.ville) && (
+                <div className="space-y-1">
+                  {errors.categorie_ids && (
+                    <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                      <AlertCircle className="h-3 w-3" />
+                      {t(errors.categorie_ids.message as string) || errors.categorie_ids.message}
+                    </p>
+                  )}
+                  {errors.ville && (
+                    <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                      <AlertCircle className="h-3 w-3" />
+                      {t(errors.ville.message as string) || errors.ville.message}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* ── Titre immersif sans bordure ── */}
               <div>
                 <div className="flex items-baseline gap-3 border-b border-[var(--color-border)]/70 pb-2">
@@ -628,356 +950,78 @@ export function AddPlanForm() {
                 )}
               </div>
 
-              {/* ── Description immersive sans bordure ── */}
+              {/* ── Description immersive sans limite de caractères ── */}
               <div>
                 <textarea
                   {...register("description")}
                   placeholder={
                     t("descriptionPlaceholder") || "Racontez-nous en plus sur ce plan..."
                   }
-                  rows={3}
-                  maxLength={DESCRIPTION_MAX}
+                  rows={7}
                   className="w-full resize-none border-none bg-transparent text-base leading-relaxed text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]/70"
                 />
-                <div className="mt-1 flex items-center justify-between">
-                  {errors.description ? (
-                    <p className="flex items-center gap-1 text-xs text-[var(--color-danger)]">
-                      <AlertCircle className="h-3 w-3" />
-                      {t(errors.description.message as string) || errors.description.message}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-[var(--color-text-tertiary)]">
-                      {watchedDescription.length < DESCRIPTION_MIN
-                        ? t("charsRemaining", { count: DESCRIPTION_MIN - watchedDescription.length })
-                        : " "}
-                    </p>
-                  )}
-                  <span className="text-[11px] tabular-nums text-[var(--color-text-tertiary)]">
-                    {watchedDescription.length}/{DESCRIPTION_MAX}
-                  </span>
-                </div>
-              </div>
-
-              {/* ── Média obligatoire (Photos ou Vidéo) ── */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setMediaTab("image")}
-                      className={pillTabClass(mediaTab === "image")}
-                    >
-                      <ImageIcon className="h-4 w-4" />
-                      {t("photos") || "Photos"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMediaTab("video")}
-                      className={pillTabClass(mediaTab === "video")}
-                    >
-                      <Video className="h-4 w-4" />
-                      {t("videos") || "Vidéos"}
-                    </button>
-                  </div>
-                  <span className="text-xs text-[var(--color-text-tertiary)]">Média requis*</span>
-                </div>
-              {mediaTab === "video" && isProbingVideo ? (
-                <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)]">
-                  <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
-                  <span className="text-sm font-medium text-[var(--color-text-secondary)]">
-                    Analyse de la vidéo...
-                  </span>
-                </div>
-              ) : mediaTab === "video" && videoPreview ? (
-                <div className="relative flex max-h-[480px] min-h-[220px] w-full items-center justify-center overflow-hidden rounded-2xl bg-black">
-                  <video
-                    src={videoPreview.url}
-                    className="max-h-[480px] w-full object-contain"
-                    muted
-                    loop
-                    autoPlay
-                    playsInline
-                    controls
-                  />
-                  <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                    <Video className="h-3 w-3" />
-                    {(videoPreview.file.size / (1024 * 1024)).toFixed(1)} Mo
-                    {videoPreview.durationMs
-                      ? ` · ${Math.round(videoPreview.durationMs / 1000)}s`
-                      : ""}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={removeMedia}
-                    className="absolute top-3 right-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm transition-all hover:bg-black/90"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : mediaTab === "image" && imagePreviews.length > 0 ? (
-                <div className="space-y-3">
-                  <div className="relative flex max-h-[420px] min-h-[220px] w-full items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-bg-surface)]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imagePreviews[0].url}
-                      alt="Aperçu"
-                      className="max-h-[420px] w-full object-contain"
-                    />
-                    <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                      <Camera className="h-3 w-3" />
-                      {imagePreviews.length} photo{imagePreviews.length > 1 ? "s" : ""}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={removeMedia}
-                      className="absolute top-3 right-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-all hover:bg-black/80"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  {/* Miniatures ordonnées + réordonnancement + ajout (max 10) */}
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                    {imagePreviews.map((img, idx) => (
-                      <div
-                        key={img.url}
-                        className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)]"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={img.url} alt="" className="h-full w-full object-cover" />
-                        <span className="absolute top-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          {idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeImageAt(idx)}
-                          className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
-                          aria-label="Retirer la photo"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                        {imagePreviews.length > 1 && (
-                          <div className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => moveImage(idx, idx - 1)}
-                              aria-label="Déplacer à gauche"
-                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
-                            >
-                              <ChevronLeft className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === imagePreviews.length - 1}
-                              onClick={() => moveImage(idx, idx + 1)}
-                              aria-label="Déplacer à droite"
-                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white disabled:opacity-30"
-                            >
-                              <ChevronRight className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    {imagePreviews.length < MAX_PLAN_MEDIA && (
-                      <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]">
-                        <Camera className="h-4 w-4 text-[var(--color-primary)]" />
-                        <span className="mt-0.5 text-[10px]">
-                          +{imagePreviews.length}/{MAX_PLAN_MEDIA}
-                        </span>
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className="hidden"
-                          onChange={(e) => handleFileSelect(e, "image")}
-                        />
-                      </label>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <label className="flex h-72 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] transition-all hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-light)]/50">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-bg-card)]">
-                    {mediaTab === "video" ? (
-                      <Video className="h-6 w-6 text-[var(--color-primary)]" />
-                    ) : (
-                      <Camera className="h-6 w-6 text-[var(--color-primary)]" />
-                    )}
-                  </div>
-                  <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                    {mediaTab === "video"
-                      ? t("videoLabel") || "Vidéo (max 100 Mo)"
-                      : `Photos (1 à ${MAX_PLAN_MEDIA})`}
-                  </span>
-                  <input
-                    ref={mediaTab === "video" ? videoInputRef : fileInputRef}
-                    type="file"
-                    accept={mediaTab === "video" ? "video/*,.mp4,.mov,.webm,.m4v" : "image/*"}
-                    multiple={mediaTab === "image"}
-                    className="hidden"
-                    onChange={(e) => handleFileSelect(e, mediaTab)}
-                  />
-                </label>
-              )}
-              </div>
-
-            {/* ── Panneau bas : ville, carte interactive, Reels ── */}
-            <div className="space-y-5 pt-2">
-              {/* Ville (pill) */}
-              <div className="relative" ref={cityRef} data-field-name="ville">
-                <button
-                  type="button"
-                  onClick={() => setCityOpen(!cityOpen)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-full border bg-[var(--color-bg-card)] px-4 py-2.5 text-sm font-medium transition-all",
-                    errors.ville
-                      ? "border-[var(--color-danger)] text-[var(--color-danger)]"
-                      : "border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]"
-                  )}
-                >
-                  <MapPin className="h-4 w-4 text-[var(--color-primary)]" />
-                  {watchedVille || t("cityPlaceholder") || "Lieu / Ville"}
-                  <ChevronDown
-                    className={cn("h-3.5 w-3.5 transition-transform", cityOpen && "rotate-180")}
-                  />
-                </button>
-
-                <AnimatePresence>
-                  {cityOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute top-full left-0 z-50 mt-1 w-64 max-w-[90vw] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] shadow-lg"
-                    >
-                      <div className="p-2">
-                        <input
-                          value={citySearch}
-                          onChange={(e) => setCitySearch(e.target.value)}
-                          placeholder={t("citySearch") || "Rechercher une ville"}
-                          className="mb-1 h-9 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 text-sm outline-none focus:border-[var(--color-border-strong)]"
-                        />
-                      </div>
-                      <div className="max-h-48 overflow-y-auto">
-                        {filteredCities.map((city) => (
-                          <button
-                            key={city}
-                            type="button"
-                            onClick={() => selectCity(city)}
-                            className={cn(
-                              "flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-[var(--color-primary-light)]",
-                              watchedVille === city
-                                ? "font-medium text-[var(--color-primary)]"
-                                : "text-[var(--color-text-secondary)]"
-                            )}
-                          >
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            <span>{city}</span>
-                            {watchedVille === city && (
-                              <Check className="ml-auto h-4 w-4 text-[var(--color-primary)]" />
-                            )}
-                          </button>
-                        ))}
-                        {filteredCities.length === 0 && citySearch.trim().length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => selectCity(citySearch.trim())}
-                            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]"
-                          >
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            <span>Utiliser « {citySearch.trim()} »</span>
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                {errors.ville && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs text-[var(--color-danger)]">
+                {errors.description && (
+                  <p className="mt-1 flex items-center gap-1 text-xs text-[var(--color-danger)]">
                     <AlertCircle className="h-3 w-3" />
-                    {t(errors.ville.message as string) || errors.ville.message}
+                    {t(errors.description.message as string) || errors.description.message}
                   </p>
                 )}
               </div>
+            </motion.div>
+          )}
 
-              {/* Option Afficher dans les Reels */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-                    <Clapperboard className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">
-                      Afficher dans les Reels
-                    </p>
-                    <p className="text-xs text-[var(--color-text-tertiary)]">
-                      {mediaTab === "video"
-                        ? "La vidéo sera éligible aux Reels une fois prête."
-                        : "Visible dans le flux Reels si vos médias le permettent."}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={showInReels}
-                  onClick={() => setShowInReels((v) => !v)}
-                  className={cn(
-                    "relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors",
-                    showInReels ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-strong)]"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
-                      showInReels ? "translate-x-6" : "translate-x-1"
-                    )}
-                  />
-                </button>
-              </div>
-
-              {/* Position sur la carte (glisser avec le doigt) ou GPS */}
+          {step === 3 && (
+            <motion.div
+              key="step-3"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-6"
+            >
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-[var(--color-text-tertiary)]">
-                    {(t("location") || "Position exacte").toUpperCase()}
-                    <span className="font-normal normal-case text-[var(--color-text-tertiary)]">
-                      ({t("optional") || "optionnel"})
-                    </span>
-                  </p>
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      {t("location") || "Géolocaliser l'endroit"}
+                    </p>
+                    <p className="text-xs text-[var(--color-text-tertiary)]">
+                      Touchez la carte ou utilisez votre GPS pour situer le plan (optionnel)
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setShowMapPicker((v) => !v)}
-                    className="text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                    onClick={getLocation}
+                    disabled={locationLoading}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-border)]/50 disabled:opacity-50"
                   >
-                    {showMapPicker ? "Masquer la carte" : "Placer sur la carte"}
+                    {locationLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-primary)]" />
+                    ) : (
+                      <Crosshair className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    )}
+                    Ma position GPS
                   </button>
                 </div>
 
-                {showMapPicker && (
-                  <LocationPickerMap
-                    value={location}
-                    city={watchedVille}
-                    onChange={(coords) => {
-                      setLocation({
-                        ...coords,
-                        accuracy: 0,
-                        label: "Position choisie sur la carte",
-                      });
-                      setValue("latitude", coords.latitude);
-                      setValue("longitude", coords.longitude);
-                    }}
-                    onUseGps={getLocation}
-                    gpsLoading={locationLoading}
-                  />
-                )}
+                <LocationPickerMap
+                  value={location}
+                  city={watchedVille}
+                  onChange={(coords) => {
+                    setLocation({
+                      ...coords,
+                      accuracy: 0,
+                      label: "Position choisie sur la carte",
+                    });
+                    setValue("latitude", coords.latitude);
+                    setValue("longitude", coords.longitude);
+                  }}
+                  onUseGps={getLocation}
+                  gpsLoading={locationLoading}
+                />
 
-                {location ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-3">
+                {location && (
+                  <div className="flex items-center gap-3 rounded-2xl bg-[var(--color-bg-surface)] p-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-success)]/10">
                       <MapPin className="h-4 w-4 text-[var(--color-success)]" />
                     </div>
@@ -998,70 +1042,51 @@ export function AddPlanForm() {
                       <X className="h-4 w-4" />
                     </button>
                   </div>
-                ) : (
-                  !showMapPicker && (
-                    <button
-                      type="button"
-                      onClick={getLocation}
-                      disabled={locationLoading}
-                      className={cn(
-                        "flex items-center gap-2 rounded-full border border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition-all",
-                        locationLoading ? "opacity-60" : "hover:border-[var(--color-border-strong)]"
-                      )}
-                    >
-                      {locationLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
-                      ) : (
-                        <Crosshair className="h-4 w-4 text-[var(--color-primary)]" />
-                      )}
-                      {t("locationCapture") || "Capturer ma position"}
-                    </button>
-                  )
                 )}
               </div>
-              </div>
-            </div>
-          </div>
-        </form>
-      </div>
 
-      {/* ═══ SUCCESS MODAL ═══ */}
-      <AnimatePresence>
-        {showSuccessModal && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="fixed inset-0 z-[3000] bg-black/60 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="fixed top-1/2 left-1/2 z-[3001] flex w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-3xl bg-[var(--color-bg-card)] p-8 text-center shadow-2xl"
-            >
-              <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[var(--color-primary)]/10">
-                <CheckCircle2 className="h-10 w-10 text-[var(--color-primary)]" />
-              </div>
-              <h2 className="mb-2 text-2xl font-bold text-[var(--color-text-primary)]">
-                🎉 Plan soumis !
-              </h2>
-              <p className="mb-8 text-[var(--color-text-secondary)]">
-                Votre bon plan a bien été envoyé et sera visible par la communauté dès validation.
-              </p>
-              <Button
-                className="w-full rounded-full bg-[var(--color-primary)] py-6 text-base font-bold text-white hover:brightness-110"
-                onClick={() => {
-                  router.replace(`/${locale}/plans/${createdPlanId}`);
-                  router.refresh();
-                }}
-              >
-                Super !
-              </Button>
+              {/* Option Afficher dans les Reels (uniquement si vidéo ou >= 2 photos) */}
+              {(Boolean(videoPreview) || imagePreviews.length >= 2) && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--color-bg-surface)] px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-bg-card)] text-[var(--color-primary)]">
+                      <Clapperboard className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                        Afficher dans les Reels
+                      </p>
+                      <p className="text-xs text-[var(--color-text-tertiary)]">
+                        {videoPreview
+                          ? "La vidéo sera éligible aux Reels une fois prête."
+                          : "Carrousel multi-photos éligible aux Reels."}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showInReels}
+                    onClick={() => setShowInReels((v) => !v)}
+                    className={cn(
+                      "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+                      showInReels ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-strong)]"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                        showInReels ? "translate-x-6" : "translate-x-1"
+                      )}
+                    />
+                  </button>
+                </div>
+              )}
             </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </>
+          )}
+        </AnimatePresence>
+      </form>
+    </div>
   );
 }
 

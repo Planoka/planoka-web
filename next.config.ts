@@ -18,6 +18,7 @@ const apiServerUrl = (
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  productionBrowserSourceMaps: false,
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
@@ -28,14 +29,6 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "img.clerk.com",
-      },
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "https",
-        hostname: "i.pravatar.cc",
       },
       {
         protocol: "https",
@@ -111,7 +104,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "X-Frame-Options",
-            value: "SAMEORIGIN",
+            value: "DENY",
           },
           {
             key: "Referrer-Policy",
@@ -137,7 +130,7 @@ const nextConfig: NextConfig = {
               `connect-src 'self' ${apiServerUrl} https://api.cloudinary.com https://res.cloudinary.com https://*.clerk.accounts.dev https://*.clerk.com https://*.tile.openstreetmap.org${process.env.NODE_ENV === "development" ? " http://localhost:* ws://localhost:*" : ""}`,
               "worker-src 'self' blob:",
               "frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
-              "frame-ancestors 'self'",
+              "frame-ancestors 'none'",
               "object-src 'none'",
               "base-uri 'self'",
             ].join("; "),

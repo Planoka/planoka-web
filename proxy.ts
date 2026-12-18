@@ -18,9 +18,25 @@ const isProtectedRoute = createRouteMatcher([
   "/:locale/onboarding(.*)",
 ]);
 
+const PUBLIC_STATIC_PREFIXES = ["/icons/", "/images/", "/_next/"];
+const PUBLIC_STATIC_EXACT = new Set([
+  "/manifest.json",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/favicon.ico",
+  "/robots.txt",
+  "/sitemap.xml",
+]);
+
 export default clerkMiddleware(
   async (auth, req) => {
-    if (req.nextUrl.pathname === "/api" || req.nextUrl.pathname.startsWith("/api/")) {
+    const { pathname } = req.nextUrl;
+    if (
+      PUBLIC_STATIC_EXACT.has(pathname) ||
+      PUBLIC_STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+      pathname === "/api" ||
+      pathname.startsWith("/api/")
+    ) {
       return NextResponse.next();
     }
 
@@ -56,7 +72,7 @@ export default clerkMiddleware(
 
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)",
+    "/((?!_next|icons|images|manifest\\.json|manifest\\.webmanifest|sw\\.js|favicon\\.ico|robots\\.txt|sitemap\\.xml|[^?]*\\.(?:html?|css|js|json|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)",
     "/(api|trpc)(.*)",
     "/__clerk/:path*",
   ],

@@ -35,6 +35,7 @@ export interface CreatePlanInput {
 
 interface UseCreatePlanOptions {
   onSuccess?: (data: { id: string }) => void;
+  suppressToasts?: boolean;
 }
 
 function getImageDimensions(file: File): Promise<{ width?: number; height?: number }> {
@@ -208,7 +209,9 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       }
     },
     onSuccess: (data) => {
-      toast.success("Plan soumis avec succès ! Il sera visible après validation.");
+      if (!options?.suppressToasts) {
+        toast.success("Plan soumis avec succès ! Il sera visible après validation.");
+      }
       const plan = data as Plan;
       if (plan && plan.id && "titre" in plan) {
         const currentUser = useStore.getState().currentUser;
@@ -216,12 +219,6 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           !plan.author && currentUser ? { ...plan, author: currentUser } : plan;
 
         queryClient.setQueryData<Plan>(queryKeys.plans.detail(enrichedPlan.id), enrichedPlan);
-        queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, (old) =>
-          Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
-        );
-        queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) =>
-          Array.isArray(old) ? [enrichedPlan, ...old.filter((p) => p.id !== enrichedPlan.id)] : old
-        );
         if (enrichedPlan.user_id) {
           queryClient.setQueryData<PublicUserProfile>(
             queryKeys.users.profile(enrichedPlan.user_id),
@@ -248,14 +245,16 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
 
       if (options?.onSuccess) {
         options.onSuccess(data);
-      } else {
+      } else if (!options?.suppressToasts) {
         router.replace(data.id ? `/${locale}/plans/${data.id}` : `/${locale}/plans`);
       }
     },
     onError: (err) => {
       setUploadStage("idle");
       setUploadProgress(0);
-      toast.error(getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."));
+      if (!options?.suppressToasts) {
+        toast.error(getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."));
+      }
     },
   });
 

@@ -159,6 +159,10 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
             if (viewTrackedRef.current) return;
             viewTrackedRef.current = true;
             const sessionId = getOrCreateFeedSessionId();
+            const clientEventId =
+              typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                ? crypto.randomUUID()
+                : undefined;
             setLocalViewBump(1);
             void eventsApi
               .track({
@@ -166,7 +170,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                 type: "VIEW",
                 surface: "FEED",
                 sessionId,
-                clientEventId: `feed-view:${sessionId}:${plan.id}`,
+                ...(clientEventId ? { clientEventId } : {}),
               })
               .catch(() => {
                 // Ignore background analytics errors

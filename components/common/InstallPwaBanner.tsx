@@ -54,8 +54,10 @@ export function InstallPwaBanner() {
     }
 
     if (getDeferredPwaPrompt() && !wasDismissed) {
-      setHasPrompt(true);
-      setShowBanner(true);
+      queueMicrotask(() => {
+        setHasPrompt(true);
+        setShowBanner(true);
+      });
     }
 
     const handlePromptReady = () => {

@@ -17,7 +17,15 @@ import type { Plan, ReelItem, ReelsFeedResponse } from "@/types";
 
 function plansToReelItems(plans: Plan[]): ReelItem[] {
   return plans
-    .filter((p) => p.video_url || p.image_url || (p.images && p.images.length > 0) || (p.media && p.media.length > 0))
+    .filter((p) => {
+      if (p.show_in_reels === false) return false;
+      const hasVideo = Boolean(p.video_url || p.media?.some((m) => m.type === "VIDEO"));
+      if (hasVideo) return true;
+      const photoCount =
+        p.media?.filter((m) => m.type === "PHOTO").length ??
+        (p.images && p.images.length > 0 ? p.images.length : p.image_url ? 1 : 0);
+      return photoCount >= 2;
+    })
     .map((p) => {
       const videoMedia = p.media?.find((m) => m.type === "VIDEO");
       const photoUrls = p.media?.filter((m) => m.type === "PHOTO").map((m) => m.url)
