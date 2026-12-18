@@ -408,7 +408,7 @@ function WriteReviewModal({ onClose }: { onClose: () => void }) {
             <Button
               onClick={handleSubmit}
               disabled={rating === 0 || !name.trim() || !text.trim()}
-              className="w-full rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] text-white hover:brightness-90 disabled:opacity-40"
+              className="w-full rounded-xl bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-40"
             >
               <Send className="mr-2 h-4 w-4" />
               Envoyer mon avis
@@ -494,7 +494,7 @@ export function ReviewsCarousel() {
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500"
+              className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500"
             >
               <Star className="h-6 w-6 text-white fill-white" />
             </motion.div>
@@ -569,7 +569,7 @@ export function ReviewsCarousel() {
           >
             <Button
               onClick={() => setShowWriteModal(true)}
-              className="gap-2 rounded-full bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] px-6 py-2.5 text-sm font-medium text-white shadow-md shadow-[var(--color-primary)]/20 hover:brightness-90"
+              className="gap-2 rounded-full bg-[var(--color-primary)] px-6 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
             >
               <Pen className="h-4 w-4" />
               Laisser un avis
