@@ -24,7 +24,10 @@ export default async function LocaleLayout({
   return (
     <ClerkProvider
       dynamic
-      appearance={{ theme: shadcn }}
+      appearance={{
+        theme: shadcn,
+        layout: { unsafe_disableDevelopmentModeWarnings: true },
+      }}
       signInUrl={clerkPaths.signIn}
       signUpUrl={clerkPaths.signUp}
       telemetry={{ disabled: true }}

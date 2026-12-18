@@ -3,6 +3,8 @@
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
+import { usePathname, useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import {
   authApi,
@@ -25,6 +27,9 @@ function getSafeErrorMessage(error: unknown): string {
 
 /** Synchronise la session Clerk avec la BD backend, les préférences et le store Zustand. */
 export function AuthSync() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const locale = useLocale();
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const queryClient = useQueryClient();
   const { setTheme } = useTheme();
@@ -110,7 +115,21 @@ export function AuthSync() {
             queryKey: queryKeys.auth.me,
             queryFn: async () => {
               const { data } = await usersApi.getMe();
-              return normalizeUser(unwrapApiData(data));
+              const raw = unwrapApiData<Record<string, unknown>>(data);
+              const normalized = normalizeUser(raw);
+              const rawInterests = raw?.interests;
+              if (
+                Array.isArray(rawInterests) &&
+                rawInterests.length === 0 &&
+                typeof window !== "undefined" &&
+                !window.localStorage.getItem("planoka-onboarding") &&
+                !pathname.includes("/onboarding") &&
+                !pathname.includes("/sign-in") &&
+                !pathname.includes("/sign-up")
+              ) {
+                router.replace(`/${locale}/onboarding`);
+              }
+              return normalized;
             },
             staleTime: 1000 * 60 * 5,
           }),
@@ -158,7 +177,7 @@ export function AuthSync() {
     return () => {
       cancelled = true;
     };
-  }, [isLoaded, isSignedIn, userId, queryClient, setCurrentUser, setFavorites, clearFavorites, setTheme]);
+  }, [isLoaded, isSignedIn, userId, queryClient, setCurrentUser, setFavorites, clearFavorites, setTheme, locale, pathname, router]);
 
   return null;
 }

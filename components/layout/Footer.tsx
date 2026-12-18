@@ -127,11 +127,11 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="mailto:contact@planoka.cm"
+                  href="mailto:support@planoka.app"
                   className="flex items-center gap-2.5 text-sm text-[var(--color-text-tertiary)] transition-colors hover:text-[var(--color-primary)]"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
-                  contact@planoka.cm
+                  support@planoka.app
                 </a>
               </li>
               <li>

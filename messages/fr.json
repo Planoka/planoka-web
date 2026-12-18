@@ -67,7 +67,21 @@
     "title": "Notifications",
     "markAllAsRead": "Tout marquer comme lu",
     "emptyTitle": "Aucune notification",
-    "emptyDesc": "Vous n'avez pas de nouvelles notifications pour le moment."
+    "emptyDesc": "Vous n'avez pas de nouvelles notifications pour le moment.",
+    "pushTitle": "Notifications sur cet appareil",
+    "pushEnabledDesc": "Activées — vous recevrez les alertes même en arrière-plan.",
+    "pushDeniedDesc": "Bloquées par le navigateur — autorisez-les dans les paramètres du site.",
+    "pushPromptDesc": "Recevez les boosts, commentaires et abonnements sur votre téléphone.",
+    "pushEnable": "Activer",
+    "pushDisable": "Désactiver",
+    "pushUnsupported": "Votre navigateur ne supporte pas les notifications push.",
+    "pushSignIn": "Connectez-vous pour activer les notifications sur cet appareil.",
+    "pushDeniedToast": "Permission refusée dans le navigateur.",
+    "pushNotConfigured": "Le serveur push (VAPID) n'est pas encore configuré.",
+    "pushEnabledToast": "Notifications en arrière-plan activées sur cet appareil !",
+    "pushEnableError": "Impossible d'activer les notifications push.",
+    "pushDisabledToast": "Notifications push désactivées sur cet appareil.",
+    "pushDisableError": "Impossible de désactiver les notifications push."
   },
   "favorites": {
     "title": "Mes Favoris",

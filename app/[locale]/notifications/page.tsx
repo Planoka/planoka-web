@@ -72,14 +72,14 @@ export default function NotificationsPage() {
             </div>
             <div>
               <p className="text-sm font-semibold text-[var(--color-text-primary)]">
-                Notifications sur cet appareil
+                {t("pushTitle")}
               </p>
               <p className="text-xs text-[var(--color-text-secondary)]">
                 {push.isSubscribed
-                  ? "Activées — vous recevrez les alertes même en arrière-plan."
+                  ? t("pushEnabledDesc")
                   : push.permission === "denied"
-                    ? "Bloquées par le navigateur — autorisez-les dans les paramètres du site."
-                    : "Recevez les boosts, commentaires et abonnements sur votre téléphone."}
+                    ? t("pushDeniedDesc")
+                    : t("pushPromptDesc")}
               </p>
             </div>
           </div>
@@ -90,7 +90,7 @@ export default function NotificationsPage() {
               onClick={() => void push.disablePush()}
               className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)]/50 disabled:opacity-50"
             >
-              {push.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Désactiver"}
+              {push.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("pushDisable")}
             </button>
           ) : (
             <button
@@ -99,7 +99,7 @@ export default function NotificationsPage() {
               onClick={() => void push.enablePush()}
               className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
             >
-              {push.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Activer"}
+              {push.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("pushEnable")}
             </button>
           )}
         </div>

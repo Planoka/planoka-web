@@ -255,6 +255,7 @@ export interface ReelItem {
   reelFormat: ReelFormat;
   media: ReelMediaItem[];
   title: string;
+  description?: string;
   ville: string;
   categories: Category[];
   author?: User;

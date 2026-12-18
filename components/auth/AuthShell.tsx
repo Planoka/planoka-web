@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { ArrowLeft, Compass, MapPin, ShieldCheck } from "lucide-react";
 
 export const planokaClerkAppearance = {
+  layout: {
+    unsafe_disableDevelopmentModeWarnings: true,
+  },
   variables: {
     colorPrimary: "#e8610a",
     borderRadius: "0.875rem",
