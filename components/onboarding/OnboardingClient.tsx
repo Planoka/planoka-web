@@ -121,7 +121,7 @@ export function OnboardingClient() {
                   index < step
                     ? "bg-[var(--color-primary)] text-white"
                     : index === step
-                    ? "bg-[var(--color-primary)] text-white ring-4 ring-[var(--color-primary)]/20"
+                    ? "bg-[var(--color-primary)] text-white"
                     : "bg-[var(--color-bg-card)] text-[var(--color-text-tertiary)] border border-[var(--color-border)]"
                 )}
               >

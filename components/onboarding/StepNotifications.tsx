@@ -72,9 +72,9 @@ export function StepNotifications({ notifications, onChange }: StepNotifications
           <div
             key={option.key}
             className={cn(
-              "flex items-center gap-3 rounded-lg border p-3 sm:p-4",
+              "flex items-center gap-3 rounded-xl border p-3 transition-colors sm:p-4",
               notifications[option.key]
-                ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
+                ? "border-transparent bg-[var(--color-primary-light)]"
                 : "border-[var(--color-border)] bg-[var(--color-bg-card)]"
             )}
           >

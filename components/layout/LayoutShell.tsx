@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
+import { PendingPlanRetryBanner } from "@/components/plans/PendingPlanRetryBanner";
 import { m } from "motion/react";
 import { ease, useMotionLevel } from "@/lib/motion";
 
@@ -100,6 +101,11 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
         <main
           className={isReels ? "min-h-dvh flex-1 pb-0" : "min-h-[calc(100dvh-var(--layout-topbar-height))] flex-1 pb-[calc(var(--layout-bottom-bar-height)+env(safe-area-inset-bottom))] md:pb-0"}
         >
+          {!isReels && (
+            <div className="px-3 sm:px-6">
+              <PendingPlanRetryBanner />
+            </div>
+          )}
           <PageTransition pathname={pathname}>{children}</PageTransition>
         </main>
         {!hideFooter && <FooterMinimal />}

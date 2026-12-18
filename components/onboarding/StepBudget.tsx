@@ -48,10 +48,10 @@ export function StepBudget({ onChange }: StepBudgetProps) {
             aria-pressed={selectedPreset === index}
             onClick={() => handlePreset(index, preset.min, preset.max)}
             className={cn(
-              "flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border p-3 text-center sm:p-4",
+              "flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-colors sm:p-4",
               selectedPreset === index
-                ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
-                : "border-[var(--color-border)] bg-[var(--color-bg-card)] hover:border-[var(--color-primary)]"
+                ? "border-transparent bg-[var(--color-primary-light)]"
+                : "border-[var(--color-border)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-surface)]"
             )}
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[var(--color-bg-surface)] text-[var(--color-primary)]">
