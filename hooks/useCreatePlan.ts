@@ -33,6 +33,7 @@ export interface CreatePlanInput {
   videoMeta?: { width?: number; height?: number; durationMs?: number } | null;
   latitude?: number | null;
   longitude?: number | null;
+  onProgress?: (percent: number, stage: "uploading" | "creating") => void;
 }
 
 interface UseCreatePlanOptions {
@@ -79,6 +80,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         await new Promise((resolve) => setTimeout(resolve, 600));
         setUploadProgress(100);
         setUploadStage("creating");
+      input.onProgress?.(100, "creating");
         await new Promise((resolve) => setTimeout(resolve, 400));
         return { id: `plan-${Date.now()}` };
       }
@@ -126,6 +128,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       if (imageQueue.length > 0 || input.videoFile) {
         setUploadStage("uploading");
         setUploadProgress(0);
+        input.onProgress?.(0, "uploading");
 
         if (imageQueue.length > 0) {
           const compressedImages = await Promise.all(
@@ -135,7 +138,9 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           const progresses = new Array<number>(compressedImages.length).fill(0);
           const updateAggregateProgress = () => {
             const sum = progresses.reduce((a, b) => a + b, 0);
-            setUploadProgress(Math.round(sum / compressedImages.length));
+            const pct = Math.round(sum / compressedImages.length);
+            setUploadProgress(pct);
+            input.onProgress?.(pct, "uploading");
           };
 
           const results = await Promise.all(
@@ -163,7 +168,10 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         if (input.videoFile) {
           const { media: uploaded, canDelete } = await uploadSingleFile(
             input.videoFile,
-            setUploadProgress
+            (pct) => {
+              setUploadProgress(pct);
+              input.onProgress?.(pct, "uploading");
+            }
           );
           if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
           if (uploaded?.processingStatus) {
@@ -191,6 +199,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       const media = buildPlanMediaPayload(photoDrafts, videoDraft);
 
       setUploadStage("creating");
+      input.onProgress?.(100, "creating");
       const payload: CreatePlanPayload = {
         titre: input.titre,
         description: input.description,
@@ -214,7 +223,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
     },
     onSuccess: (data) => {
       if (!options?.suppressToasts) {
-        toast.success("Plan soumis avec succès ! Il sera visible après validation.");
+        toast.success("Plan publié avec succès !");
       }
       const plan = data as Plan;
       if (plan && plan.id && "titre" in plan) {

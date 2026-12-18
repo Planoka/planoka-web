@@ -474,26 +474,36 @@ export function AddPlanForm() {
       longitude: data.longitude ?? null,
     };
 
-    const toastId = toast.loading("Publication du plan en cours...", {
+    const toastId = toast.loading("Publication du plan… 0%", {
       position: "top-center",
     });
 
     router.push(`/${locale}/plans`);
 
     void createPlan
-      .mutateAsync(payload)
+      .mutateAsync({
+        ...payload,
+        onProgress: (percent, stage) => {
+          toast.loading(
+            stage === "uploading"
+              ? `Envoi des médias… ${percent}%`
+              : "Finalisation du plan… 100%",
+            { id: toastId, position: "top-center" }
+          );
+        },
+      })
       .then(() => {
-        toast.success("Votre plan a bien été publié ! Il sera visible après validation.", {
-          id: toastId,
+        toast.dismiss(toastId);
+        toast.success("Plan posté avec succès !", {
           position: "top-center",
           duration: 4500,
         });
       })
       .catch((err) => {
+        toast.dismiss(toastId);
         toast.error(
           getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."),
           {
-            id: toastId,
             position: "top-center",
             duration: 5000,
           }

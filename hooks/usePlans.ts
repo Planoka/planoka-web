@@ -132,14 +132,16 @@ export function usePlans(
         }
         return list;
       }
-      const filters: Record<string, string | number | undefined> = { limit };
+      const filters: Record<string, string | number | undefined> = {
+        page: opts.page ?? 1,
+        limit,
+      };
       if (categoryId) filters.categoryId = categoryId;
       if (userId) filters.userId = userId;
       if (favoritedBy) filters.favoritedBy = favoritedBy;
       if (boostedBy) filters.boostedBy = boostedBy;
       if (opts.ville) filters.ville = opts.ville;
       if (opts.search) filters.search = opts.search;
-      if (opts.page) filters.page = opts.page;
       const { data } = await plansApi.getAll(filters);
       return extractPlansArray(data);
     },

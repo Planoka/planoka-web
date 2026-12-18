@@ -1,11 +1,10 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
-import { NavigationProgressBar } from "@/components/common/NavigationProgressBar";
 import { m } from "motion/react";
 import { ease, useMotionLevel } from "@/lib/motion";
 
@@ -84,33 +83,18 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
 
   if (hideAll) {
     return (
-      <>
-        <Suspense fallback={null}>
-          <NavigationProgressBar />
-        </Suspense>
-        <main className="flex-1">
-          <PageTransition pathname={pathname}>{children}</PageTransition>
-        </main>
-      </>
+      <main className="flex-1">
+        <PageTransition pathname={pathname}>{children}</PageTransition>
+      </main>
     );
   }
 
   if (isHome) {
-    return (
-      <>
-        <Suspense fallback={null}>
-          <NavigationProgressBar />
-        </Suspense>
-        <PageTransition pathname={pathname}>{children}</PageTransition>
-      </>
-    );
+    return <PageTransition pathname={pathname}>{children}</PageTransition>;
   }
 
   return (
     <>
-      <Suspense fallback={null}>
-        <NavigationProgressBar />
-      </Suspense>
       <Navbar />
       <div className="min-w-0 flex-1 md:pl-[var(--layout-sidebar-width-compact)] min-[1280px]:pl-[var(--layout-sidebar-width)]">
         <main
