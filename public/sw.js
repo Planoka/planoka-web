@@ -1,32 +1,176 @@
-/* Service Worker minimaliste Planoka — compatible export statique & WebAPK Android */
+const WORKER_VERSION = "v2";
+const CACHE_PREFIX = "planoka-";
+const STATIC_CACHE_NAME = `${CACHE_PREFIX}static-${WORKER_VERSION}`;
+const API_HOSTS = new Set(["planoka-api.vercel.app"]);
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const cacheNames = await caches.keys();
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== STATIC_CACHE_NAME)
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
+  );
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "CLEAR_CACHES" && "caches" in self) {
-    event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))),
-    );
-  }
+  if (event.data?.type !== "CLEAR_CACHES" || !("caches" in self)) return;
+
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX))
+            .map((key) => caches.delete(key)),
+        ),
+      ),
+  );
 });
 
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  if (req.headers.has("authorization") || req.headers.has("range")) return;
+function isNextDataRequest(request, url) {
+  return (
+    url.searchParams.has("_rsc") ||
+    url.pathname.startsWith("/_next/data/") ||
+    request.headers.has("rsc") ||
+    request.headers.has("next-router-state-tree") ||
+    request.headers.has("next-router-prefetch") ||
+    request.headers.has("next-url") ||
+    request.headers.has("x-nextjs-data") ||
+    request.headers.get("accept")?.includes("text/x-component")
+  );
+}
 
-  const url = new URL(req.url);
-  if (url.pathname.startsWith("/api/")) {
+function shouldBypass(request, url) {
+  return (
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.hostname.toLowerCase().includes("clerk") ||
+    API_HOSTS.has(url.hostname.toLowerCase()) ||
+    url.pathname.startsWith("/npm/@clerk/") ||
+    url.pathname.startsWith("/v1/client") ||
+    url.pathname.startsWith("/__clerk") ||
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/api/") ||
+    isNextDataRequest(request, url) ||
+    request.headers.has("authorization") ||
+    request.headers.has("range") ||
+    request.destination === "video" ||
+    request.destination === "audio"
+  );
+}
+
+function isPublicStaticAsset(request, url) {
+  return (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/images/") ||
+    request.destination === "font" ||
+    /\.(?:eot|otf|ttf|woff2?)$/i.test(url.pathname)
+  );
+}
+
+function isCacheablePublicResponse(response) {
+  const cacheControl = response.headers.get("cache-control") || "";
+  const vary = response.headers.get("vary") || "";
+
+  return (
+    response.status === 200 &&
+    response.type === "basic" &&
+    !response.headers.has("set-cookie") &&
+    !/\b(?:private|no-store)\b/i.test(cacheControl) &&
+    vary.trim() !== "*"
+  );
+}
+
+async function updateStaticCache(cache, request) {
+  try {
+    const publicRequest = new Request(request, { credentials: "omit" });
+    const response = await fetch(publicRequest);
+    if (isCacheablePublicResponse(response)) {
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    console.warn("[PWA] Static asset refresh failed:", error);
+    throw error;
+  }
+}
+
+async function cacheFirst(request) {
+  let cache;
+  try {
+    cache = await caches.open(STATIC_CACHE_NAME);
+    const cachedResponse = await cache.match(request);
+    if (cachedResponse) return cachedResponse;
+    return await updateStaticCache(cache, request);
+  } catch (error) {
+    console.warn("[PWA] Static asset cache failed:", error);
+    try {
+      const cachedResponse = await caches.match(request);
+      if (cachedResponse) return cachedResponse;
+    } catch (cacheError) {
+      console.warn("[PWA] Static asset fallback cache failed:", cacheError);
+    }
+    try {
+      return await fetch(request);
+    } catch {
+      return Response.error();
+    }
+  }
+}
+
+function offlineFallback(pathname) {
+  const locale = pathname.split("/").filter(Boolean)[0] === "en" ? "en" : "fr";
+  const content =
+    locale === "en"
+      ? {
+          title: "You are offline",
+          message: "Planoka is temporarily unavailable without an internet connection.",
+          retry: "Try again",
+        }
+      : {
+          title: "Vous êtes hors connexion",
+          message: "Planoka est temporairement indisponible sans connexion Internet.",
+          retry: "Réessayer",
+        };
+
+  return new Response(
+    `<!doctype html><html lang="${locale}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f0e8"><title>${content.title} — Planoka</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f0e8;color:#171717;font:16px system-ui,sans-serif"><main style="max-width:30rem;padding:2rem;text-align:center"><strong style="color:#e8610a">Planoka</strong><h1>${content.title}</h1><p>${content.message}</p><a style="display:inline-block;margin-top:1rem;color:#c64e08" href="${pathname}">${content.retry}</a></main></body></html>`,
+    {
+      status: 503,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    },
+  );
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+
+  if (shouldBypass(request, url)) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => offlineFallback(url.pathname)));
     return;
   }
 
-  event.respondWith(fetch(req));
+  if (isPublicStaticAsset(request, url)) {
+    event.respondWith(cacheFirst(request));
+  }
 });
 
 self.addEventListener("push", (event) => {

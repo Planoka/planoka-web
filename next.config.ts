@@ -78,7 +78,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Cache-Control",
-            value: "public, max-age=3600",
+            value: "no-cache, no-store, must-revalidate",
           },
         ],
       },
@@ -91,7 +91,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Cache-Control",
-            value: "public, max-age=3600",
+            value: "no-cache, no-store, must-revalidate",
           },
         ],
       },
