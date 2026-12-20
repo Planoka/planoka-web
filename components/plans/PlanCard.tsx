@@ -159,7 +159,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
       try {
         await navigator.share({
           title: plan.titre,
-          text: `Découvrez ce bon plan sur Planoka : ${plan.titre}`,
+          text:
+            locale === "en"
+              ? `Check out this deal on Planoka: ${plan.titre}`
+              : `Découvrez ce bon plan sur Planoka : ${plan.titre}`,
           url: shareUrl,
         });
         return;

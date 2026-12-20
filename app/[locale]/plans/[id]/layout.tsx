@@ -49,7 +49,11 @@ async function fetchPlanForMetadata(id: string): Promise<Plan | null> {
     return getPlanById(id) ?? null;
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app";
+  const baseUrl = (
+    process.env.PLANOKA_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "https://planoka-api.vercel.app"
+  ).replace(/\/+$/, "");
 
   try {
     const res = await fetch(`${baseUrl}/api/plans/${id}`, {
@@ -81,8 +85,9 @@ export async function generateMetadata({
 
   const ogUrl = `${appUrl}/${locale}/plans/${id}`;
   const ogTitle = `${plan.titre} | Planoka`;
+  const rawDesc = plan.ville ? `${plan.ville} — ${plan.description}` : plan.description;
   const ogDescription =
-    plan.description.length > 150 ? `${plan.description.substring(0, 150)}...` : plan.description;
+    rawDesc.length > 155 ? `${rawDesc.substring(0, 152)}...` : rawDesc;
   const ogImg = buildCloudinaryOgImage(plan, appUrl);
 
   return {

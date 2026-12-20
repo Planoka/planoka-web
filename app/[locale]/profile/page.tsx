@@ -327,8 +327,9 @@ export default function ProfilePage() {
           </Link>
           <button
             onClick={async () => {
-              const publicUrl = apiUser?.id
-                ? `${window.location.origin}/${locale}/users/${apiUser.id}`
+              const targetId = apiUser?.id || currentUser?.id;
+              const publicUrl = targetId
+                ? `${window.location.origin}/${locale}/users/${targetId}`
                 : window.location.href;
               if (typeof navigator !== "undefined" && navigator.share) {
                 try {
