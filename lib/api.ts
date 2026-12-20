@@ -167,9 +167,18 @@ export const usersApi = {
       ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
       ...(data.langue !== undefined ? { langue: data.langue } : {}),
       ...(data.theme !== undefined ? { theme: data.theme } : {}),
+      ...(data.onboardingCompleted !== undefined
+        ? { onboardingCompleted: data.onboardingCompleted }
+        : {}),
     };
     return apiClient.patch("/api/users/me", payload);
   },
+  recordConsent: (data: {
+    termsVersion: string;
+    privacyVersion: string;
+    rulesVersion: string;
+    acceptedAt?: string;
+  }) => apiClient.post("/api/me/consent", data),
   getById: (id: string) => apiClient.get(`/api/users/${id}`),
   follow: (id: string) => apiClient.post(`/api/users/${id}/follow`),
   getMyFavorites: () => apiClient.get("/api/users/me/favorites"),

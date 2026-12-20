@@ -117,17 +117,15 @@ export function AuthSync() {
               const { data } = await usersApi.getMe();
               const raw = unwrapApiData<Record<string, unknown>>(data);
               const normalized = normalizeUser(raw);
-              const rawInterests = raw?.interests;
               if (
-                Array.isArray(rawInterests) &&
-                rawInterests.length === 0 &&
-                typeof window !== "undefined" &&
-                !window.localStorage.getItem("planoka-onboarding") &&
+                !normalized.onboardingCompletedAt &&
                 !pathname.includes("/onboarding") &&
                 !pathname.includes("/sign-in") &&
                 !pathname.includes("/sign-up")
               ) {
                 router.replace(`/${locale}/onboarding`);
+              } else if (normalized.onboardingCompletedAt && pathname.includes("/onboarding")) {
+                router.replace(`/${locale}/plans`);
               }
               return normalized;
             },

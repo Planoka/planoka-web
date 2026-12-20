@@ -333,6 +333,16 @@
   },
   "onboarding": {
     "saveFailed": "Impossible d’enregistrer vos préférences. Réessayez.",
+    "skipStep": "Passer cette étape",
+    "preparingTitle": "Préparation de ton interface…",
+    "preparingMessages": {
+      "saving": "Enregistrement de tes préférences…",
+      "categories": "Chargement des catégories…",
+      "feed": "Personnalisation de ton fil d'actualité…",
+      "notifications": "Configuration des notifications…",
+      "almostReady": "C'est presque prêt !"
+    },
+    "retry": "Réessayer",
     "title": "Bienvenue sur Planoka !",
     "subtitle": "Configurez votre profil pour découvrir les meilleurs bons plans près de chez vous.",
     "continue": "Commencer à explorer",

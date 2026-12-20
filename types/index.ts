@@ -50,6 +50,11 @@ export interface User {
   langue: Locale;
   theme: Theme;
   ville: string | null;
+  onboardingCompletedAt?: string | null;
+  termsVersion?: string | null;
+  privacyVersion?: string | null;
+  rulesVersion?: string | null;
+  consentAcceptedAt?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -179,6 +184,7 @@ export interface UpdateProfilePayload {
   avatarUrl?: string;
   langue?: "FR" | "EN";
   theme?: "SYSTEM" | "LIGHT" | "DARK";
+  onboardingCompleted?: boolean;
 }
 
 export interface UploadSignatureResponse {

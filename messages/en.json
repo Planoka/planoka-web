@@ -333,6 +333,16 @@
   },
   "onboarding": {
     "saveFailed": "Unable to save your preferences. Please try again.",
+    "skipStep": "Skip this step",
+    "preparingTitle": "Preparing your workspace…",
+    "preparingMessages": {
+      "saving": "Saving your preferences…",
+      "categories": "Loading categories…",
+      "feed": "Personalizing your feed…",
+      "notifications": "Setting up notifications…",
+      "almostReady": "Almost ready!"
+    },
+    "retry": "Retry",
     "title": "Welcome to Planoka!",
     "subtitle": "Set up your profile to discover the best local deals near you.",
     "continue": "Start exploring",

@@ -54,6 +54,11 @@ export function normalizeUser(raw: unknown): User {
     langue: normalizeLocale(u.langue),
     theme: normalizeTheme(u.theme),
     ville: (u.ville as string | null | undefined) ?? null,
+    onboardingCompletedAt: (u.onboardingCompletedAt as string | null | undefined) ?? null,
+    termsVersion: (u.termsVersion as string | null | undefined) ?? null,
+    privacyVersion: (u.privacyVersion as string | null | undefined) ?? null,
+    rulesVersion: (u.rulesVersion as string | null | undefined) ?? null,
+    consentAcceptedAt: (u.consentAcceptedAt as string | null | undefined) ?? null,
     created_at: String(u.createdAt ?? u.created_at ?? new Date().toISOString()),
     updated_at: String(u.updatedAt ?? u.updated_at ?? new Date().toISOString()),
   };
