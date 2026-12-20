@@ -68,7 +68,9 @@ export default async function LocaleLayout({
   return (
     <ClerkProvider
       dynamic
-      localization={locale === "en" ? enUS : frFR}
+      localization={
+        (locale === "en" ? enUS : frFR) as React.ComponentProps<typeof ClerkProvider>["localization"]
+      }
       appearance={{ theme: shadcn }}
       signInUrl={clerkPaths.signIn}
       signUpUrl={clerkPaths.signUp}
