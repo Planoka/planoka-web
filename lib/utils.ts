@@ -110,11 +110,13 @@ export function getCloudinaryImageUrl(
   return imageUrl;
 }
 
-/** Optimise une URL vidéo Cloudinary pour le mobile (streaming progressif, codec/qualité auto) */
+/** Optimise une URL vidéo Cloudinary pour le mobile (streaming progressif 480p par défaut sur mobile) */
 export function getCloudinaryVideoUrl(videoUrl?: string | null): string | undefined {
   if (!videoUrl) return undefined;
   if (videoUrl.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")) {
-    const width = isLowBandwidthConnection() ? "w_480" : "w_720";
+    const isMobile =
+      typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+    const width = isMobile || isLowBandwidthConnection() ? "w_480" : "w_720";
     const mp4Url = videoUrl
       .replace(
         "/video/upload/",

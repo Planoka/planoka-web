@@ -24,6 +24,10 @@ const apiServerUrl = (
 const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   images: {
+    loader: "custom",
+    loaderFile: "./lib/cloudinary-loader.ts",
+    deviceSizes: [480, 720, 1080],
+    imageSizes: [64, 128, 256, 384],
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
