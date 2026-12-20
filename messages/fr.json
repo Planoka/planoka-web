@@ -844,10 +844,27 @@
     "installTitle": "Installer Planoka",
     "installDesc": "Accédez à vos bons plans plus vite en plein écran et consultez vos favoris hors ligne.",
     "installButton": "Installer",
+    "openPlanoka": "Ouvrir Planoka",
     "iosInstruction": "Appuyez sur Partager puis « Sur l'écran d'accueil »",
     "dismiss": "Fermer",
     "updateReady": "Nouvelle version disponible",
-    "updateReload": "Actualiser"
+    "updateReload": "Actualiser",
+    "iosModalTitle": "Installer Planoka sur iPhone",
+    "iosModalSubtitle": "Ajoutez Planoka à votre écran d'accueil en 3 gestes simples dans Safari :",
+    "iosStep1Title": "Touchez le bouton Partager",
+    "iosStep1Desc": "En bas de l'écran Safari (icône carré avec une flèche vers le haut).",
+    "iosStep2Title": "Faites défiler et choisissez « Sur l'écran d'accueil »",
+    "iosStep2Desc": "Dans le menu de partage qui s'affiche.",
+    "iosStep3Title": "Touchez « Ajouter »",
+    "iosStep3Desc": "Planoka apparaîtra sur votre écran d'accueil comme une vraie application.",
+    "iosOpenInSafariHint": "Astuce : cette option n'est disponible que dans Safari sur iPhone/iPad.",
+    "inAppTitle": "Ouvre Planoka dans Safari ou Chrome",
+    "inAppDesc": "Les navigateurs intégrés ({app}) bloquent l'installation. Copiez le lien et ouvrez-le dans Safari ou Chrome.",
+    "inAppFallbackApp": "de cette application",
+    "copyLink": "Copier le lien",
+    "browserMenuTitle": "Installer depuis votre navigateur",
+    "browserMenuDesc": "Ouvrez le menu de votre navigateur (⋮ ou ⋯) puis sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+    "gotIt": "Compris"
   },
   "metadata": {
     "title": "Planoka — Les meilleurs bons plans au Cameroun",
@@ -921,6 +938,7 @@
     "titleTooShort": "Le titre doit contenir au moins {min} caractères.",
     "descriptionTooShort": "La description doit contenir au moins {min} caractères.",
     "pwaInstallIos": "Appuyez sur Partager puis « Sur l'écran d'accueil ».",
-    "pwaInstallAndroid": "Ouvrez le menu du navigateur puis appuyez sur « Installer l'application »."
+    "pwaInstallAndroid": "Ouvrez le menu du navigateur puis appuyez sur « Installer l'application ».",
+    "pwaInstalled": "Planoka est installée sur votre appareil !"
   }
 }

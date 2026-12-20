@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 import {
   Bell,
   Clapperboard,
+  Download,
   Home,
   Languages,
   LogOut,
@@ -27,6 +28,8 @@ import { getPopoverMotion, spring, useMotionLevel } from "@/lib/motion";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { useNotifications } from "@/hooks/useNotifications";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
 import { setLocaleCookie } from "@/lib/locale-cookie";
 
 const navLinks = [
@@ -51,6 +54,8 @@ export function Navbar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const motionLevel = useMotionLevel();
   const popoverMotion = getPopoverMotion(motionLevel);
+  const tPwa = useTranslations("pwa");
+  const { isInstalled, inAppName, modalMode, setModalMode, install } = usePwaInstall();
   const homeDestination = `/${locale}/plans`;
   const isReelsRoute = pathname.startsWith(`/${locale}/reels`);
   const activePendingHref = pendingNav?.from === pathname ? pendingNav.href : null;
@@ -232,6 +237,19 @@ export function Navbar() {
                       <Languages className="h-4 w-4" aria-hidden="true" />
                       {t("language")}
                     </button>
+                    {!isInstalled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void install();
+                        }}
+                        className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[var(--color-primary)] hover:bg-[var(--color-bg-surface)]"
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        {tPwa("installTitle")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={async () => {
@@ -324,6 +342,13 @@ export function Navbar() {
           })}
         </nav>
       </aside>
+      <PwaInstallModal
+        mode={modalMode}
+        inAppName={inAppName}
+        onOpenChange={(open) => {
+          if (!open) setModalMode(null);
+        }}
+      />
     </>
   );
 }

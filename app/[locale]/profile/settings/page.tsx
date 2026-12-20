@@ -8,8 +8,12 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import { motion } from "motion/react";
 import { IS_MOCK_MODE, usersApi } from "@/lib/api";
+import { setLocaleCookie } from "@/lib/locale-cookie";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
 import {
   ArrowLeft,
+  Download,
   UserRoundPen,
   ShieldCheck,
   Bell,
@@ -114,6 +118,8 @@ function SectionHeader({ title }: { title: string }) {
 export default function SettingsPage() {
   const locale = useLocale();
   const t = useTranslations("profile.settings");
+  const tPwa = useTranslations("pwa");
+  const { isInstalled, inAppName, modalMode, setModalMode, install } = usePwaInstall();
   const router = useRouter();
   const { signOut } = useClerk();
   const { isSignedIn } = useAuth();
@@ -215,6 +221,7 @@ export default function SettingsPage() {
             label={t("items.language")}
             onClick={() => {
               const nextLocale = locale === "fr" ? "en" : "fr";
+              setLocaleCookie(nextLocale);
               if (isSignedIn && !IS_MOCK_MODE) {
                 usersApi.updateMe({ langue: nextLocale === "en" ? "EN" : "FR" }).catch(() => {});
               }
@@ -232,6 +239,16 @@ export default function SettingsPage() {
             label={t("items.darkMode")}
             trailing={<Toggle checked={isDark} onChange={handleDarkToggle} />}
           />
+          {!isInstalled && (
+            <>
+              <div className="mx-5 h-px bg-[var(--color-border)]" />
+              <SettingsRow
+                icon={Download}
+                label={tPwa("installTitle")}
+                onClick={() => void install()}
+              />
+            </>
+          )}
         </div>
 
         {/* ── SUPPORT & LÉGAL ── */}
@@ -279,6 +296,13 @@ export default function SettingsPage() {
           Planoka v1.0.0 ({t("build")} 42)
         </p>
       </motion.div>
+      <PwaInstallModal
+        mode={modalMode}
+        inAppName={inAppName}
+        onOpenChange={(open) => {
+          if (!open) setModalMode(null);
+        }}
+      />
     </div>
   );
 }

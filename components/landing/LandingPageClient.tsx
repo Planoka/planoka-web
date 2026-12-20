@@ -8,17 +8,19 @@ import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
   Clapperboard,
+  Download,
   MapPin,
   Menu,
   PlusCircle,
   Search,
   X,
 } from "lucide-react";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
 import { CategoryPills } from "@/components/feed/CategoryPills";
 import { PlanCard } from "@/components/plans/PlanCard";
 import { Button } from "@/components/ui/button";
@@ -52,6 +54,8 @@ export function LandingPageClient() {
   const [scrolled, setScrolled] = useState(false);
   const [openFaq, setOpenFaq] = useState<string | null>("free");
   const reduced = useMotionLevel() === "off";
+  const { isInstalled, inAppName, modalMode, setModalMode, install } = usePwaInstall();
+  const pwaT = useTranslations("pwa");
 
   const { data: allPlans = [] } = usePlans(null, 12);
 
@@ -183,23 +187,45 @@ export function LandingPageClient() {
             >
               {navT("signIn")}
             </Link>
-            <Link
-              href={openAppHref}
-              className="interactive inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
-            >
-              {rt("openPlanoka")}
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
+            {isInstalled ? (
+              <Link
+                href={openAppHref}
+                className="interactive inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                {pwaT("openPlanoka")}
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void install()}
+                className="interactive inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                {pwaT("installButton")}
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
             <ThemeToggle />
-            <Link
-              href={openAppHref}
-              className="interactive inline-flex min-h-11 items-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
-            >
-              {rt("openShort")}
-            </Link>
+            {isInstalled ? (
+              <Link
+                href={openAppHref}
+                className="interactive inline-flex min-h-11 items-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                {pwaT("openPlanoka")}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void install()}
+                className="interactive inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                {pwaT("installButton")}
+              </button>
+            )}
             <button
               type="button"
               aria-label={menuOpen ? rt("closeMenu") : rt("openMenu")}
@@ -307,16 +333,19 @@ export function LandingPageClient() {
                   href={openAppHref}
                   className="interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
                 >
-                  {rt("openPlanoka")}
+                  {isInstalled ? pwaT("openPlanoka") : rt("openPlanoka")}
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
-                <a
-                  href="#installer"
-                  className="interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-6 text-sm font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)]"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                  {rt("installApp")}
-                </a>
+                {!isInstalled && (
+                  <button
+                    type="button"
+                    onClick={() => void install()}
+                    className="interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-6 text-sm font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)]"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    {pwaT("installButton")}
+                  </button>
+                )}
               </div>
               <p className="mt-4 text-xs text-[var(--color-text-tertiary)] sm:text-sm">
                 {rt("heroFootnote")}
@@ -547,6 +576,13 @@ export function LandingPageClient() {
           </p>
         </div>
       </footer>
+      <PwaInstallModal
+        mode={modalMode}
+        inAppName={inAppName}
+        onOpenChange={(open) => {
+          if (!open) setModalMode(null);
+        }}
+      />
     </div>
   );
 }

@@ -844,10 +844,27 @@
     "installTitle": "Install Planoka",
     "installDesc": "Open deals faster in full screen and browse your saved favorites even offline.",
     "installButton": "Install",
+    "openPlanoka": "Open Planoka",
     "iosInstruction": "Tap Share then \"Add to Home Screen\"",
     "dismiss": "Close",
     "updateReady": "New version available",
-    "updateReload": "Refresh"
+    "updateReload": "Refresh",
+    "iosModalTitle": "Install Planoka on iPhone",
+    "iosModalSubtitle": "Add Planoka to your Home Screen in 3 quick steps in Safari:",
+    "iosStep1Title": "Tap the Share button",
+    "iosStep1Desc": "At the bottom of Safari (square icon with an upward arrow).",
+    "iosStep2Title": "Scroll and tap \"Add to Home Screen\"",
+    "iosStep2Desc": "In the share sheet that opens.",
+    "iosStep3Title": "Tap \"Add\"",
+    "iosStep3Desc": "Planoka will appear on your Home Screen just like a native app.",
+    "iosOpenInSafariHint": "Tip: this option is only available in Safari on iPhone/iPad.",
+    "inAppTitle": "Open Planoka in Safari or Chrome",
+    "inAppDesc": "In-app browsers ({app}) block installation. Copy the link and open it in Safari or Chrome.",
+    "inAppFallbackApp": "this app",
+    "copyLink": "Copy link",
+    "browserMenuTitle": "Install from your browser",
+    "browserMenuDesc": "Open your browser menu (⋮ or ⋯) and select \"Install app\" or \"Add to Home Screen\".",
+    "gotIt": "Got it"
   },
   "metadata": {
     "title": "Planoka — Best local deals in Cameroon",
@@ -921,6 +938,7 @@
     "titleTooShort": "Title must be at least {min} characters.",
     "descriptionTooShort": "Description must be at least {min} characters.",
     "pwaInstallIos": "Tap Share then \"Add to Home Screen\".",
-    "pwaInstallAndroid": "Open the browser menu and tap \"Install app\"."
+    "pwaInstallAndroid": "Open the browser menu and tap \"Install app\".",
+    "pwaInstalled": "Planoka is now installed on your device!"
   }
 }

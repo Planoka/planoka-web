@@ -5,56 +5,33 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Download, Loader2 } from "lucide-react";
-import { notify } from "@/lib/notify";
-import {
-  initPwaInstallListener,
-  PWA_INSTALL_STATE_EVENT,
-  triggerPwaInstall,
-  type PwaInstallState,
-} from "@/lib/pwa-install";
+import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { LandingFloat, LandingReveal } from "@/components/landing/LandingMotion";
 import { useMotionLevel, useMotionVisibility } from "@/lib/motion";
 
 export function PwaInstallSection() {
   const t = useTranslations("landing.redesign.install");
   const locale = useLocale();
-  const [isInstalled, setIsInstalled] = useState(false);
+  const {
+    isInstalled,
+    installState,
+    inAppName,
+    modalMode,
+    setModalMode,
+    install,
+  } = usePwaInstall();
   const [installUrl, setInstallUrl] = useState("");
-  const [installState, setInstallState] = useState<PwaInstallState>("idle");
   const [activeIosStep, setActiveIosStep] = useState(0);
   const motionLevel = useMotionLevel();
   const { ref: installDetailsRef, isVisible: installDetailsVisible } =
     useMotionVisibility<HTMLDivElement>();
-  const installStateTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    initPwaInstallListener();
     const timer = window.setTimeout(() => {
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-      setIsInstalled(isStandalone);
       setInstallUrl(`${window.location.origin}/${locale}`);
     }, 0);
-
-    const handleAppInstalled = () => setIsInstalled(true);
-    const handleInstallState = (event: Event) => {
-      const stateEvent = event as CustomEvent<PwaInstallState>;
-      setInstallState(stateEvent.detail);
-      if (stateEvent.detail === "success") {
-        setIsInstalled(true);
-        if (installStateTimerRef.current) clearTimeout(installStateTimerRef.current);
-        installStateTimerRef.current = window.setTimeout(() => setInstallState("idle"), 1600);
-      }
-    };
-    window.addEventListener("appinstalled", handleAppInstalled);
-    window.addEventListener(PWA_INSTALL_STATE_EVENT, handleInstallState);
-    return () => {
-      window.clearTimeout(timer);
-      if (installStateTimerRef.current) clearTimeout(installStateTimerRef.current);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-      window.removeEventListener(PWA_INSTALL_STATE_EVENT, handleInstallState);
-    };
+    return () => window.clearTimeout(timer);
   }, [locale]);
 
   useEffect(() => {
@@ -79,16 +56,7 @@ export function PwaInstallSection() {
           : "Installée"
         : t("installButton");
   const handleInstall = async () => {
-    const outcome = await triggerPwaInstall();
-    if (outcome === "unavailable") {
-      const ua = typeof window !== "undefined" ? window.navigator.userAgent.toLowerCase() : "";
-      const isIos = /iphone|ipad|ipod/.test(ua);
-      if (isIos) {
-        notify.info("pwaInstallIos");
-      } else {
-        notify.info("pwaInstallAndroid");
-      }
-    }
+    await install();
   };
 
   const iosSteps = [
@@ -224,6 +192,13 @@ export function PwaInstallSection() {
           </LandingFloat>
         </LandingReveal>
       </div>
+      <PwaInstallModal
+        mode={modalMode}
+        inAppName={inAppName}
+        onOpenChange={(open) => {
+          if (!open) setModalMode(null);
+        }}
+      />
     </section>
   );
 }
