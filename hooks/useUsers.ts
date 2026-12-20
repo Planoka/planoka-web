@@ -3,6 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
+import { requestPushSoftPrompt } from "@/components/notifications/PushSoftPromptSheet";
 import { unwrapApiData, usersApi } from "@/lib/api";
 import { extractFavoritePlans, normalizePublicUser } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
@@ -73,6 +74,9 @@ export function useFollowUser(userId: string) {
         }
       }
       return { prev, prevMe, meId };
+    },
+    onSuccess: () => {
+      requestPushSoftPrompt();
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.prev && userId) {

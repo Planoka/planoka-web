@@ -112,6 +112,9 @@ export function usePushNotifications() {
       await notificationsApi.subscribePush({
         endpoint: json.endpoint,
         keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
+        locale:
+          typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "fr",
       });
 
       setIsSubscribed(true);

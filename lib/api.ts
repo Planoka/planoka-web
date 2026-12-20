@@ -271,16 +271,36 @@ export const eventsApi = {
 };
 
 export const notificationsApi = {
-  list: (params: { page?: number; limit?: number } = {}) =>
+  list: (params: { cursor?: string; page?: number; limit?: number } = {}) =>
     apiClient.get("/api/notifications", { params }),
+  getUnreadCount: () =>
+    apiClient.get<{ unreadCount: number }>("/api/notifications/unread-count"),
+  markRead: (body: { ids?: string[]; all?: boolean }) =>
+    apiClient.patch("/api/notifications/read", body),
   markAsRead: (id: string) =>
-    apiClient.patch(`/api/notifications/${encodeURIComponent(id)}/read`),
+    apiClient.patch("/api/notifications/read", { ids: [id] }),
   markAllAsRead: () =>
-    apiClient.patch("/api/notifications/read-all"),
+    apiClient.patch("/api/notifications/read", { all: true }),
+  getPreferences: () =>
+    apiClient.get("/api/notifications/preferences"),
+  updatePreferences: (data: {
+    pushEnabled?: boolean;
+    newFollower?: boolean;
+    boost?: boolean;
+    categoryPlans?: boolean;
+    planStatus?: boolean;
+    commentsInApp?: boolean;
+  }) => apiClient.patch("/api/notifications/preferences", data),
+  sendTestPush: () =>
+    apiClient.post<{ success: boolean; delivered: number }>("/api/notifications/test"),
   getVapidPublicKey: () =>
     apiClient.get<{ publicKey: string | null; enabled: boolean }>("/api/notifications/vapid-public-key"),
-  subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
-    apiClient.post("/api/notifications/push/subscribe", subscription),
+  subscribePush: (subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    userAgent?: string;
+    locale?: "fr" | "en";
+  }) => apiClient.post("/api/push/subscription", subscription),
   unsubscribePush: (endpoint: string) =>
-    apiClient.post("/api/notifications/push/unsubscribe", { endpoint }),
+    apiClient.delete("/api/push/subscription", { data: { endpoint } }),
 };

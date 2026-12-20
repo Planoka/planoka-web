@@ -81,7 +81,42 @@
     "pushEnabledToast": "Notifications en arrière-plan activées sur cet appareil !",
     "pushEnableError": "Impossible d'activer les notifications push.",
     "pushDisabledToast": "Notifications push désactivées sur cet appareil.",
-    "pushDisableError": "Impossible de désactiver les notifications push."
+    "pushDisableError": "Impossible de désactiver les notifications push.",
+    "viewAll": "Voir tout",
+    "settingsLink": "Préférences",
+    "groups": {
+      "today": "Aujourd'hui",
+      "thisWeek": "Cette semaine",
+      "older": "Plus ancien"
+    },
+    "iosInstallRequired": "Installe l'app pour recevoir les notifications",
+    "iosInstallAction": "Installer l'app",
+    "softPromptTitle": "Reste informé en temps réel",
+    "softPromptDesc": "Sois prévenu quand quelqu'un booste ton plan, te suit, ou qu'un bon plan sort dans ta ville.",
+    "softPromptLater": "Plus tard",
+    "softPromptDeniedHint": "Les notifications sont bloquées. Ouvre les réglages de ton navigateur pour les autoriser pour Planoka.",
+    "preferences": {
+      "title": "Préférences de notifications",
+      "masterLabel": "Notifications push",
+      "masterDesc": "Recevoir des notifications sur cet appareil",
+      "newFollower": "Nouveaux abonnés",
+      "newFollowerDesc": "Regroupées sur 1 heure pour éviter le spam",
+      "boost": "Boosts sur mes plans",
+      "boostDesc": "Alertes aux paliers (1, 5, 10, 25…)",
+      "categoryPlans": "Nouveaux plans dans mes catégories",
+      "categoryPlansDesc": "Maximum 1 résumé par jour dans ta ville",
+      "planStatus": "Statut de modération",
+      "planStatusDesc": "Validation ou refus de tes plans",
+      "commentsInApp": "Commentaires (dans l'app uniquement)",
+      "commentsInAppDesc": "Affichés dans ton centre de notifications sans push",
+      "quietHoursTitle": "Heures calmes (22h00 – 07h00)",
+      "quietHoursDesc": "Les notifications non urgentes sont mises en attente la nuit (heure de Douala) et envoyées le matin à 07h00.",
+      "sendTest": "Envoyer une notification de test",
+      "testSent": "Notification de test envoyée ({count} appareil(s)).",
+      "testFailed": "Impossible d'envoyer la notification de test.",
+      "saved": "Préférences enregistrées.",
+      "saveFailed": "Impossible d'enregistrer les préférences."
+    }
   },
   "favorites": {
     "title": "Mes Favoris",

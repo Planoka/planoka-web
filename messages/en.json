@@ -81,7 +81,42 @@
     "pushEnabledToast": "Background notifications enabled on this device!",
     "pushEnableError": "Unable to enable push notifications.",
     "pushDisabledToast": "Push notifications disabled on this device.",
-    "pushDisableError": "Unable to disable push notifications."
+    "pushDisableError": "Unable to disable push notifications.",
+    "viewAll": "View all",
+    "settingsLink": "Preferences",
+    "groups": {
+      "today": "Today",
+      "thisWeek": "This week",
+      "older": "Older"
+    },
+    "iosInstallRequired": "Install the app to receive notifications",
+    "iosInstallAction": "Install app",
+    "softPromptTitle": "Stay in the loop",
+    "softPromptDesc": "Get notified when someone boosts your deal, follows you, or when a new deal drops in your city.",
+    "softPromptLater": "Later",
+    "softPromptDeniedHint": "Notifications are blocked. Open your browser site settings to allow them for Planoka.",
+    "preferences": {
+      "title": "Notification preferences",
+      "masterLabel": "Push notifications",
+      "masterDesc": "Receive notifications on this device",
+      "newFollower": "New followers",
+      "newFollowerDesc": "Aggregated within 1 hour to prevent spam",
+      "boost": "Boosts on my deals",
+      "boostDesc": "Milestone alerts (1, 5, 10, 25…)",
+      "categoryPlans": "New deals in my categories",
+      "categoryPlansDesc": "Maximum 1 digest per day in your city",
+      "planStatus": "Moderation status",
+      "planStatusDesc": "Approval or rejection of your deals",
+      "commentsInApp": "Comments (in-app only)",
+      "commentsInAppDesc": "Shown in your notification center without push",
+      "quietHoursTitle": "Quiet hours (10:00 PM – 7:00 AM)",
+      "quietHoursDesc": "Non-urgent pushes are held overnight (Douala time) and delivered at 7:00 AM.",
+      "sendTest": "Send a test notification",
+      "testSent": "Test notification sent ({count} device(s)).",
+      "testFailed": "Unable to send test notification.",
+      "saved": "Preferences saved.",
+      "saveFailed": "Unable to save preferences."
+    }
   },
   "favorites": {
     "title": "My Favorites",

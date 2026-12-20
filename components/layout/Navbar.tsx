@@ -7,7 +7,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import {
-  Bell,
   Clapperboard,
   Download,
   Home,
@@ -30,6 +29,7 @@ import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { setLocaleCookie } from "@/lib/locale-cookie";
 
 const navLinks = [
@@ -48,7 +48,6 @@ export function Navbar() {
   const { user } = useUser();
   const queryClient = useQueryClient();
   const { resolvedTheme, setTheme } = useTheme();
-  const { unreadCount } = useNotifications(20);
   const [pendingNav, setPendingNav] = useState<{ from: string; href: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -114,25 +113,7 @@ export function Navbar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <Link
-            href={`/${locale}/notifications`}
-            prefetch
-            className={cn(
-              "interactive relative flex h-11 w-11 items-center justify-center rounded-full",
-              isReelsRoute
-                ? "text-white/80 hover:bg-white/10 hover:text-white"
-                : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]",
-            )}
-            aria-label={t("notifications")}
-            title={t("notifications")}
-          >
-            <Bell className="h-6 w-6" aria-hidden="true" />
-            {unreadCount > 0 && (
-              <span className="absolute right-1 top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-[10px] font-bold text-white">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </Link>
+          <NotificationCenter isReelsRoute={isReelsRoute} />
 
           <Link
             href={`/${locale}/profile/settings`}

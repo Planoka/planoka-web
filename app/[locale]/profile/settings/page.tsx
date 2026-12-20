@@ -209,7 +209,12 @@ export default function SettingsPage() {
           <SettingsRow
             icon={Bell}
             label={t("items.pushNotifications")}
-            trailing={<Toggle checked={pushEnabled} onChange={setPushEnabled} />}
+            href={`/${locale}/profile/settings/notifications`}
+            trailing={
+              <span className="mr-1 text-xs font-medium text-[var(--color-text-tertiary)]">
+                {pushEnabled ? "ON" : "OFF"}
+              </span>
+            }
           />
         </div>
 

@@ -186,8 +186,8 @@ self.addEventListener("push", (event) => {
   const title = typeof data.title === "string" && data.title ? data.title : "Planoka";
   const options = {
     body: typeof data.body === "string" ? data.body : "",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    icon: typeof data.icon === "string" ? data.icon : "/icons/icon-192.png",
+    badge: typeof data.badge === "string" ? data.badge : "/icons/icon-192.png",
     tag: typeof data.tag === "string" ? data.tag : "planoka-notification",
     renotify: true,
     vibrate: [150, 75, 150],
@@ -196,7 +196,15 @@ self.addEventListener("push", (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  const unreadCount = typeof data.unreadCount === "number" ? data.unreadCount : undefined;
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      typeof unreadCount === "number" && "setAppBadge" in self.navigator
+        ? self.navigator.setAppBadge(unreadCount).catch(() => {})
+        : Promise.resolve(),
+    ]),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
@@ -222,5 +230,30 @@ self.addEventListener("notificationclick", (event) => {
       }
       return undefined;
     }),
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const sub = await self.registration.pushManager.subscribe(
+          event.oldSubscription?.options || { userVisibleOnly: true },
+        );
+        const json = sub.toJSON();
+        if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+          await fetch("/api/push/subscription", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              endpoint: json.endpoint,
+              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+            }),
+          });
+        }
+      } catch {
+        // Ignore resubscribe failure when user session is absent
+      }
+    })(),
   );
 });

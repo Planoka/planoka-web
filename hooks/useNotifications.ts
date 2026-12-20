@@ -9,15 +9,31 @@ import type { Notification, NotificationType } from "@/types";
 interface ApiNotificationItem {
   id: string;
   userId: string;
-  type: NotificationType;
+  type: string;
   title?: string;
   message?: string;
-  planId?: string;
-  actorId?: string;
+  planId?: string | null;
+  actorId?: string | null;
   actorName?: string;
   actorAvatarUrl?: string | null;
   isRead: boolean;
   createdAt: string;
+}
+
+function mapNotificationType(rawType: string): NotificationType {
+  switch (rawType) {
+    case "NEW_FOLLOWER":
+    case "follow":
+      return "follow";
+    case "PLAN_BOOSTED":
+    case "boost":
+      return "boost";
+    case "COMMENT":
+    case "comment":
+      return "comment";
+    default:
+      return "system";
+  }
 }
 
 interface NotificationsPayload {
@@ -32,9 +48,9 @@ function normalizeNotification(raw: ApiNotificationItem): Notification {
   return {
     id: raw.id,
     user_id: raw.userId,
-    type: raw.type ?? "system",
-    plan_id: raw.planId,
-    sender_id: raw.actorId,
+    type: mapNotificationType(raw.type),
+    plan_id: raw.planId ?? undefined,
+    sender_id: raw.actorId ?? undefined,
     content: raw.message || raw.title || "",
     is_read: Boolean(raw.isRead),
     created_at: raw.createdAt || new Date().toISOString(),
@@ -86,9 +102,9 @@ export function useNotifications(limit = 30) {
         ? 60_000
         : false,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: false,
-    retry: 2,
-    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30_000),
+    refetchOnWindowFocus: true,
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(2000 * 2 ** attemptIndex, 60_000),
     staleTime: 30_000,
   });
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { notify } from "@/lib/notify";
+import { requestPushSoftPrompt } from "@/components/notifications/PushSoftPromptSheet";
 import { useAuth } from "@clerk/nextjs";
 import { AnimatePresence, m } from "motion/react";
 import { getPopoverMotion, useMotionLevel } from "@/lib/motion";
@@ -132,6 +133,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
       return;
     }
     boostPlan.mutate(plan.id);
+    requestPushSoftPrompt();
   };
 
   const handleLikeClick = (e: React.MouseEvent) => {
