@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { useNotifications } from "@/hooks/useNotifications";
+import { setLocaleCookie } from "@/lib/locale-cookie";
 
 const navLinks = [
   { key: "home", href: "/plans", icon: Home },
@@ -79,6 +80,7 @@ export function Navbar() {
 
   const switchLocale = () => {
     const nextLocale = locale === "fr" ? "en" : "fr";
+    setLocaleCookie(nextLocale);
     const nextPath = pathname.replace(/^\/(fr|en)(?=\/|$)/, `/${nextLocale}`);
     router.push(`${nextPath}${window.location.search}${window.location.hash}`);
   };

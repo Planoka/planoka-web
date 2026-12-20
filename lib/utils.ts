@@ -1,7 +1,5 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { formatDistanceToNow, format } from "date-fns";
-import { fr, enUS } from "date-fns/locale";
 import type { Locale } from "@/types";
 
 /** Utility pour merge les classes Tailwind */
@@ -9,19 +7,45 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Formater une date de façon relative (il y a 2h) */
-export function formatRelativeDate(date: string, locale: Locale = "fr") {
-  return formatDistanceToNow(new Date(date), {
-    addSuffix: true,
-    locale: locale === "fr" ? fr : enUS,
-  });
+/** Fuseau horaire de référence Planoka (Cameroun) */
+export const PLANOKA_TIME_ZONE = "Africa/Douala";
+
+function resolveIntlLocale(locale: Locale = "fr"): string {
+  return locale === "en" ? "en-CM" : "fr-CM";
 }
 
-/** Formater une date absolue */
+/** Formater une date de façon relative avec Intl.RelativeTimeFormat */
+export function formatRelativeDate(date: string, locale: Locale = "fr") {
+  const target = new Date(date);
+  const diffSeconds = Math.round((target.getTime() - Date.now()) / 1000);
+  const absSeconds = Math.abs(diffSeconds);
+  const rtf = new Intl.RelativeTimeFormat(resolveIntlLocale(locale), { numeric: "auto" });
+
+  if (absSeconds < 60) return rtf.format(diffSeconds, "second");
+  const diffMinutes = Math.round(diffSeconds / 60);
+  if (Math.abs(diffMinutes) < 60) return rtf.format(diffMinutes, "minute");
+  const diffHours = Math.round(diffMinutes / 60);
+  if (Math.abs(diffHours) < 24) return rtf.format(diffHours, "hour");
+  const diffDays = Math.round(diffHours / 24);
+  if (Math.abs(diffDays) < 30) return rtf.format(diffDays, "day");
+  const diffMonths = Math.round(diffDays / 30);
+  if (Math.abs(diffMonths) < 12) return rtf.format(diffMonths, "month");
+  return rtf.format(Math.round(diffDays / 365), "year");
+}
+
+/** Formater une date absolue dans le fuseau Africa/Douala */
 export function formatAbsoluteDate(date: string, locale: Locale = "fr") {
-  return format(new Date(date), "d MMM yyyy", {
-    locale: locale === "fr" ? fr : enUS,
-  });
+  return new Intl.DateTimeFormat(resolveIntlLocale(locale), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: PLANOKA_TIME_ZONE,
+  }).format(new Date(date));
+}
+
+/** Formater un nombre avec Intl.NumberFormat */
+export function formatNumber(value: number, locale: Locale = "fr") {
+  return new Intl.NumberFormat(resolveIntlLocale(locale)).format(value);
 }
 
 /** Générer l'URL de partage d'un plan */

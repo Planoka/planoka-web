@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { PwaInstallSection } from "@/components/landing/PwaInstallSection";
 import { usePlans } from "@/hooks/usePlans";
+import { setLocaleCookie } from "@/lib/locale-cookie";
 
 const navigation = [
   { id: "decouvrir", key: "discover" },
@@ -111,6 +112,7 @@ export function LandingPageClient() {
   }, []);
 
   const changeLocale = (nextLocale: "fr" | "en") => {
+    setLocaleCookie(nextLocale);
     const pathWithoutLocale = pathname.replace(new RegExp(`^/${locale}(?=/|$)`), "") || "/";
     router.push(`/${nextLocale}${pathWithoutLocale}`);
   };

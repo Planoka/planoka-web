@@ -7,6 +7,7 @@ import { Globe } from "lucide-react";
 import { locales, type Locale } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { IS_MOCK_MODE, usersApi } from "@/lib/api";
+import { setLocaleCookie } from "@/lib/locale-cookie";
 
 export function LanguageToggle() {
   const locale = useLocale();
@@ -18,6 +19,7 @@ export function LanguageToggle() {
   const toggleLocale = () => {
     const currentIndex = locales.indexOf(locale as Locale);
     const nextLocale = locales[(currentIndex + 1) % locales.length];
+    setLocaleCookie(nextLocale);
     const pathWithoutLocale = pathname.replace(new RegExp(`^/${locale}`), "") || "/";
     if (isSignedIn && !IS_MOCK_MODE) {
       usersApi.updateMe({ langue: nextLocale === "en" ? "EN" : "FR" }).catch(() => {});

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
+import { getLocale } from "next-intl/server";
 import { ThemeProviderWrapper } from "@/components/providers/ThemeProviderWrapper";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
@@ -85,14 +86,21 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let lang = "fr";
+  try {
+    lang = await getLocale();
+  } catch {
+    lang = "fr";
+  }
+
   return (
     <html
-      lang="fr"
+      lang={lang}
       className={`${inter.variable} ${outfit.variable} h-full antialiased`}
       suppressHydrationWarning
     >

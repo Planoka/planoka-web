@@ -317,7 +317,8 @@
       "descriptionMin": "La description doit contenir au moins 20 caractères",
       "descriptionMax": "La description ne peut pas dépasser 2000 caractères",
       "categoryRequired": "La catégorie est requise",
-      "cityRequired": "La ville est requise"
+      "cityRequired": "La ville est requise",
+      "whatsappInvalid": "Numéro WhatsApp invalide"
     }
   },
   "categories": {
@@ -847,6 +848,10 @@
     "dismiss": "Fermer",
     "updateReady": "Nouvelle version disponible",
     "updateReload": "Actualiser"
+  },
+  "metadata": {
+    "title": "Planoka — Les meilleurs bons plans au Cameroun",
+    "description": "Découvrez et partagez les meilleurs bons plans locaux au Cameroun : restaurants, sorties, promotions, services et loisirs."
   },
   "confirm": {
     "confirm": "Confirmer",

@@ -47,7 +47,7 @@ export const addPlanSchema = z.object({
     .string()
     .trim()
     .max(32)
-    .refine((val) => !val || /^[+\d\s()-]{6,32}$/.test(val), "Numéro WhatsApp invalide")
+    .refine((val) => !val || /^[+\d\s()-]{6,32}$/.test(val), "validation.whatsappInvalid")
     .optional(),
   image_file: z
     .instanceof(File)

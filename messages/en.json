@@ -317,7 +317,8 @@
       "descriptionMin": "Description must be at least 20 characters",
       "descriptionMax": "Description cannot exceed 2000 characters",
       "categoryRequired": "Category is required",
-      "cityRequired": "City is required"
+      "cityRequired": "City is required",
+      "whatsappInvalid": "Invalid WhatsApp number"
     }
   },
   "categories": {
@@ -847,6 +848,10 @@
     "dismiss": "Close",
     "updateReady": "New version available",
     "updateReload": "Refresh"
+  },
+  "metadata": {
+    "title": "Planoka — Best local deals in Cameroon",
+    "description": "Discover and share the best local deals in Cameroon: restaurants, outings, promotions, services, and leisure."
   },
   "confirm": {
     "confirm": "Confirm",
