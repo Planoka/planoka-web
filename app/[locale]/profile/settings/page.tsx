@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
-import { motion } from "motion/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { m } from "motion/react";
 import { IS_MOCK_MODE, usersApi } from "@/lib/api";
 import { setLocaleCookie } from "@/lib/locale-cookie";
+import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
 import {
@@ -22,117 +24,131 @@ import {
   HelpCircle,
   MessageSquareText,
   FileText,
+  Scale,
+  Users,
   Cookie,
   ChevronRight,
   LogOut,
   Loader2,
 } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { cn } from "@/lib/utils";
 
-/* ─── Toggle Switch ─── */
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+const emptySubscribe = () => () => {};
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="relative h-7 w-[50px] shrink-0 rounded-full transition-colors duration-200"
-      style={{
-        backgroundColor: checked ? "var(--color-primary)" : "var(--color-border-strong)",
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!checked);
       }}
+      className={cn(
+        "interactive-switch relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200",
+        checked ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-strong)]"
+      )}
     >
-      <motion.div
-        className="absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-sm"
-        animate={{ left: checked ? 23 : 2 }}
-        transition={{ type: "spring", stiffness: 500, damping: 30 }}
+      <span
+        className={cn(
+          "block h-5.5 w-5.5 rounded-full bg-white shadow-sm transition-transform duration-200",
+          checked ? "translate-x-[22px]" : "translate-x-[3px]"
+        )}
       />
     </button>
   );
 }
 
-/* ─── Settings Row ─── */
 function SettingsRow({
   icon: Icon,
   label,
   href,
   trailing,
   onClick,
-  danger,
+  accent = "default",
 }: {
   icon: React.ElementType;
   label: string;
   href?: string;
   trailing?: React.ReactNode;
   onClick?: () => void;
-  danger?: boolean;
+  accent?: "primary" | "default";
 }) {
   const content = (
-    <div
-      className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-[var(--color-bg-surface)] active:bg-[var(--color-bg-surface)]"
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (onClick && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          onClick();
-        }
-      }}
-      tabIndex={onClick ? 0 : undefined}
-      role={onClick ? "button" : undefined}
-    >
-      <Icon
-        className="h-5 w-5 shrink-0"
-        style={{
-          color: danger ? "var(--color-danger)" : "var(--color-text-tertiary)",
-        }}
-      />
+    <div className="flex min-h-[56px] items-center gap-3.5 px-4 py-3 sm:px-5">
       <span
-        className="flex-1 text-[15px] font-medium"
-        style={{
-          color: danger ? "var(--color-danger)" : "var(--color-text-primary)",
-        }}
+        className={cn(
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
+          accent === "primary"
+            ? "bg-[var(--color-primary-light)] text-[var(--color-primary)]"
+            : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]"
+        )}
       >
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+      </span>
+      <span className="flex-1 text-[15px] font-medium text-[var(--color-text-primary)]">
         {label}
       </span>
-      {trailing ?? <ChevronRight className="h-4.5 w-4.5 text-[var(--color-text-tertiary)]" />}
+      {trailing ?? (
+        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-text-tertiary)]" aria-hidden="true" />
+      )}
     </div>
   );
 
   if (href) {
-    return <Link href={href}>{content}</Link>;
+    return (
+      <Link href={href} className="interactive-row block transition-colors hover:bg-[var(--color-bg-surface)]/70">
+        {content}
+      </Link>
+    );
   }
-  return content;
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="interactive-row block w-full text-left transition-colors hover:bg-[var(--color-bg-surface)]/70"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div>{content}</div>;
 }
 
-/* ─── Section Header ─── */
 function SectionHeader({ title }: { title: string }) {
   return (
-    <p className="mt-7 mb-2 px-5 text-[11px] font-bold tracking-[0.12em] text-[var(--color-text-tertiary)] uppercase">
+    <h2 className="mt-7 mb-2.5 px-2 text-[11px] font-bold tracking-[0.12em] text-[var(--color-text-tertiary)] uppercase">
       {title}
-    </p>
+    </h2>
   );
 }
 
-/* ═══════════════════════════════════════
-   SETTINGS PAGE
-═══════════════════════════════════════ */
 export default function SettingsPage() {
   const locale = useLocale();
   const t = useTranslations("profile.settings");
   const tPwa = useTranslations("pwa");
-  const { isInstalled, inAppName, modalMode, setModalMode, install } = usePwaInstall();
   const router = useRouter();
   const { signOut } = useClerk();
   const { isSignedIn } = useAuth();
+  const queryClient = useQueryClient();
   const { resolvedTheme, setTheme } = useTheme();
+  const { isInstalled, inAppName, modalMode, setModalMode, install } = usePwaInstall();
 
-  const [pushEnabled] = useState(true);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const isDark = mounted && resolvedTheme === "dark";
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const isDark = resolvedTheme === "dark";
 
   const handleSignOut = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
     try {
+      await clearAllClientCaches(queryClient);
       await signOut();
       notify.successMessage(t("signOutSuccess"));
       router.push(`/${locale}`);
@@ -151,11 +167,11 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-page)] pb-28 md:pb-8">
-      {/* ═══ HEADER ═══ */}
-      <div className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg-card)]/95 backdrop-blur-md">
+    <div className="min-h-screen bg-[var(--color-bg-page)] pb-28 md:pb-12">
+      <div className="sticky top-0 z-40 bg-[var(--color-bg-page)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
           <button
+            type="button"
             onClick={() => {
               if (typeof window !== "undefined" && window.history.length > 1) {
                 router.back();
@@ -163,64 +179,54 @@ export default function SettingsPage() {
                 router.push(`/${locale}/profile`);
               }
             }}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--color-bg-surface)] active:scale-95"
-            aria-label="Retour"
+            className="interactive-icon-btn flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-bg-card)] text-[var(--color-text-primary)] shadow-xs"
+            aria-label={t("back")}
           >
-            <ArrowLeft className="h-5 w-5 text-[var(--color-text-primary)]" />
+            <ArrowLeft className="h-5 w-5" />
           </button>
+          <span className="text-base font-semibold text-[var(--color-text-primary)]">
+            {t("title")}
+          </span>
         </div>
       </div>
 
-      {/* ═══ TITLE ═══ */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
+      <m.div
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="mx-auto max-w-2xl px-5 pt-6"
+        transition={{ duration: 0.25 }}
+        className="mx-auto max-w-2xl px-4 pt-3"
       >
-        <h1 className="text-[28px] font-bold tracking-tight text-[var(--color-text-primary)]">
-          {t("title")}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-text-tertiary)]">{t("subtitle")}</p>
-      </motion.div>
+        <div className="mb-2 px-1">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
+            {t("title")}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{t("subtitle")}</p>
+        </div>
 
-      {/* ═══ SECTIONS ═══ */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="mx-auto max-w-2xl"
-      >
-        {/* ── COMPTE ── */}
         <SectionHeader title={t("sections.account")} />
-        <div className="mx-4 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]">
+        <div className="overflow-hidden rounded-3xl bg-[var(--color-bg-card)] shadow-[var(--shadow-card)] divide-y divide-[var(--color-border)]/50">
           <SettingsRow
             icon={UserRoundPen}
             label={t("items.editProfile")}
             href={`/${locale}/profile/edit`}
+            accent="primary"
           />
-          <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow
             icon={ShieldCheck}
             label={t("items.security")}
             href={`/${locale}/profile/security`}
+            accent="primary"
           />
-          <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow
             icon={Bell}
             label={t("items.pushNotifications")}
             href={`/${locale}/profile/settings/notifications`}
-            trailing={
-              <span className="mr-1 text-xs font-medium text-[var(--color-text-tertiary)]">
-                {pushEnabled ? "ON" : "OFF"}
-              </span>
-            }
+            accent="primary"
           />
         </div>
 
-        {/* ── PRÉFÉRENCES ── */}
         <SectionHeader title={t("sections.preferences")} />
-        <div className="mx-4 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]">
+        <div className="overflow-hidden rounded-3xl bg-[var(--color-bg-card)] shadow-[var(--shadow-card)] divide-y divide-[var(--color-border)]/50">
           <SettingsRow
             icon={Globe}
             label={t("items.language")}
@@ -233,46 +239,48 @@ export default function SettingsPage() {
               router.push(`/${nextLocale}/profile/settings`);
             }}
             trailing={
-              <span className="mr-1 text-sm text-[var(--color-text-tertiary)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
                 {locale === "fr" ? "Français" : "English"}
               </span>
             }
           />
-          <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow
             icon={Moon}
             label={t("items.darkMode")}
-            trailing={<Toggle checked={isDark} onChange={handleDarkToggle} />}
+            onClick={() => handleDarkToggle(!isDark)}
+            trailing={
+              <Toggle
+                checked={isDark}
+                onChange={handleDarkToggle}
+                label={t("items.darkMode")}
+              />
+            }
           />
           {!isInstalled && (
-            <>
-              <div className="mx-5 h-px bg-[var(--color-border)]" />
-              <SettingsRow
-                icon={Download}
-                label={tPwa("installTitle")}
-                onClick={() => void install()}
-              />
-            </>
+            <SettingsRow
+              icon={Download}
+              label={tPwa("installTitle")}
+              onClick={() => void install()}
+              accent="primary"
+            />
           )}
         </div>
 
-        {/* ── SUPPORT & LÉGAL ── */}
         <SectionHeader title={t("sections.support")} />
-        <div className="mx-4 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]">
+        <div className="overflow-hidden rounded-3xl bg-[var(--color-bg-card)] shadow-[var(--shadow-card)] divide-y divide-[var(--color-border)]/50">
           <SettingsRow
             icon={HelpCircle}
             label={t("items.help")}
             onClick={() => notify.infoMessage(t("soon"))}
           />
-          <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow
             icon={MessageSquareText}
             label={t("items.contact")}
             onClick={() => notify.infoMessage(t("soon"))}
           />
-          <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow icon={FileText} label={t("items.privacy")} href={`/${locale}/privacy`} />
-          <div className="mx-5 h-px bg-[var(--color-border)]" />
+          <SettingsRow icon={Scale} label={t("items.terms")} href={`/${locale}/terms`} />
+          <SettingsRow icon={Users} label={t("items.communityRules")} href={`/${locale}/community-rules`} />
           <SettingsRow
             icon={Cookie}
             label={t("items.cookiePreferences")}
@@ -280,12 +288,12 @@ export default function SettingsPage() {
           />
         </div>
 
-        {/* ── SIGN OUT ── */}
-        <div className="mx-4 mt-8">
+        <div className="mt-7">
           <button
+            type="button"
             onClick={handleSignOut}
             disabled={isSigningOut}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-red-50 py-4 text-[15px] font-bold text-[var(--color-danger)] transition-all hover:bg-red-100 active:scale-[0.98] disabled:opacity-60 dark:bg-red-950/30 dark:hover:bg-red-950/50"
+            className="interactive-btn flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-red-500/10 py-3.5 text-[15px] font-semibold text-[var(--color-danger)] transition-colors hover:bg-red-500/15 disabled:opacity-60"
           >
             {isSigningOut ? (
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -296,11 +304,11 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        {/* ── App version ── */}
-        <p className="mt-4 mb-8 text-center text-xs text-[var(--color-text-tertiary)]">
+        <p className="mt-5 mb-6 text-center text-xs text-[var(--color-text-tertiary)]">
           Planoka v1.0.0 ({t("build")} 42)
         </p>
-      </motion.div>
+      </m.div>
+
       <PwaInstallModal
         mode={modalMode}
         inAppName={inAppName}

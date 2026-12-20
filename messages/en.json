@@ -523,8 +523,11 @@
         "help": "Help Center & FAQ",
         "contact": "Contact us",
         "privacy": "Privacy Policy",
+        "terms": "Terms of Use",
+        "communityRules": "Community Rules",
         "cookiePreferences": "Cookie preferences"
       },
+      "back": "Back",
       "signOut": "Sign out",
       "signOutSuccess": "Successfully signed out",
       "signOutError": "Error signing out",

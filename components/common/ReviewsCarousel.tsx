@@ -220,7 +220,7 @@ function ReviewCard({ review, onClick }: { review: Review; onClick: () => void }
               key={i}
               className={cn(
                 "h-4 w-4",
-                i < review.rating ? "fill-amber-400 text-amber-400" : "fill-gray-200 text-gray-200"
+                i < review.rating ? "fill-amber-400 text-amber-400" : "fill-[var(--color-border-strong)] text-[var(--color-border-strong)]"
               )}
             />
           ))}
@@ -295,7 +295,7 @@ function ReviewModal({ review, onClose }: { review: Review; onClose: () => void 
 
         <div className="mb-4 flex items-center gap-1">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Star key={i} className={cn("h-5 w-5", i < review.rating ? "fill-amber-400 text-amber-400" : "fill-gray-200 text-gray-200")} />
+            <Star key={i} className={cn("h-5 w-5", i < review.rating ? "fill-amber-400 text-amber-400" : "fill-[var(--color-border-strong)] text-[var(--color-border-strong)]")} />
           ))}
           <span className="ml-2 text-sm font-medium text-[var(--color-text-secondary)]">{review.rating}/5</span>
         </div>
@@ -374,7 +374,7 @@ function WriteReviewModal({ onClose }: { onClose: () => void }) {
                     onClick={() => setRating(star)}
                     className="transition-transform hover:scale-110 active:scale-95"
                   >
-                    <Star className={cn("h-8 w-8 transition-colors", (hoveredStar || rating) >= star ? "fill-amber-400 text-amber-400" : "fill-gray-200 text-gray-200")} />
+                    <Star className={cn("h-8 w-8 transition-colors", (hoveredStar || rating) >= star ? "fill-amber-400 text-amber-400" : "fill-[var(--color-border-strong)] text-[var(--color-border-strong)]")} />
                   </button>
                 ))}
                 {rating > 0 && <span className="ml-2 text-sm text-[var(--color-text-tertiary)]">{rating}/5</span>}

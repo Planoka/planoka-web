@@ -523,8 +523,11 @@
         "help": "Centre d'aide et FAQ",
         "contact": "Nous contacter",
         "privacy": "Politique de confidentialité",
+        "terms": "Conditions d'utilisation",
+        "communityRules": "Règles de la communauté",
         "cookiePreferences": "Préférences de cookies"
       },
+      "back": "Retour",
       "signOut": "Déconnexion",
       "signOutSuccess": "Déconnexion réussie",
       "signOutError": "Erreur lors de la déconnexion",

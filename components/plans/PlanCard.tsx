@@ -327,12 +327,12 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                 aria-pressed={favorited}
                 aria-busy={favoritePlan.isPending || undefined}
                 disabled={favoritePlan.isPending}
-                className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-lg md:h-10 md:w-10"
+                className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-bg-card)]/90 shadow-lg backdrop-blur-sm md:h-10 md:w-10"
                 aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
               >
                 <Bookmark
                   className={`h-5 w-5 transition-colors ${
-                    favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : "text-gray-800"
+                    favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : "text-[var(--color-text-primary)]"
                   }`}
                 />
               </button>

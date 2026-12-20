@@ -557,7 +557,7 @@ function FavoriteGridCard({
               e.stopPropagation();
               onRemove(plan);
             }}
-            className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[var(--color-primary)] opacity-100 backdrop-blur-sm transition-all hover:scale-110 active:scale-90 md:opacity-0 md:group-hover:opacity-100"
+            className="interactive-icon-btn absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-bg-card)]/90 text-[var(--color-primary)] opacity-100 backdrop-blur-sm md:opacity-0 md:group-hover:opacity-100"
             aria-label="Retirer des favoris"
           >
             <Bookmark className="h-4 w-4 fill-[var(--color-primary)]" />

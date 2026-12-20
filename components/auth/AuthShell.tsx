@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, Compass, MapPin, ShieldCheck } from "lucide-react";
@@ -62,10 +63,15 @@ export function AuthShell({
       <div className="hidden flex-col justify-between bg-[#14110f] p-10 text-white lg:flex">
         <div className="flex items-center justify-between">
           <Link href={`/${locale}`} className="inline-flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-primary)] text-lg font-black text-white">
-              P
-            </span>
-            <span className="text-xl font-bold tracking-tight">Planoka</span>
+            <Image
+              src="/icons/logo.png"
+              alt="Planoka"
+              width={120}
+              height={38}
+              className="h-8 w-auto object-contain"
+              priority
+              unoptimized
+            />
           </Link>
           <Link
             href={`/${locale}/plans`}
@@ -104,10 +110,15 @@ export function AuthShell({
       <div className="flex flex-col items-center justify-center px-4 py-8 sm:px-8">
         <div className="mb-6 flex w-full max-w-[420px] items-center justify-between lg:hidden">
           <Link href={`/${locale}`} className="inline-flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-primary)] text-base font-black text-white">
-              P
-            </span>
-            <span className="text-lg font-bold text-[var(--color-text-primary)]">Planoka</span>
+            <Image
+              src="/icons/logo.png"
+              alt="Planoka"
+              width={108}
+              height={34}
+              className="h-7 w-auto object-contain"
+              priority
+              unoptimized
+            />
           </Link>
           <Link
             href={`/${locale}/plans`}
