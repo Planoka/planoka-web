@@ -1,16 +1,22 @@
 import { Suspense } from "react";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import PlansPageClient from "@/components/feed/PlansPageClient";
-import { prefetchPublicHomeData } from "@/lib/server-prefetch";
+import { prefetchPublicPlansData } from "@/lib/server-prefetch";
+import PlansLoading from "./loading";
 
-export default async function PlansPage() {
-  const queryClient = await prefetchPublicHomeData();
-
+async function PlansHydratedContent() {
+  const queryClient = await prefetchPublicPlansData();
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Suspense fallback={<div className="mx-auto max-w-2xl p-4" />}>
-        <PlansPageClient />
-      </Suspense>
+      <PlansPageClient />
     </HydrationBoundary>
+  );
+}
+
+export default function PlansPage() {
+  return (
+    <Suspense fallback={<PlansLoading />}>
+      <PlansHydratedContent />
+    </Suspense>
   );
 }

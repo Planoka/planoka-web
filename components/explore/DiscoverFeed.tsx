@@ -145,7 +145,7 @@ export function DiscoverFeed({
   const currentReel = reels[currentIndex];
 
   useEffect(() => {
-    if (hasMore && !isLoadingMore && onLoadMore && reels.length > 0 && currentIndex >= reels.length - 3) {
+    if (hasMore && !isLoadingMore && onLoadMore && reels.length > 0 && currentIndex >= reels.length - 2) {
       onLoadMore();
     }
   }, [currentIndex, hasMore, isLoadingMore, onLoadMore, reels.length]);

@@ -22,7 +22,7 @@ import {
 import { useGlobalSearch } from "@/hooks/useSearch";
 import { useRecommendedFeed } from "@/hooks/useFeed";
 import { useCategories } from "@/hooks/useCategories";
-import { CAMEROON_CITIES } from "@/lib/constants";
+import { CAMEROON_CITIES, SEARCH_FEED_PAGE_SIZE } from "@/lib/constants";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import type { Category, Plan } from "@/types";
@@ -182,7 +182,7 @@ export default function SearchPageClient() {
     isFetchingNextPage,
     fetchNextPage,
     refetch: refetchFeed,
-  } = useRecommendedFeed();
+  } = useRecommendedFeed(SEARCH_FEED_PAGE_SIZE);
   const { data: categories = [] } = useCategories();
 
   useEffect(() => {
@@ -272,7 +272,7 @@ export default function SearchPageClient() {
       ([entry]) => {
         if (entry.isIntersecting) void fetchNextPage();
       },
-      { rootMargin: "600px" }
+      { rootMargin: "900px" }
     );
     observer.observe(node);
     return () => observer.disconnect();

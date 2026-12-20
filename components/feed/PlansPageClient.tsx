@@ -247,7 +247,7 @@ function PlansPageContent() {
           void fetchNextPage();
         }
       },
-      { rootMargin: "400px" }
+      { rootMargin: "900px" }
     );
 
     observer.observe(node);
