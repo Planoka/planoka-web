@@ -666,424 +666,469 @@ function PlanDetailContent() {
   const CategoryIcon = cat!.icon;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-page)] pb-20">
-      {/* HERO — Full-bleed backdrop + centered media (double-tap to like) */}
-      <div
-        onDoubleClick={handleDoubleTapLike}
-        className="relative min-h-[300px] w-full overflow-hidden bg-neutral-950 select-none sm:min-h-[380px]"
-        style={{ height: "min(70vw, 520px)" }}
-      >
-        {plan.image_url && (
-          <Image
-            src={getCloudinaryImageUrl(plan.image_url, 400)!}
-            alt=""
-            fill
-            aria-hidden="true"
-            className="scale-110 object-cover opacity-35 blur-2xl"
-            sizes="100vw"
-          />
-        )}
-        <div className="relative z-10 mx-auto flex h-full w-full max-w-4xl items-center justify-center">
-          {plan.video_url ? (
-            <m.div
-              layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
-              className="absolute inset-0"
+    <div className="min-h-screen bg-[var(--color-bg-page)] pb-24 md:pb-12">
+      {/* Compact Top Bar */}
+      <div className="sticky top-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] z-30 bg-[var(--color-bg-page)]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleBackNavigation}
+              className="interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)]"
+              aria-label="Retour"
             >
-              <video
-                src={getCloudinaryVideoUrl(plan.video_url)}
-                poster={
-                  plan.image_url ??
-                  getCloudinaryVideoPoster(plan.video_url) ??
-                  "/images/mascotte-introuvable.png"
-                }
-                controls
-                playsInline
-                autoPlay
-                muted
-                preload="metadata"
-                className="h-full w-full object-contain object-center"
-              />
-            </m.div>
-          ) : (
-            (() => {
-              const gallery =
-                plan.images && plan.images.length > 0
-                  ? plan.images
-                  : plan.image_url
-                    ? [plan.image_url]
-                    : [];
-              if (gallery.length === 0) {
-                return (
-                  <div
-                    className="absolute inset-0"
-                    style={{ backgroundColor: `${cat!.color}20` }}
-                  />
-                );
-              }
-              const safeIdx = Math.min(slideIndex, gallery.length - 1);
-              return (
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <span
+              className="inline-flex items-center gap-1.5 truncate rounded-full bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-bold tracking-wide uppercase shadow-[var(--shadow-surface)]"
+              style={{ color: cat!.color }}
+            >
+              <CategoryIcon size={13} strokeWidth={2.5} />
+              <span className="truncate">{cat!.label}</span>
+            </span>
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowHeroMenu((v) => !v)}
+              aria-expanded={showHeroMenu}
+              aria-haspopup="menu"
+              className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)]"
+              aria-label="Plus d'options"
+            >
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
+            <AnimatePresence>
+              {showHeroMenu && (
                 <>
+                  <div className="fixed inset-0 z-10" onClick={() => setShowHeroMenu(false)} />
                   <m.div
-                    layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
-                    className="absolute inset-0"
+                    role="menu"
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute top-12 right-0 z-20 w-52 rounded-2xl bg-[var(--surface-floating)] p-1.5 shadow-[var(--shadow-floating)]"
                   >
-                    <Image
-                      src={getCloudinaryImageUrl(gallery[safeIdx], 1200)!}
-                      alt={`${plan.titre} (${safeIdx + 1}/${gallery.length})`}
-                      fill
-                      priority
-                      className="object-contain object-center"
-                      sizes="(max-width: 896px) 100vw, 896px"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(window.location.href);
+                        notify.successMessage(t("linkCopied"));
+                        setShowHeroMenu(false);
+                      }}
+                      className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] md:min-h-0"
+                    >
+                      <LinkIcon className="h-4 w-4 text-[var(--color-text-tertiary)]" /> {t("copyLink")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowHeroMenu(false);
+                        handleOpenShare();
+                      }}
+                      className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] md:min-h-0"
+                    >
+                      <Share2 className="h-4 w-4 text-[var(--color-text-tertiary)]" /> {t("share")}
+                    </button>
+                    {isOwner ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditTitre(plan.titre);
+                            setEditVille(plan.ville);
+                            setEditCategoryId(plan.categorie_id || plan.category?.id || "");
+                            setEditDesc(plan.description);
+                            setShowHeroMenu(false);
+                            setShowEditDialog(true);
+                          }}
+                          className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] md:min-h-0"
+                        >
+                          <Pencil className="h-4 w-4 text-[var(--color-text-tertiary)]" /> Modifier
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowHeroMenu(false);
+                            setShowDeleteDialog(true);
+                          }}
+                          className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-danger)] hover:bg-red-500/10 md:min-h-0"
+                        >
+                          <Trash2 className="h-4 w-4" /> Supprimer
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowHeroMenu(false);
+                          if (!IS_MOCK_MODE && !isSignedIn) {
+                            notify.info("signInToReport");
+                            return;
+                          }
+                          setShowReport(true);
+                        }}
+                        className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-danger)] hover:bg-red-500/10 md:min-h-0"
+                      >
+                        <Flag className="h-4 w-4" /> Signaler ce plan
+                      </button>
+                    )}
                   </m.div>
-                  {gallery.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSlideIndex((i) => (i - 1 + gallery.length) % gallery.length);
-                        }}
-                        className="absolute top-1/2 left-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70"
-                        aria-label="Image précédente"
-                      >
-                        <ChevronLeft className="h-5 w-5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSlideIndex((i) => (i + 1) % gallery.length);
-                        }}
-                        className="absolute top-1/2 right-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70"
-                        aria-label="Image suivante"
-                      >
-                        <ChevronRight className="h-5 w-5" />
-                      </button>
-                      <div className="absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-md">
-                        {gallery.map((_, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSlideIndex(idx);
-                            }}
-                            className={cn(
-                              "h-1.5 rounded-full transition-all",
-                              idx === safeIdx ? "w-4 bg-white" : "w-1.5 bg-white/50"
-                            )}
-                            aria-label={`Image ${idx + 1}`}
-                          />
-                        ))}
-                      </div>
-                    </>
-                  )}
                 </>
-              );
-            })()
-          )}
-        </div>
-
-        {/* Gradient overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
-
-        {/* Double-tap heart burst */}
-        <AnimatePresence>
-          {showHeartBurst && (
-            <motion.div
-              initial={{ scale: 0.3, opacity: 0 }}
-              animate={{ scale: 1.2, opacity: 1 }}
-              exit={{ scale: 1.6, opacity: 0 }}
-              transition={{ duration: 0.45 }}
-              className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
-            >
-              <Zap className="h-24 w-24 fill-[var(--color-primary)] text-[var(--color-primary)] drop-shadow-2xl" />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Back button */}
-        <button
-          onClick={handleBackNavigation}
-          className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 transition-all hover:bg-white active:scale-90 sm:top-5"
-          aria-label="Retour"
-        >
-          <ArrowLeft className="h-5 w-5 text-gray-900" />
-        </button>
-
-        {/* More options */}
-        <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-20 sm:top-5">
-          <button
-            type="button"
-            onClick={() => setShowHeroMenu((v) => !v)}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-md transition-all hover:bg-white active:scale-90"
-            aria-label="Plus d'options"
-          >
-            <MoreHorizontal className="h-5 w-5 text-gray-900" />
-          </button>
-          {showHeroMenu && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setShowHeroMenu(false)} />
-              <div className="absolute top-12 right-0 z-20 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(window.location.href);
-                    notify.successMessage(t("linkCopied"));
-                    setShowHeroMenu(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
-                >
-                  <LinkIcon className="h-4 w-4" /> {t("copyLink")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowHeroMenu(false);
-                    handleOpenShare();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
-                >
-                  <Share2 className="h-4 w-4" /> {t("share")}
-                </button>
-                {isOwner && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditTitre(plan.titre);
-                        setEditVille(plan.ville);
-                        setEditCategoryId(plan.categorie_id || plan.category?.id || "");
-                        setEditDesc(plan.description);
-                        setShowHeroMenu(false);
-                        setShowEditDialog(true);
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
-                    >
-                      <Pencil className="h-4 w-4" /> Modifier
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowHeroMenu(false);
-                        setShowDeleteDialog(true);
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 hover:bg-white/10"
-                    >
-                      <Trash2 className="h-4 w-4" /> Supprimer
-                    </button>
-                  </>
-                )}
-                {!isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowHeroMenu(false);
-                      if (!IS_MOCK_MODE && !isSignedIn) {
-                        notify.info("signInToReport");
-                        return;
-                      }
-                      setShowReport(true);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 hover:bg-white/10"
-                  >
-                    <Flag className="h-4 w-4" /> Signaler ce plan
-                  </button>
-                )}
-              </div>
-            </>
-          )}
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
 
-      {/* CONTENT CARD */}
-      <div
-        className="relative z-10 -mt-6 rounded-t-3xl bg-[var(--color-bg-card)] pt-10 shadow-xl"
-        style={{ minHeight: "calc(100vh - min(56vw, 520px) - 90px)" }}
-      >
-        <div className="absolute top-0 left-5 z-20 -translate-y-1/2 sm:left-6 lg:left-14 xl:left-20">
-          <span
-            className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-[11px] font-bold tracking-wider text-[var(--color-text-primary)] uppercase shadow-sm"
-            style={{ borderColor: cat!.color, color: cat!.color }}
-          >
-            <CategoryIcon size={12} strokeWidth={2.5} />
-            {cat!.label}
-          </span>
-        </div>
-        <div className="mx-auto max-w-2xl px-5 pb-16">
+      {/* FACEBOOK-STYLE POST CARD */}
+      <div className="mx-auto max-w-2xl px-0 pt-2 sm:px-4">
+        <article className="overflow-hidden bg-[var(--surface-elevated)] shadow-[var(--shadow-surface)] sm:rounded-3xl">
           {plan.status === "pending" && (
-            <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <div className="mx-4 mt-4 rounded-2xl bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-300">
               {locale === "en"
                 ? "This plan is pending moderation and is only visible to you for now."
                 : "Ce plan est en attente de validation et n'est visible que par vous pour le moment."}
             </div>
           )}
-          {/* Title + location */}
-          <div className="mb-6">
-            <h1 className="text-2xl leading-tight font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
-              {plan.titre}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-[var(--color-text-tertiary)]">
-              <span className="flex items-center gap-1.5">
-                <MapPin size={14} className="text-[var(--color-primary)]" />
-                <span className="font-medium">{plan.ville}</span>
-                {plan.location_source === "CITY" && (
-                  <span className="text-xs">
-                    {locale === "en" ? "(approximate area)" : "(zone approximative)"}
-                  </span>
-                )}
-              </span>
-              {plan.latitude != null && plan.longitude != null && (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${plan.latitude},${plan.longitude}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-light)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary)] transition-opacity hover:opacity-80"
-                >
-                  <Navigation size={11} />
-                  {t("getDirections")}
-                </a>
-              )}
-            </div>
-          </div>
 
-          {/* Action pills row */}
-          <div className="mb-6 flex items-center gap-2">
-            {/* Like (Heart -> boost) */}
-            <motion.button
-              onClick={handleLike}
-              whileTap={{ scale: 0.95 }}
-              className={cn(
-                "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold whitespace-nowrap transition-all",
-                liked
-                  ? "border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)]"
-                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]/40"
-              )}
-            >
-              <Zap size={14} className={cn("transition-all", liked && "fill-[var(--color-primary)]")} />
-              <span className="leading-none">
-                {likesCount} {t("favorite")}
-              </span>
-            </motion.button>
-
-            {/* Save (Bookmark -> favorite) */}
-            <motion.button
-              onClick={handleFavorite}
-              whileTap={{ scale: 0.95 }}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold transition-all",
-                favorited
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                  : "border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)]"
-              )}
-            >
-              <Bookmark size={14} className={cn("transition-all", favorited && "fill-white")} />
-              <span>{t("save")}</span>
-            </motion.button>
-
-            {/* Share */}
-            <motion.button
-              onClick={handleOpenShare}
-              whileTap={{ scale: 0.95 }}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-text-tertiary)] transition-all hover:border-[var(--color-border-strong)]"
-            >
-              <Share2 size={14} />
-              <span>{t("share")}</span>
-            </motion.button>
-          </div>
-
-          {/* Author section */}
-          {plan.author && (
-            <div
-              onClick={() => router.push(`/${locale}/users/${plan.user_id}`)}
-              className="mb-6 flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-4 transition-all hover:border-[var(--color-primary)]/40"
-            >
-              <div className="flex items-center gap-3">
-                <Avatar src={plan.author.avatar_url} name={plan.author.nom} size={46} />
-                <div>
-                  <p className="text-sm font-bold text-[var(--color-text-primary)]">
+          {/* 1. Post Header: Author + Meta + Follow */}
+          <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 sm:px-5">
+            {plan.author ? (
+              <Link
+                href={`/${locale}/users/${plan.user_id}`}
+                className="interactive-link flex min-w-0 items-center gap-3"
+              >
+                <Avatar src={plan.author.avatar_url} name={plan.author.nom} size={44} />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-bold text-[var(--color-text-primary)]">
                     {plan.author.nom}
                   </p>
-                  <p className="text-xs text-[var(--color-text-tertiary)]">{t("creator")}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-tertiary)]">
+                    <span>{timeAgo(plan.created_at, t)}</span>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={12} className="text-[var(--color-primary)]" />
+                      {plan.ville}
+                    </span>
+                  </div>
                 </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-tertiary)]">
+                <MapPin size={13} className="text-[var(--color-primary)]" />
+                <span>{plan.ville}</span>
               </div>
-              {!isOwner && (
-                <motion.button
-                  onClick={handleToggleFollow}
-                  disabled={followUser.isPending}
-                  whileTap={{ scale: 0.95 }}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-all disabled:opacity-60",
-                    following
-                      ? "border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)]"
-                      : "bg-[var(--color-primary)] text-white shadow-md hover:bg-[var(--color-primary-hover)]"
-                  )}
-                >
-                  {followUser.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {following ? t("following") : t("follow")}
-                </motion.button>
-              )}
-            </div>
-          )}
+            )}
 
-          {/* Budget & WhatsApp */}
-          {(plan.budget || buildWhatsAppUrl(plan.whatsapp)) && (
-            <div className="mb-6 flex flex-wrap items-center gap-3">
-              {plan.budget && (
-                <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text-primary)]">
-                  <Banknote className="h-4 w-4 text-[var(--color-primary)]" />
-                  <span>{plan.budget}</span>
-                </div>
-              )}
-              {buildWhatsAppUrl(plan.whatsapp) && (
-                <a
-                  href={buildWhatsAppUrl(plan.whatsapp)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
-                >
-                  <WhatsAppIcon className="h-4 w-4" />
-                  <span>{locale === "en" ? "Contact on WhatsApp" : "Contacter sur WhatsApp"}</span>
-                </a>
-              )}
-            </div>
-          )}
+            {!isOwner && plan.author && (
+              <button
+                type="button"
+                onClick={handleToggleFollow}
+                disabled={followUser.isPending}
+                aria-pressed={following}
+                aria-busy={followUser.isPending || undefined}
+                className={cn(
+                  "interactive inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold md:min-h-0 md:py-2",
+                  following
+                    ? "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]"
+                    : "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]"
+                )}
+              >
+                {followUser.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {following ? t("following") : t("follow")}
+              </button>
+            )}
+          </div>
 
-          {/* Description */}
-          <section className="mb-8">
-            <h2 className="mb-3 text-lg font-bold text-[var(--color-text-primary)]">
-              {t("description")}
-            </h2>
-            <p className="text-sm leading-7 text-[var(--color-text-secondary)]">
+          {/* 2. Post Body: Title, Description, Budget, WhatsApp, Directions */}
+          <div className="space-y-3 px-4 pb-3.5 sm:px-5">
+            <h1 className="text-xl leading-snug font-bold text-[var(--color-text-primary)] sm:text-2xl">
+              {plan.titre}
+            </h1>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-[15px]">
               {plan.description}
             </p>
-          </section>
 
-          {/* COMMENTS SECTION */}
-          <section id="comments" className="mb-6">
-            <h2 className="mb-4 text-lg font-bold text-[var(--color-text-primary)]">
-              {t("comments")}{" "}
-              <span className="text-[var(--color-text-tertiary]">({totalCommentCount})</span>
-            </h2>
+            {(plan.budget || buildWhatsAppUrl(plan.whatsapp) || (plan.latitude != null && plan.longitude != null)) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {plan.budget && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)]">
+                    <Banknote className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    {plan.budget}
+                  </span>
+                )}
+                {buildWhatsAppUrl(plan.whatsapp) && (
+                  <a
+                    href={buildWhatsAppUrl(plan.whatsapp)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="interactive inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 md:min-h-0"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
+                    <span>{locale === "en" ? "Contact on WhatsApp" : "Contacter sur WhatsApp"}</span>
+                  </a>
+                )}
+                {plan.latitude != null && plan.longitude != null && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${plan.latitude},${plan.longitude}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="interactive inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--color-primary-light)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-primary)] md:min-h-0"
+                  >
+                    <Navigation size={12} />
+                    {t("getDirections")}
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
 
-            {/* Comments list */}
+          {/* 3. Post Media (edge-to-edge inside card, double-tap to boost) */}
+          {(plan.video_url || plan.image_url || (plan.images && plan.images.length > 0)) && (
+            <div
+              onDoubleClick={handleDoubleTapLike}
+              className="relative w-full overflow-hidden bg-neutral-950 select-none"
+              style={{ height: "min(82vw, 480px)" }}
+            >
+              {plan.video_url ? (
+                <m.div
+                  layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
+                  className="absolute inset-0"
+                >
+                  <video
+                    src={getCloudinaryVideoUrl(plan.video_url)}
+                    poster={
+                      plan.image_url ??
+                      getCloudinaryVideoPoster(plan.video_url) ??
+                      "/images/mascotte-introuvable.png"
+                    }
+                    controls
+                    playsInline
+                    muted
+                    preload="metadata"
+                    className="h-full w-full object-contain object-center"
+                  />
+                </m.div>
+              ) : (
+                (() => {
+                  const gallery =
+                    plan.images && plan.images.length > 0
+                      ? plan.images
+                      : plan.image_url
+                        ? [plan.image_url]
+                        : [];
+                  if (gallery.length === 0) return null;
+                  const safeIdx = Math.min(slideIndex, gallery.length - 1);
+                  return (
+                    <>
+                      <m.div
+                        layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
+                        className="absolute inset-0"
+                      >
+                        <Image
+                          src={getCloudinaryImageUrl(gallery[safeIdx], 1080)!}
+                          alt={`${plan.titre} (${safeIdx + 1}/${gallery.length})`}
+                          fill
+                          priority
+                          className="object-contain object-center"
+                          sizes="(max-width: 768px) 100vw, 672px"
+                        />
+                      </m.div>
+                      {gallery.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSlideIndex((i) => (i - 1 + gallery.length) % gallery.length);
+                            }}
+                            className="interactive absolute top-1/2 left-3 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md hover:bg-black/75"
+                            aria-label="Image précédente"
+                          >
+                            <ChevronLeft className="h-5 w-5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSlideIndex((i) => (i + 1) % gallery.length);
+                            }}
+                            className="interactive absolute top-1/2 right-3 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md hover:bg-black/75"
+                            aria-label="Image suivante"
+                          >
+                            <ChevronRight className="h-5 w-5" />
+                          </button>
+                          <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 backdrop-blur-md">
+                            {gallery.map((_, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSlideIndex(idx);
+                                }}
+                                className={cn(
+                                  "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                                  idx === safeIdx ? "w-4 bg-white" : "w-1.5 bg-white/50"
+                                )}
+                                aria-label={`Image ${idx + 1}`}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  );
+                })()
+              )}
+
+              <AnimatePresence>
+                {showHeartBurst && (
+                  <motion.div
+                    initial={{ scale: 0.3, opacity: 0 }}
+                    animate={{ scale: 1.2, opacity: 1 }}
+                    exit={{ scale: 1.6, opacity: 0 }}
+                    transition={{ duration: 0.45 }}
+                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                  >
+                    <Zap className="h-24 w-24 fill-[var(--color-primary)] text-[var(--color-primary)] drop-shadow-2xl" />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
+          {/* 4. Counters Summary Bar */}
+          <div className="flex items-center justify-between px-4 py-2.5 text-xs text-[var(--color-text-tertiary)] sm:px-5">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Zap
+                size={14}
+                className={cn(
+                  liked
+                    ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
+                    : "text-[var(--color-primary)]"
+                )}
+              />
+              <span className="tabular-nums">{likesCount}</span> {t("favorite")}
+            </span>
+            <div className="flex items-center gap-3">
+              <span>
+                <span className="tabular-nums">{totalCommentCount}</span> {t("comments").toLowerCase()}
+              </span>
+              <span>
+                <span className="tabular-nums">{plan.shares_count ?? 0}</span> {t("share").toLowerCase()}
+              </span>
+            </div>
+          </div>
+
+          {/* 5. Facebook-style Action Bar */}
+          <div className="mx-4 grid grid-cols-4 border-y border-[var(--color-border)] py-1 sm:mx-5">
+            <button
+              type="button"
+              onClick={handleLike}
+              aria-pressed={liked}
+              className={cn(
+                "interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold sm:text-sm",
+                liked
+                  ? "text-[var(--color-primary)]"
+                  : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+              )}
+            >
+              <Zap size={16} className={liked ? "fill-[var(--color-primary)]" : ""} />
+              <span>{t("favorite")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => commentInputRef.current?.focus()}
+              className="interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] sm:text-sm"
+            >
+              <MessageCircle size={16} />
+              <span>{t("comments")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleFavorite}
+              aria-pressed={favorited}
+              className={cn(
+                "interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold sm:text-sm",
+                favorited
+                  ? "text-[var(--color-primary)]"
+                  : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]"
+              )}
+            >
+              <Bookmark size={16} className={favorited ? "fill-[var(--color-primary)]" : ""} />
+              <span>{t("save")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenShare}
+              className="interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] sm:text-sm"
+            >
+              <Share2 size={16} />
+              <span>{t("share")}</span>
+            </button>
+          </div>
+
+          {/* 6. Inline Comment Composer DIRECTLY INSIDE the Post Card */}
+          <div id="comments" className="px-4 pt-4 pb-2 sm:px-5">
+            <div className="flex items-center gap-2.5">
+              <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
+              <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-1.5 transition-colors focus-within:border-[var(--color-border-strong)] focus-within:bg-[var(--color-bg-card)]">
+                <input
+                  ref={commentInputRef}
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSubmitComment()}
+                  placeholder={t("writeComment")}
+                  aria-label={t("writeComment")}
+                  className="min-h-8 flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSubmitComment}
+                  disabled={!commentText.trim() || addComment.isPending}
+                  aria-busy={addComment.isPending || undefined}
+                  aria-label={t("send")}
+                  className={cn(
+                    "interactive flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                    commentText.trim()
+                      ? "bg-[var(--color-primary)] text-white"
+                      : "text-[var(--color-text-tertiary)]"
+                  )}
+                >
+                  {addComment.isPending ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <Send size={15} />
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 7. Comments Thread INSIDE the Post Card */}
+          <section className="px-4 pt-2 pb-5 sm:px-5">
             {commentsLoading ? (
-              <div className="space-y-4">
+              <div className="space-y-4 pt-2">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="flex gap-3">
-                    <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-[var(--color-border)]" />
+                    <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-[var(--color-bg-surface)]" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-16 animate-pulse rounded-2xl bg-[var(--color-border)]" />
-                      <div className="h-3 w-20 animate-pulse rounded-full bg-[var(--color-border)]" />
+                      <div className="h-14 animate-pulse rounded-2xl bg-[var(--color-bg-surface)]" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : comments.length === 0 ? (
-              <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)]">
-                  <MessageCircle size={20} className="text-[var(--color-primary)]" />
+              <div className="mt-2 flex items-center gap-3 rounded-2xl bg-[var(--color-bg-surface)] px-4 py-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)]">
+                  <MessageCircle size={18} className="text-[var(--color-primary)]" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-[var(--color-text-secondary)]">
@@ -1093,14 +1138,14 @@ function PlanDetailContent() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-5">
+              <div className="space-y-4 pt-2">
                 <AnimatePresence>
                   {visibleComments.map((comment, i) => (
                     <motion.div
                       key={comment.id}
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.05 }}
+                      transition={{ delay: Math.min(i * 0.04, 0.2) }}
                     >
                       <CommentItem
                         comment={comment}
@@ -1115,11 +1160,11 @@ function PlanDetailContent() {
                   ))}
                 </AnimatePresence>
 
-                {/* Show more */}
                 {comments.length > 3 && (
                   <button
+                    type="button"
                     onClick={() => setShowAllComments((s) => !s)}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--color-border)] py-3 text-sm font-semibold text-[var(--color-text-secondary)] transition-all hover:border-[var(--color-border-strong)] hover:text-[var(--color-text-primary)]"
+                    className="interactive flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-bg-surface)] py-2.5 text-sm font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
                   >
                     {showAllComments ? (
                       <>
@@ -1137,43 +1182,7 @@ function PlanDetailContent() {
               </div>
             )}
           </section>
-        </div>
-      </div>
-
-      {/* FIXED BOTTOM BAR */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
-        <div className="mx-auto max-w-2xl">
-          <div className="flex items-center gap-3">
-            <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
-            <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 transition-all focus-within:border-[var(--color-border-strong)] focus-within:bg-[var(--color-bg-card)]">
-              <input
-                ref={commentInputRef}
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSubmitComment()}
-                placeholder={t("writeComment")}
-                className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
-              />
-              <motion.button
-                onClick={handleSubmitComment}
-                disabled={!commentText.trim() || addComment.isPending}
-                whileTap={{ scale: 0.9 }}
-                className={cn(
-                  "flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all",
-                  commentText.trim()
-                    ? "text-[var(--color-primary)]"
-                    : "text-[var(--color-text-tertiary)]"
-                )}
-              >
-                {addComment.isPending ? (
-                  <Loader2 size={16} className="animate-spin text-[var(--color-primary)]" />
-                ) : (
-                  <Send size={16} className={commentText.trim() ? "" : "opacity-50"} />
-                )}
-              </motion.button>
-            </div>
-          </div>
-        </div>
+        </article>
       </div>
 
       {/* SHARE SHEET MODAL */}
