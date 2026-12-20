@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useSafeAuth } from "@/components/providers/ClerkBridge";
 import { useTheme } from "next-themes";
 import { Sun, Moon } from "lucide-react";
@@ -7,11 +8,15 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IS_MOCK_MODE, usersApi } from "@/lib/api";
 
+const emptySubscribe = () => () => {};
+
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const { isSignedIn } = useSafeAuth();
   const t = useTranslations("theme");
-  const isDark = resolvedTheme === "dark";
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+
+  const isDark = mounted && resolvedTheme === "dark";
 
   const handleToggle = () => {
     const nextTheme = isDark ? "light" : "dark";

@@ -2,7 +2,6 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { AuthSync } from "@/components/providers/AuthSync";
 
 export interface SafeAuthState {
   isLoaded: boolean;
@@ -26,7 +25,6 @@ export function ClerkAuthBridge({ children }: { children: ReactNode }) {
         userId: userId ?? null,
       }}
     >
-      <AuthSync />
       {children}
     </SafeAuthContext.Provider>
   );

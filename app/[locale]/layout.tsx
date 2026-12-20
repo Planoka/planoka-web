@@ -6,6 +6,7 @@ import { shadcn } from "@clerk/ui/themes";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { ClerkAuthBridge } from "@/components/providers/ClerkBridge";
+import { AuthSync } from "@/components/providers/AuthSync";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 import { LayoutShell } from "@/components/layout/LayoutShell";
@@ -81,6 +82,7 @@ export default async function LocaleLayout({
   const innerTree = (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <QueryProvider>
+        {shouldLoadClerk && <AuthSync />}
         <ServiceWorkerRegister />
         <LayoutShell locale={locale}>{children}</LayoutShell>
         <InstallPwaBanner />
