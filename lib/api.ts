@@ -111,7 +111,8 @@ export const plansApi = {
 
   getById: (id: string) => apiClient.get(`/api/plans/${id}`),
 
-  create: (data: CreatePlanPayload) => apiClient.post("/api/plans", data),
+  create: (data: CreatePlanPayload) =>
+    apiClient.post("/api/plans", data, { timeout: 45000 }),
 
   update: (id: string, data: UpdatePlanPayload) =>
     apiClient.patch(`/api/plans/${id}`, data),
@@ -213,50 +214,66 @@ export const uploadApi = {
     onProgress?: (percent: number) => void
   ): Promise<UploadMediaResponse> => {
     const resourceType = file.type.startsWith("video/") ? "video" : "image";
-    const sigResponse = await uploadApi.getUploadSignature(resourceType);
-    const sig = unwrapApiData<UploadSignatureResponse>(sigResponse.data);
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("api_key", sig.apiKey);
-    formData.append("timestamp", String(sig.timestamp));
-    formData.append("signature", sig.signature);
-    formData.append("folder", sig.folder);
-    const sigExtra = sig as UploadSignatureResponse & {
-      allowedFormats?: string;
-      context?: string;
+    const attemptUpload = async (): Promise<UploadMediaResponse> => {
+      const sigResponse = await uploadApi.getUploadSignature(resourceType);
+      const sig = unwrapApiData<UploadSignatureResponse>(sigResponse.data);
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("api_key", sig.apiKey);
+      formData.append("timestamp", String(sig.timestamp));
+      formData.append("signature", sig.signature);
+      formData.append("folder", sig.folder);
+      const sigExtra = sig as UploadSignatureResponse & {
+        allowedFormats?: string;
+        context?: string;
+      };
+      if (sigExtra.allowedFormats) {
+        formData.append("allowed_formats", sigExtra.allowedFormats);
+      }
+      if (sigExtra.context) {
+        formData.append("context", sigExtra.context);
+      }
+
+      const { data } = await axios.post<{
+        secure_url: string;
+        public_id: string;
+        resource_type: string;
+        width?: number;
+        height?: number;
+        duration?: number;
+      }>(`https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`, formData, {
+        timeout: 600000,
+        onUploadProgress: (evt) => {
+          if (onProgress && evt.total) {
+            onProgress(Math.min(95, Math.round((evt.loaded * 95) / evt.total)));
+          }
+        },
+      });
+
+      onProgress?.(99);
+
+      return {
+        url: data.secure_url,
+        publicId: data.public_id,
+        resourceType: data.resource_type,
+        ...(typeof data.width === "number" ? { width: data.width } : {}),
+        ...(typeof data.height === "number" ? { height: data.height } : {}),
+        ...(typeof data.duration === "number" ? { durationMs: Math.round(data.duration * 1000) } : {}),
+      };
     };
-    if (sigExtra.allowedFormats) {
-      formData.append("allowed_formats", sigExtra.allowedFormats);
-    }
-    if (sigExtra.context) {
-      formData.append("context", sigExtra.context);
-    }
 
-    const { data } = await axios.post<{
-      secure_url: string;
-      public_id: string;
-      resource_type: string;
-      width?: number;
-      height?: number;
-      duration?: number;
-    }>(`https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`, formData, {
-      timeout: 300000,
-      onUploadProgress: (evt) => {
-        if (onProgress && evt.total) {
-          onProgress(Math.min(100, Math.round((evt.loaded * 100) / evt.total)));
-        }
-      },
-    });
-
-    return {
-      url: data.secure_url,
-      publicId: data.public_id,
-      resourceType: data.resource_type,
-      ...(typeof data.width === "number" ? { width: data.width } : {}),
-      ...(typeof data.height === "number" ? { height: data.height } : {}),
-      ...(typeof data.duration === "number" ? { durationMs: Math.round(data.duration * 1000) } : {}),
-    };
+    try {
+      return await attemptUpload();
+    } catch (err) {
+      const isTransient =
+        axios.isAxiosError(err) &&
+        (!err.response || err.code === "ECONNABORTED" || err.response.status >= 500);
+      if (!isTransient) throw err;
+      onProgress?.(0);
+      return await attemptUpload();
+    }
   },
   deleteMedia: (publicIds: string[]) =>
     apiClient.post("/api/upload/delete", { publicIds }),

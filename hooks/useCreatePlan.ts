@@ -103,6 +103,14 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         file: File,
         onProgress?: (percent: number) => void
       ): Promise<{ media: UploadMediaResponse; canDelete: boolean }> => {
+        const isVideoOrLarge =
+          file.type.startsWith("video/") || file.size > 3 * 1024 * 1024;
+        if (isVideoOrLarge) {
+          return {
+            media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
+            canDelete: true,
+          };
+        }
         try {
           const uploadRes = await uploadApi.uploadMedia(file, onProgress);
           return {
@@ -110,7 +118,10 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
             canDelete: true,
           };
         } catch (err) {
-          if (axios.isAxiosError(err) && err.response?.status === 413) {
+          if (
+            axios.isAxiosError(err) &&
+            (err.response?.status === 413 || !err.response || err.response.status >= 500)
+          ) {
             return {
               media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
               canDelete: true,
