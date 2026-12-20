@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
-import { ArrowLeft, BellRing, Moon, Send, Smartphone } from "lucide-react";
+import { ArrowLeft, BellRing, Moon, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
@@ -76,7 +76,6 @@ export default function NotificationSettingsPage() {
 
   const [prefs, setPrefs] = useState<NotificationPrefsState>(DEFAULT_PREFS);
   const [loading, setLoading] = useState(!IS_MOCK_MODE && Boolean(isSignedIn));
-  const [sendingTest, setSendingTest] = useState(false);
 
   const isIosUninstalled =
     !isInstalled && (platform === "ios-safari" || platform === "ios-other");
@@ -128,19 +127,6 @@ export default function NotificationSettingsPage() {
     } catch {
       setPrefs(prev);
       notify.errorMessage(tp("saveFailed"));
-    }
-  };
-
-  const handleSendTest = async () => {
-    setSendingTest(true);
-    try {
-      const res = await notificationsApi.sendTestPush();
-      const data = unwrapApiData<{ delivered?: number }>(res.data);
-      notify.successMessage(tp("testSent", { count: data?.delivered ?? 0 }));
-    } catch {
-      notify.errorMessage(tp("testFailed"));
-    } finally {
-      setSendingTest(false);
     }
   };
 
@@ -252,19 +238,6 @@ export default function NotificationSettingsPage() {
           </p>
         </div>
       </div>
-
-      {/* Test Push Button */}
-      <Button
-        type="button"
-        variant="outline"
-        loading={sendingTest}
-        disabled={IS_MOCK_MODE || !isSignedIn}
-        onClick={() => void handleSendTest()}
-        className="w-full gap-2 rounded-2xl py-6"
-      >
-        <Send className="h-4 w-4" />
-        {tp("sendTest")}
-      </Button>
 
       <PwaInstallModal
         mode={modalMode}
