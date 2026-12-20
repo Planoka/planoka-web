@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { motion } from "motion/react";
 import { Share2, MapPin, Zap, Eye, MessageCircle, BadgeCheck, Video, Camera, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { usePublicUser, useFollowUser } from "@/hooks/useUsers";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -174,12 +174,12 @@ export default function PublicUserProfilePage() {
 
   const handleFollow = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour suivre ce créateur.");
+      notify.info("signInToFollow");
       return;
     }
     followUser.mutate(undefined, {
       onSuccess: () => {
-        toast.success(following ? "Abonnement retiré" : "Vous suivez ce créateur !");
+        notify.success(following ? "unfollowed" : "followed");
       },
     });
   };
@@ -313,9 +313,9 @@ export default function PublicUserProfilePage() {
               if (typeof navigator !== "undefined") {
                 try {
                   await navigator.clipboard.writeText(window.location.href);
-                  toast.success("Lien du profil copié !");
+                  notify.success("profileLinkCopied");
                 } catch {
-                  toast.error("Impossible de copier le lien");
+                  notify.error("linkCopyFailed");
                 }
               }
             }}

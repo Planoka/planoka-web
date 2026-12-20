@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { notify as notifyToast, resolveToastMessage } from "@/lib/notify";
 import { getApiErrorMessage } from "@/lib/api";
 import type { CreatePlanInput } from "@/hooks/useCreatePlan";
 
@@ -38,42 +38,38 @@ export function executePlanSubmissionWithToast(
 ): void {
   clearPendingPlanSubmission();
 
-  const toastId = toast.loading("Publication du plan… 0%", {
-    position: "top-center",
+  const toastId = notifyToast.loading("planPublishingProgress", {
+    params: { progress: 0 },
   });
 
   void runner({
     ...input,
     onProgress: (percent, stage) => {
-      toast.loading(
-        stage === "uploading"
-          ? `Envoi des médias… ${percent}%`
-          : "Finalisation du plan… 100%",
-        { id: toastId, position: "top-center" }
-      );
+      notifyToast.loading("planPublishingProgress", {
+        id: toastId,
+        params: { progress: stage === "uploading" ? percent : 100 },
+      });
     },
   })
     .then(() => {
       clearPendingPlanSubmission();
-      toast.dismiss(toastId);
-      toast.success("Plan posté avec succès !", {
-        position: "top-center",
+      notifyToast.dismiss(toastId);
+      notifyToast.success("planPublished", {
         duration: 5000,
       });
     })
     .catch((err) => {
       const errorMessage = getApiErrorMessage(
         err,
-        "Erreur lors de la publication du plan."
+        resolveToastMessage("planPublishFailed")
       );
       pendingEntry = { input, errorMessage, runner };
       notify();
-      toast.dismiss(toastId);
-      toast.error(errorMessage, {
-        position: "top-center",
+      notifyToast.dismiss(toastId);
+      notifyToast.errorMessage(errorMessage, {
         duration: 10000,
         action: {
-          label: "Réessayer",
+          label: "↺",
           onClick: () => {
             retryPendingPlanSubmission();
           },

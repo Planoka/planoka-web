@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { plansApi, unwrapApiData } from "@/lib/api";
 import { extractCommentsArray, normalizeComment } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
@@ -140,7 +140,7 @@ export function useAddComment(planId: string) {
         queryClient.setQueryData(queryKeys.plans.comments(planId), ctx.previousComments);
       }
       bumpPlanCommentCount(queryClient, planId, -1);
-      toast.error("Impossible d'ajouter le commentaire.");
+      notify.error("commentAddFailed");
     },
     onSettled: () => {
       invalidateCommentCaches(queryClient, planId);
@@ -177,14 +177,14 @@ export function useDeleteComment(planId: string) {
       return { previousComments };
     },
     onSuccess: () => {
-      toast.success("Commentaire supprimé.");
+      notify.success("commentDeleted");
     },
     onError: (_err, _id, ctx) => {
       if (ctx?.previousComments) {
         queryClient.setQueryData(queryKeys.plans.comments(planId), ctx.previousComments);
       }
       bumpPlanCommentCount(queryClient, planId, 1);
-      toast.error("Impossible de supprimer le commentaire.");
+      notify.error("commentDeleteFailed");
     },
     onSettled: () => {
       invalidateCommentCaches(queryClient, planId);

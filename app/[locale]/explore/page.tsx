@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, X, Loader2, Crosshair, Flame } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
 import { PlanBottomSheet } from "@/components/explore/PlanBottomSheet";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
@@ -87,7 +87,7 @@ function ExplorePageContent() {
 
   const handleLocateMe = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error("La géolocalisation n'est pas supportée.");
+      notify.error("geoUnsupported");
       return;
     }
     setLocating(true);
@@ -100,7 +100,7 @@ function ExplorePageContent() {
       },
       () => {
         setLocating(false);
-        toast.error("Impossible d'obtenir votre position.");
+        notify.error("geoError");
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );

@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { unwrapApiData, usersApi } from "@/lib/api";
 import { extractFavoritePlans, normalizePublicUser } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
@@ -81,7 +81,7 @@ export function useFollowUser(userId: string) {
       if (ctx?.prevMe && ctx.meId) {
         queryClient.setQueryData(queryKeys.users.profile(ctx.meId), ctx.prevMe);
       }
-      toast.error("Impossible de modifier l'abonnement.");
+      notify.error("followError");
     },
     onSettled: (_data, _err, _vars, ctx) => {
       if (userId) {

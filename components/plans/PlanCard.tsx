@@ -3,7 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { notify } from "@/lib/notify";
 import { useAuth } from "@clerk/nextjs";
 import { m } from "motion/react";
 import { useMotionLevel } from "@/lib/motion";
@@ -43,7 +45,6 @@ import {
 } from "@/lib/utils";
 import { releaseFeedVideoPlay, requestFeedVideoPlay } from "@/lib/video-coordinator";
 import type { Plan } from "@/types";
-import { toast } from "sonner";
 
 type PlanCardProps = {
   plan: Plan;
@@ -52,6 +53,7 @@ type PlanCardProps = {
 export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
   const router = useRouter();
   const locale = useLocale();
+  const tConfirm = useTranslations("confirm");
   const { isSignedIn } = useAuth();
   const motionLevel = useMotionLevel();
   const storeUser = useStore((s) => s.currentUser);
@@ -72,6 +74,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
   const [muted, setMuted] = useState(true);
   const [showMenu, setShowMenu] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
@@ -117,7 +120,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
     e.preventDefault();
     e.stopPropagation();
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info(locale === "en" ? "Sign in to save this plan." : "Connectez-vous pour sauvegarder ce plan.");
+      notify.info("signInToSave");
       return;
     }
     favoritePlan.mutate(plan.id);
@@ -125,7 +128,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
 
   const triggerLike = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info(locale === "en" ? "Sign in to boost this plan." : "Connectez-vous pour booster ce plan.");
+      notify.info("signInToBoost");
       return;
     }
     boostPlan.mutate(plan.id);
@@ -164,9 +167,9 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
     }
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success("Lien copié dans le presse-papier !");
+      notify.success("linkCopied");
     } catch {
-      toast.error("Impossible de copier le lien");
+      notify.error("linkCopyFailed");
     }
   };
 
@@ -355,7 +358,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                         setShowMenu(false);
                       }}
                     />
-                    <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl border border-white/15 bg-neutral-900 p-2 shadow-2xl">
+                    <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl bg-neutral-900 p-2 shadow-[var(--shadow-floating)]">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -364,7 +367,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                           navigator.clipboard.writeText(
                             `${window.location.origin}/${locale}/plans/${plan.id}`
                           );
-                          toast.success("Lien copié");
+                          notify.success("linkCopied");
                           setShowMenu(false);
                         }}
                         className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10 md:min-h-0"
@@ -394,7 +397,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                               e.preventDefault();
                               e.stopPropagation();
                               setShowMenu(false);
-                              deletePlan.mutate(plan.id);
+                              setShowDeleteConfirm(true);
                             }}
                             className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10 md:min-h-0"
                           >
@@ -414,7 +417,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                             e.stopPropagation();
                             setShowMenu(false);
                             if (!IS_MOCK_MODE && !isSignedIn) {
-                              toast.info("Connectez-vous pour signaler un plan.");
+                              notify.info("signInToReport");
                               return;
                             }
                             setShowReport(true);
@@ -570,6 +573,20 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
       </div>
       {showReport && (
         <ReportPlanDialog planId={plan.id} open={showReport} onOpenChange={setShowReport} />
+      )}
+      {showDeleteConfirm && (
+        <ConfirmDialog
+          open={showDeleteConfirm}
+          onOpenChange={setShowDeleteConfirm}
+          title={tConfirm("deletePlanTitle")}
+          description={tConfirm("deletePlanDescription")}
+          confirmLabel={tConfirm("deletePlanAction")}
+          loading={deletePlan.isPending}
+          onConfirm={async () => {
+            await deletePlan.mutateAsync(plan.id);
+            setShowDeleteConfirm(false);
+          }}
+        />
       )}
     </div>
   );

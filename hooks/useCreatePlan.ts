@@ -5,7 +5,7 @@ import axios from "axios";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
-import { toast } from "sonner";
+import { notify, resolveToastMessage } from "@/lib/notify";
 import { getApiErrorMessage, IS_MOCK_MODE, plansApi, unwrapApiData, uploadApi } from "@/lib/api";
 import { normalizePlan } from "@/lib/api-adapters";
 import { compressImageForUpload } from "@/lib/image-compression";
@@ -93,8 +93,8 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         try {
           await uploadApi.deleteMedia(uploadedPublicIds);
         } catch (cleanupError) {
-          toast.error(
-            `Impossible de nettoyer les médias importés : ${getApiErrorMessage(cleanupError)}`
+          notify.errorMessage(
+            `${resolveToastMessage("planPublishFailed")} (${getApiErrorMessage(cleanupError)})`
           );
         }
       };
@@ -223,7 +223,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
     },
     onSuccess: (data) => {
       if (!options?.suppressToasts) {
-        toast.success("Plan publié avec succès !");
+        notify.success("planPublished");
       }
       const plan = data as Plan;
       if (plan && plan.id && "titre" in plan) {
@@ -266,7 +266,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
       setUploadStage("idle");
       setUploadProgress(0);
       if (!options?.suppressToasts) {
-        toast.error(getApiErrorMessage(err, "Erreur lors de la publication. Veuillez réessayer."));
+        notify.errorMessage(getApiErrorMessage(err, resolveToastMessage("planPublishFailed")));
       }
     },
   });

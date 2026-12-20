@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { motion } from "motion/react";
 import { ArrowLeft, Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 
 function PasswordField({
   label,
@@ -67,7 +67,7 @@ export default function SecurityPage() {
   const handleSubmit = async () => {
     if (!user || !canSubmit) return;
     if (newPassword !== confirmPassword) {
-      toast.error(t("errorMismatch"));
+      notify.errorMessage(t("errorMismatch"));
       return;
     }
 
@@ -77,7 +77,7 @@ export default function SecurityPage() {
         ...(hasPassword ? { currentPassword } : {}),
         newPassword,
       });
-      toast.success(t("success"));
+      notify.successMessage(t("success"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -88,7 +88,7 @@ export default function SecurityPage() {
         clerkErr?.errors?.[0]?.longMessage ||
         clerkErr?.errors?.[0]?.message ||
         "Impossible de mettre à jour le mot de passe.";
-      toast.error(msg);
+      notify.errorMessage(msg);
     } finally {
       setSaving(false);
     }

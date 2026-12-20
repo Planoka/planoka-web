@@ -323,7 +323,7 @@ export function LandingPageClient() {
               {pillars.map(({ icon: Icon, title, description }) => (
                 <div
                   key={title}
-                  className="flex items-start gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5"
+                  className="flex items-start gap-4 rounded-2xl bg-[var(--surface-elevated)] p-5 shadow-[var(--shadow-surface)]"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)]">
                     <Icon className="h-5 w-5" />
@@ -377,7 +377,7 @@ export function LandingPageClient() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] py-12 text-center">
+                <div className="rounded-2xl bg-[var(--surface-elevated)] py-12 text-center shadow-[var(--shadow-surface)]">
                   <p className="font-semibold text-[var(--color-text-primary)]">
                     {rt("noPlansTitle")}
                   </p>
@@ -406,7 +406,7 @@ export function LandingPageClient() {
               {["chooseCity", "discoverNearby", "goAndShare"].map((key, index) => (
                 <div
                   key={key}
-                  className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-page)] p-6"
+                  className="rounded-2xl bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-surface)]"
                 >
                   <span className="text-sm font-bold text-[var(--color-primary)]">
                     0{index + 1}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Download, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import {
   initPwaInstallListener,
   PWA_INSTALL_STATE_EVENT,
@@ -84,17 +84,9 @@ export function PwaInstallSection() {
       const ua = typeof window !== "undefined" ? window.navigator.userAgent.toLowerCase() : "";
       const isIos = /iphone|ipad|ipod/.test(ua);
       if (isIos) {
-        toast.info(
-          locale === "en"
-            ? "On iPhone/iPad: tap Share (↑) then “Add to Home Screen”."
-            : "Sur iPhone/iPad : touchez Partager puis « Sur l'écran d'accueil ».",
-        );
+        notify.info("pwaInstallIos");
       } else {
-        toast.info(
-          locale === "en"
-            ? "Open your browser menu (⋮) and choose “Install app” / “Add to Home screen”."
-            : "Ouvrez le menu de votre navigateur (⋮) puis choisissez « Installer l'application ».",
-        );
+        notify.info("pwaInstallAndroid");
       }
     }
   };

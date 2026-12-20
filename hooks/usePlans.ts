@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { plansApi, unwrapApiData } from "@/lib/api";
 import { extractPlansArray, normalizePlan } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
@@ -267,7 +267,7 @@ export function useBoostPlan() {
         queryClient.setQueryData(queryKeys.feed.recommended, context.previousFeedRec);
       }
       context?.previousUsers?.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      toast.error("Impossible d'enregistrer le j'aime sur ce plan.");
+      notify.error("likeError");
     },
     onSettled: (_data, _err, id) => {
       // Optimistic update déjà appliqué partout ; on marque juste le détail stale sans rafale réseau
@@ -386,7 +386,7 @@ export function useFavoritePlan() {
         queryClient.setQueryData(queryKeys.feed.recommended, context.previousFeedRec);
       }
       context?.previousUsers?.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      toast.error("Impossible de modifier les favoris.");
+      notify.error("favoriteError");
     },
     onSettled: (_data, _err, id) => {
       queryClient.invalidateQueries({
@@ -436,7 +436,7 @@ export function useReportPlan() {
       return unwrapApiData(data);
     },
     onError: () => {
-      toast.error("Impossible d'envoyer le signalement.");
+      notify.error("reportFailed");
     },
   });
 }
@@ -473,14 +473,14 @@ export function useUpdatePlan(id: string) {
       if (updatedPlan && updatedPlan.id) {
         updatePlanEverywhere(queryClient, id, (p) => ({ ...p, ...updatedPlan }));
       }
-      toast.success("Plan mis à jour.");
+      notify.success("planUpdated");
       invalidateActivePlanCaches(queryClient, id);
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.previousDetail) {
         queryClient.setQueryData(queryKeys.plans.detail(id), ctx.previousDetail);
       }
-      toast.error("Impossible de modifier ce plan.");
+      notify.error("planUpdateFailed");
     },
   });
 }
@@ -552,10 +552,10 @@ export function useDeletePlan() {
         queryClient.setQueryData(queryKeys.auth.favorites, ctx.previousFavorites);
       }
       ctx?.previousUsers?.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      toast.error("Impossible de supprimer ce plan.");
+      notify.error("planDeleteFailed");
     },
     onSuccess: (_data, id) => {
-      toast.success("Plan supprimé.");
+      notify.success("planDeleted");
       useStore.getState().removeFavorite(id);
       queryClient.removeQueries({ queryKey: queryKeys.plans.detail(id) });
       invalidateActivePlanCaches(queryClient);

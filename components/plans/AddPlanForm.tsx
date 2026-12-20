@@ -24,7 +24,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import {
   addPlanSchema,
@@ -158,7 +158,7 @@ export function AddPlanForm() {
         const validImages: MediaPreview[] = [];
         for (const file of files) {
           if (file.size > MAX_IMAGE_SIZE) {
-            toast.error(t("imageTooLarge"), { position: "top-center" });
+            notify.errorMessage(t("imageTooLarge"));
             continue;
           }
           if (!file.type.startsWith("image/")) continue;
@@ -172,7 +172,7 @@ export function AddPlanForm() {
         }
         const merged = [...imagePreviews, ...validImages].slice(0, MAX_PLAN_MEDIA);
         if (imagePreviews.length + validImages.length > MAX_PLAN_MEDIA) {
-          toast.info(`Maximum ${MAX_PLAN_MEDIA} photos par plan.`, { position: "top-center" });
+          notify.infoMessage(`Maximum ${MAX_PLAN_MEDIA} photos par plan.`);
         }
         setImagePreviews(merged);
         setValue("image_file", merged[0]?.file ?? null);
@@ -186,12 +186,12 @@ export function AddPlanForm() {
         file.type.startsWith("video/") ||
         /\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(file.name);
       if (!isVideoMimeOrExt) {
-        toast.error("Format vidéo non supporté.", { position: "top-center" });
+        notify.errorMessage("Format vidéo non supporté.");
         e.target.value = "";
         return;
       }
       if (file.size > MAX_VIDEO_SIZE) {
-        toast.error(t("videoTooLarge"), { position: "top-center" });
+        notify.errorMessage(t("videoTooLarge"));
         e.target.value = "";
         return;
       }
@@ -226,9 +226,7 @@ export function AddPlanForm() {
             settled = true;
             setIsProbingVideo(false);
             URL.revokeObjectURL(objectUrl);
-            toast.error(`La vidéo doit durer au moins ${MIN_VIDEO_DURATION} secondes.`, {
-              position: "top-center",
-            });
+            notify.errorMessage(`La vidéo doit durer au moins ${MIN_VIDEO_DURATION} secondes.`);
           }
           return;
         }
@@ -237,9 +235,7 @@ export function AddPlanForm() {
             settled = true;
             setIsProbingVideo(false);
             URL.revokeObjectURL(objectUrl);
-            toast.error(`La vidéo ne doit pas dépasser ${MAX_VIDEO_DURATION / 60} minutes.`, {
-              position: "top-center",
-            });
+            notify.errorMessage(`La vidéo ne doit pas dépasser ${MAX_VIDEO_DURATION / 60} minutes.`);
           }
           return;
         }
@@ -292,9 +288,7 @@ export function AddPlanForm() {
 
   const getLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      toast.error("La géolocalisation n'est pas supportée par votre navigateur", {
-        position: "top-center",
-      });
+      notify.error("geoUnsupported");
       return;
     }
 
@@ -312,24 +306,22 @@ export function AddPlanForm() {
         setValue("longitude", loc.longitude);
         setValue("accuracy", loc.accuracy);
         setLocationLoading(false);
-        toast.success("Position capturée !", { position: "top-center" });
+        notify.successMessage("Position capturée !");
       },
       (err) => {
         setLocationLoading(false);
         switch (err.code) {
           case err.PERMISSION_DENIED:
-            toast.error("Localisation refusée. Vous pouvez publier sans position.", {
-              position: "top-center",
-            });
+            notify.errorMessage("Localisation refusée. Vous pouvez publier sans position.");
             break;
           case err.POSITION_UNAVAILABLE:
-            toast.error("Position indisponible", { position: "top-center" });
+            notify.error("geoError");
             break;
           case err.TIMEOUT:
-            toast.error("Délai de localisation dépassé", { position: "top-center" });
+            notify.error("geoTimeout");
             break;
           default:
-            toast.error("Erreur de localisation", { position: "top-center" });
+            notify.error("geoError");
         }
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -362,7 +354,7 @@ export function AddPlanForm() {
           ? [...current, catId]
           : current;
       if (!exists && current.length >= 10) {
-        toast.info("Maximum 10 catégories par plan.", { position: "top-center" });
+        notify.info("maxCategories");
         return;
       }
       setValue("categorie_ids", next, { shouldValidate: true });
@@ -394,15 +386,14 @@ export function AddPlanForm() {
     e.stopPropagation();
     if (step === 1) {
       if (isProbingVideo) {
-        toast.info("Préparation de la vidéo en cours...", { position: "top-center" });
+        notify.info("videoPreparing");
         return;
       }
       if (!hasMedia) {
-        toast.error(
+        notify.errorMessage(
           locale === "en"
             ? "Please add at least one photo or video."
-            : "Ajoutez au moins une photo ou une vidéo pour continuer.",
-          { position: "top-center" }
+            : "Ajoutez au moins une photo ou une vidéo pour continuer."
         );
         return;
       }
@@ -413,9 +404,7 @@ export function AddPlanForm() {
     if (step === 2) {
       const ok = await trigger(["titre", "description", "categorie_ids", "ville", "budget", "whatsapp"]);
       if (!ok) {
-        toast.error(t("formError") || "Veuillez remplir tous les champs obligatoires.", {
-          position: "top-center",
-        });
+        notify.errorMessage(t("formError") || "Veuillez remplir tous les champs obligatoires.");
         return;
       }
       setStep(3);
@@ -438,16 +427,15 @@ export function AddPlanForm() {
   const onSubmit = async (data: AddPlanFormData) => {
     if (step !== 3) return;
     if (isProbingVideo) {
-      toast.info("Préparation de la vidéo en cours...", { position: "top-center" });
+      notify.info("videoPreparing");
       return;
     }
     if (!hasMedia) {
       setStep(1);
-      toast.error(
+      notify.errorMessage(
         locale === "en"
           ? "Please add at least one photo or video."
-          : "Ajoutez au moins une photo ou une vidéo pour publier un plan.",
-        { position: "top-center" }
+          : "Ajoutez au moins une photo ou une vidéo pour publier un plan."
       );
       return;
     }
@@ -479,9 +467,7 @@ export function AddPlanForm() {
   };
 
   const onError = () => {
-    toast.error(t("formError") || "Veuillez vérifier les champs obligatoires.", {
-      position: "top-center",
-    });
+    notify.errorMessage(t("formError") || "Veuillez vérifier les champs obligatoires.");
     setStep(2);
   };
 

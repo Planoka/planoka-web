@@ -25,7 +25,7 @@ import {
   RefreshCw,
   Zap,
 } from "lucide-react";
-import { toast } from "sonner";
+import { notify, resolveToastMessage } from "@/lib/notify";
 import {
   cn,
   getCloudinaryImageUrl,
@@ -390,9 +390,7 @@ export function DiscoverFeed({
   const handleLike = useCallback(
     async (item: ReelItem) => {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info(
-          locale === "en" ? "Sign in to like this plan." : "Connectez-vous pour aimer ce plan."
-        );
+        notify.info("signInToLike");
         return;
       }
       if (pendingActionByPlan[`like:${item.planId}`]) return;
@@ -421,24 +419,20 @@ export function DiscoverFeed({
           });
         }
       } catch (err) {
-        toast.error(
-          getApiErrorMessage(err, "Impossible d'enregistrer le j'aime sur ce plan.")
+        notify.errorMessage(
+          getApiErrorMessage(err, resolveToastMessage("likeError"))
         );
       } finally {
         setPendingActionByPlan((p) => ({ ...p, [`like:${item.planId}`]: false }));
       }
     },
-    [getEffectiveState, isSignedIn, locale, pendingActionByPlan]
+    [getEffectiveState, isSignedIn, pendingActionByPlan]
   );
 
   const handleFavorite = useCallback(
     async (item: ReelItem) => {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info(
-          locale === "en"
-            ? "Sign in to save this plan."
-            : "Connectez-vous pour sauvegarder ce plan."
-        );
+        notify.info("signInToSave");
         return;
       }
       if (pendingActionByPlan[`fav:${item.planId}`]) return;
@@ -466,12 +460,12 @@ export function DiscoverFeed({
           });
         }
       } catch (err) {
-        toast.error(getApiErrorMessage(err, "Impossible de modifier les favoris."));
+        notify.errorMessage(getApiErrorMessage(err, resolveToastMessage("favoriteError")));
       } finally {
         setPendingActionByPlan((p) => ({ ...p, [`fav:${item.planId}`]: false }));
       }
     },
-    [getEffectiveState, isSignedIn, locale, pendingActionByPlan]
+    [getEffectiveState, isSignedIn, pendingActionByPlan]
   );
 
   const handleShare = useCallback(
@@ -495,7 +489,7 @@ export function DiscoverFeed({
             source: item.source,
           });
         } catch (err) {
-          toast.error(getApiErrorMessage(err, "Impossible d'enregistrer le partage."));
+          notify.errorMessage(getApiErrorMessage(err, resolveToastMessage("shareError")));
         }
       }
 
@@ -513,9 +507,9 @@ export function DiscoverFeed({
       }
       try {
         await navigator.clipboard.writeText(shareUrl);
-        toast.success(locale === "en" ? "Link copied!" : "Lien copié !");
+        notify.success("linkCopied");
       } catch {
-        toast.error(locale === "en" ? "Unable to copy link" : "Impossible de copier le lien");
+        notify.error("linkCopyFailed");
       }
     },
     [getEffectiveState, isSignedIn, locale]

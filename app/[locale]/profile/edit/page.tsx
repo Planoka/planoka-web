@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useUser } from "@clerk/nextjs";
 import { motion } from "motion/react";
 import { X, Camera, MapPin, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { IS_MOCK_MODE, unwrapApiData, uploadApi } from "@/lib/api";
 import { useCurrentUser, useUpdateProfile } from "@/hooks/useCurrentUser";
 import { compressImageForUpload } from "@/lib/image-compression";
@@ -44,11 +44,11 @@ export default function EditProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Veuillez sélectionner une image.");
+      notify.error("imageRequired");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      toast.error("L'image ne doit pas dépasser 10 Mo.");
+      notify.error("imageTooLarge");
       return;
     }
 
@@ -72,10 +72,10 @@ export default function EditProfilePage() {
       if (url) {
         setAvatarError(false);
         setUploadedAvatarUrl(url);
-        toast.success("Photo prête, n'oubliez pas d'enregistrer !");
+        notify.success("photoReady");
       }
     } catch {
-      toast.error("Impossible d'envoyer la photo.");
+      notify.error("photoUploadFailed");
     } finally {
       setUploadingAvatar(false);
       e.target.value = "";
@@ -84,7 +84,7 @@ export default function EditProfilePage() {
 
   const handleSave = async () => {
     if (!fullName.trim()) {
-      toast.error("Le nom est requis.");
+      notify.error("nameRequired");
       return;
     }
     try {
@@ -93,10 +93,10 @@ export default function EditProfilePage() {
         ville: ville.trim() || null,
         ...(uploadedAvatarUrl ? { avatarUrl: uploadedAvatarUrl } : {}),
       });
-      toast.success(t("success"));
+      notify.successMessage(t("success"));
       router.back();
     } catch {
-      toast.error("Impossible de mettre à jour le profil.");
+      notify.error("profileUpdateFailed");
     }
   };
   const saving = updateProfile.isPending || uploadingAvatar;

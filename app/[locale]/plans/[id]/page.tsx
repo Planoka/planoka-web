@@ -31,7 +31,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import {
   buildWhatsAppUrl,
   cn,
@@ -149,7 +149,7 @@ function ShareSheet({
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    toast.success(t("linkCopied"));
+    notify.successMessage(t("linkCopied"));
   };
 
   const shareItems = [
@@ -303,7 +303,7 @@ function CommentItem({
   const handleReply = () => {
     if (!replyText.trim()) return;
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour répondre.");
+      notify.info("signInToReply");
       return;
     }
     addComment.mutate(
@@ -312,7 +312,7 @@ function CommentItem({
         onSuccess: () => {
           setReplyText("");
           setShowReplyInput(false);
-          toast.success(t("replyAdded"));
+          notify.successMessage(t("replyAdded"));
         },
       }
     );
@@ -540,13 +540,13 @@ function PlanDetailContent() {
     (e?: React.MouseEvent) => {
       e?.stopPropagation();
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info("Connectez-vous pour suivre ce créateur.");
+        notify.info("signInToFollow");
         return;
       }
       if (!plan?.user_id) return;
       followUser.mutate(undefined, {
         onSuccess: () => {
-          toast.success(following ? t("unfollowed") : t("followed"));
+          notify.successMessage(following ? t("unfollowed") : t("followed"));
         },
       });
     },
@@ -560,7 +560,7 @@ function PlanDetailContent() {
 
   const handleLike = useCallback(() => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour aimer ce plan.");
+      notify.info("signInToLike");
       return;
     }
     boostPlan.mutate(planId);
@@ -568,13 +568,13 @@ function PlanDetailContent() {
 
   const handleFavorite = useCallback(() => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour sauvegarder ce plan.");
+      notify.info("signInToSave");
       return;
     }
     const next = !favorited;
     favoritePlan.mutate(planId, {
       onSuccess: () => {
-        toast.success(next ? "Ajouté aux favoris" : "Retiré des favoris");
+        notify.success(next ? "favoriteAdded" : "favoriteRemoved");
       },
     });
   }, [favoritePlan, isSignedIn, planId, favorited]);
@@ -584,7 +584,7 @@ function PlanDetailContent() {
     setTimeout(() => setShowHeartBurst(false), 750);
     if (!liked) {
       if (!IS_MOCK_MODE && !isSignedIn) {
-        toast.info("Connectez-vous pour aimer ce plan.");
+        notify.info("signInToLike");
         return;
       }
       boostPlan.mutate(planId);
@@ -602,7 +602,7 @@ function PlanDetailContent() {
     const text = commentText.trim();
     if (!text) return;
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour publier un commentaire.");
+      notify.info("signInToComment");
       return;
     }
     addComment.mutate(
@@ -610,7 +610,7 @@ function PlanDetailContent() {
       {
         onSuccess: () => {
           setCommentText("");
-          toast.success(t("commentAdded"));
+          notify.successMessage(t("commentAdded"));
           setShowAllComments(true);
         },
       }
@@ -830,7 +830,7 @@ function PlanDetailContent() {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.href);
-                    toast.success(t("linkCopied"));
+                    notify.successMessage(t("linkCopied"));
                     setShowHeroMenu(false);
                   }}
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-white hover:bg-white/10"
@@ -881,7 +881,7 @@ function PlanDetailContent() {
                     onClick={() => {
                       setShowHeroMenu(false);
                       if (!IS_MOCK_MODE && !isSignedIn) {
-                        toast.info("Connectez-vous pour signaler un plan.");
+                        notify.info("signInToReport");
                         return;
                       }
                       setShowReport(true);
@@ -1204,11 +1204,11 @@ function PlanDetailContent() {
               const nextDesc = (editDesc ?? plan.description).trim();
               const nextCat = editCategoryId ?? (plan.categorie_id || plan.category?.id || "");
               if (nextTitre.length < TITLE_MIN) {
-                toast.error(`Le titre doit contenir au moins ${TITLE_MIN} caractères.`);
+                notify.error("titleTooShort", { params: { min: TITLE_MIN } });
                 return;
               }
               if (nextDesc.length < DESCRIPTION_MIN) {
-                toast.error(`La description doit contenir au moins ${DESCRIPTION_MIN} caractères.`);
+                notify.error("descriptionTooShort", { params: { min: DESCRIPTION_MIN } });
                 return;
               }
               try {

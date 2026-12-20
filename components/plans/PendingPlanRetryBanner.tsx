@@ -21,7 +21,7 @@ export function PendingPlanRetryBanner() {
   return (
     <div
       role="alert"
-      className="mx-auto mt-3 flex max-w-2xl items-center justify-between gap-3 rounded-2xl border border-[var(--color-danger)]/30 bg-[var(--color-bg-card)] px-4 py-3 shadow-sm"
+      className="mx-auto mt-3 flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-[var(--surface-elevated)] px-4 py-3 shadow-[var(--shadow-surface)]"
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <AlertCircle className="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
@@ -39,7 +39,7 @@ export function PendingPlanRetryBanner() {
         <button
           type="button"
           onClick={() => retryPendingPlanSubmission()}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+          className="interactive inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] md:min-h-0"
         >
           <RotateCw className="h-3.5 w-3.5" />
           Réessayer
@@ -48,7 +48,7 @@ export function PendingPlanRetryBanner() {
           type="button"
           onClick={() => clearPendingPlanSubmission()}
           aria-label="Fermer"
-          className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-text-tertiary)] hover:bg-[var(--color-bg-surface)]"
+          className="interactive flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-text-tertiary)] hover:bg-[var(--color-bg-surface)] md:h-8 md:w-8"
         >
           <X className="h-4 w-4" />
         </button>

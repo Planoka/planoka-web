@@ -10,7 +10,7 @@ import { m, AnimatePresence } from "motion/react";
 import { X, MessageCircle, Send, Trash2, Reply, Loader2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { IS_MOCK_MODE } from "@/lib/api";
 import { useComments, useAddComment, useDeleteComment } from "@/hooks/useComments";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -44,7 +44,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
     const text = newCommentText.trim();
     if (!text || !planId) return;
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info("Connectez-vous pour commenter.");
+      notify.info("signInToComment");
       return;
     }
 

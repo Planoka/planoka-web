@@ -99,10 +99,10 @@ export function InstallPwaBanner() {
     <div
       role="dialog"
       aria-label={t("installTitle")}
-      className="fixed left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]/95 p-4 shadow-2xl backdrop-blur-xl bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:hidden"
+      className="fixed left-4 right-4 z-40 mx-auto max-w-md rounded-2xl bg-[var(--surface-floating)]/95 p-4 shadow-[var(--shadow-floating)] backdrop-blur-xl bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:hidden"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[#f5f0e8]">
+        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#f5f0e8]">
           <Image
             src="/icons/icon-192.png"
             alt="Planoka"
@@ -143,7 +143,7 @@ export function InstallPwaBanner() {
           type="button"
           onClick={handleDismiss}
           aria-label={t("dismiss")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-text-tertiary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]"
+          className="interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-text-tertiary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]"
         >
           <X className="h-4 w-4" />
         </button>

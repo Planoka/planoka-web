@@ -23,7 +23,7 @@ import {
   LogOut,
   Loader2,
 } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 
 /* ─── Toggle Switch ─── */
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
@@ -128,10 +128,10 @@ export default function SettingsPage() {
     setIsSigningOut(true);
     try {
       await signOut();
-      toast.success(t("signOutSuccess"));
+      notify.successMessage(t("signOutSuccess"));
       router.push(`/${locale}`);
     } catch {
-      toast.error(t("signOutError"));
+      notify.errorMessage(t("signOutError"));
       setIsSigningOut(false);
     }
   };
@@ -240,13 +240,13 @@ export default function SettingsPage() {
           <SettingsRow
             icon={HelpCircle}
             label={t("items.help")}
-            onClick={() => toast.info(t("soon"))}
+            onClick={() => notify.infoMessage(t("soon"))}
           />
           <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow
             icon={MessageSquareText}
             label={t("items.contact")}
-            onClick={() => toast.info(t("soon"))}
+            onClick={() => notify.infoMessage(t("soon"))}
           />
           <div className="mx-5 h-px bg-[var(--color-border)]" />
           <SettingsRow icon={FileText} label={t("items.privacy")} href={`/${locale}/privacy`} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { notify, resolveToastMessage } from "@/lib/notify";
 import { categoriesApi, getApiErrorMessage, IS_MOCK_MODE, unwrapApiData, usersApi } from "@/lib/api";
 import { normalizeCategory } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
@@ -42,7 +42,7 @@ export function useToggleHiddenCategory() {
       queryClient.invalidateQueries({ queryKey: queryKeys.plans.lists });
     },
     onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Impossible de mettre à jour cette préférence."));
+      notify.errorMessage(getApiErrorMessage(err, resolveToastMessage("categoryPrefFailed")));
     },
   });
 }

@@ -161,7 +161,7 @@ export function CookieConsent() {
             transition={reduceMotion ? { duration: dur.micro } : spring.soft}
             className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-[101] mx-auto max-w-lg sm:right-auto sm:bottom-4 sm:left-4"
           >
-            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5 shadow-2xl">
+            <div className="rounded-2xl bg-[var(--surface-floating)] p-5 shadow-[var(--shadow-floating)]">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)]">
                   <Cookie className="h-5 w-5 text-white" />
@@ -196,7 +196,7 @@ export function CookieConsent() {
                       {COOKIE_CATEGORIES.map((cat) => (
                         <div
                           key={cat.key}
-                          className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] p-3"
+                          className="flex items-center gap-3 rounded-xl bg-[var(--color-bg-surface)] p-3"
                         >
                           <div
                             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"

@@ -18,7 +18,7 @@ import {
   Video,
   Eye,
 } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { usePublicUser, useMyFavorites } from "@/hooks/useUsers";
@@ -344,9 +344,9 @@ export default function ProfilePage() {
               }
               try {
                 await navigator.clipboard.writeText(publicUrl);
-                toast.success("Lien du profil copié !");
+                notify.success("profileLinkCopied");
               } catch {
-                toast.error("Impossible de copier le lien");
+                notify.error("linkCopyFailed");
               }
             }}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] transition-all hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-surface)] active:scale-95"

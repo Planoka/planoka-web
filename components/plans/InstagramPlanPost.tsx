@@ -46,7 +46,8 @@ import {
 } from "@/lib/utils";
 import { releaseFeedVideoPlay, requestFeedVideoPlay } from "@/lib/video-coordinator";
 import type { Plan } from "@/types";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { m } from "motion/react";
 import { spring, useMotionLevel } from "@/lib/motion";
 
@@ -89,6 +90,8 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const [slideIndex, setSlideIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const tConfirm = useTranslations("confirm");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showBoostBurst, setShowBoostBurst] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
@@ -219,7 +222,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
 
   const triggerLike = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info(locale === "en" ? "Sign in to like this plan." : "Connectez-vous pour aimer ce plan.");
+      notify.info("signInToLike");
       return;
     }
     boostPlan.mutate(plan.id);
@@ -227,7 +230,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
 
   const handleFavorite = () => {
     if (!IS_MOCK_MODE && !isSignedIn) {
-      toast.info(locale === "en" ? "Sign in to save this plan." : "Connectez-vous pour sauvegarder ce plan.");
+      notify.info("signInToSave");
       return;
     }
     favoritePlan.mutate(plan.id);
@@ -252,9 +255,9 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
     }
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success(locale === "en" ? "Link copied!" : "Lien copié dans le presse-papier !");
+      notify.success("linkCopied");
     } catch {
-      toast.error(locale === "en" ? "Unable to copy link" : "Impossible de copier le lien");
+      notify.error("linkCopyFailed");
     }
   };
 
@@ -431,15 +434,15 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                   className="fixed inset-0 z-40"
                   onClick={() => setShowMenu(false)}
                 />
-                <div className="absolute right-0 top-10 z-50 w-52 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-xl">
+                <div className="absolute right-0 top-10 z-50 w-52 rounded-2xl bg-[var(--surface-floating)] p-1.5 shadow-[var(--shadow-floating)]">
                   <button
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(`${window.location.origin}/${locale}/plans/${plan.id}`);
-                      toast.success(locale === "en" ? "Link copied" : "Lien copié");
+                      notify.success("linkCopied");
                       setShowMenu(false);
                     }}
-                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                    className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] md:min-h-0"
                   >
                     <Copy className="h-4 w-4 text-[var(--color-text-tertiary)]" />
                     {locale === "en" ? "Copy link" : "Copier le lien"}
@@ -464,7 +467,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                           { categoryId: categoryIdForPref, hidden: true },
                           {
                             onSuccess: () => {
-                              toast.success(
+                              notify.successMessage(
                                 locale === "en"
                                   ? `Category "${cat.label}" hidden`
                                   : `Catégorie « ${cat.label} » masquée`,
@@ -506,11 +509,12 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                       <button
                         type="button"
                         disabled={deletePlan.isPending}
+                        aria-busy={deletePlan.isPending || undefined}
                         onClick={() => {
                           setShowMenu(false);
-                          deletePlan.mutate(plan.id);
+                          setShowDeleteConfirm(true);
                         }}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-500/10 disabled:opacity-50"
+                        className="interactive flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-500/10 md:min-h-0"
                       >
                         {deletePlan.isPending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -526,11 +530,7 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                       onClick={() => {
                         setShowMenu(false);
                         if (!IS_MOCK_MODE && !isSignedIn) {
-                          toast.info(
-                            locale === "en"
-                              ? "Sign in to report this plan."
-                              : "Connectez-vous pour signaler un plan."
-                          );
+                          notify.info("signInToReport");
                           return;
                         }
                         setShowReport(true);
@@ -827,6 +827,20 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
 
       {showReport && (
         <ReportPlanDialog planId={plan.id} open={showReport} onOpenChange={setShowReport} />
+      )}
+      {showDeleteConfirm && (
+        <ConfirmDialog
+          open={showDeleteConfirm}
+          onOpenChange={setShowDeleteConfirm}
+          title={tConfirm("deletePlanTitle")}
+          description={tConfirm("deletePlanDescription")}
+          confirmLabel={tConfirm("deletePlanAction")}
+          loading={deletePlan.isPending}
+          onConfirm={async () => {
+            await deletePlan.mutateAsync(plan.id);
+            setShowDeleteConfirm(false);
+          }}
+        />
       )}
     </article>
   );

@@ -10,6 +10,33 @@ const API_SERVER_URL = (
 const PUBLIC_NO_AUTH_PATHS = new Set(["categories", "feed/top"]);
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+function requiresAuthentication(method: string, path: string[]): boolean {
+  const route = path.join("/");
+
+  if (method === "GET") {
+    if (
+      route === "categories" ||
+      route === "feed/top" ||
+      route === "search" ||
+      route === "notifications/vapid-public-key"
+    ) {
+      return false;
+    }
+
+    if (route === "plans" || route.startsWith("plans/")) {
+      return false;
+    }
+
+    if (path[0] === "users" && path.length === 2 && path[1] !== "me") {
+      return false;
+    }
+
+    return true;
+  }
+
+  return true;
+}
+
 function isSameOrigin(req: NextRequest): boolean {
   const expectedOrigin = req.nextUrl.origin;
   const origin = req.headers.get("origin");
@@ -48,15 +75,29 @@ async function handleProxy(
   }
 
   const rawPath = path.join("/");
+  const authenticationRequired = requiresAuthentication(req.method, path);
   if (!PUBLIC_NO_AUTH_PATHS.has(rawPath)) {
+    let token: string | null = null;
     try {
       const { getToken } = await auth();
-      const token = await getToken();
-      if (token) {
-        headers.set("Authorization", `Bearer ${token}`);
+      token = await getToken();
+    } catch (error) {
+      console.error("[API proxy] Clerk authentication failed:", error);
+      if (authenticationRequired) {
+        return NextResponse.json(
+          { message: "Impossible de vérifier la session. Réessayez ou reconnectez-vous." },
+          { status: 503 },
+        );
       }
-    } catch {
-      // Unauthenticated request proceeds without Authorization header
+    }
+
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    } else if (authenticationRequired) {
+      return NextResponse.json(
+        { message: "Connexion requise ou session expirée. Veuillez vous reconnecter." },
+        { status: 401 },
+      );
     }
   }
 

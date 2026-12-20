@@ -5,7 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { useUpdateInterests, useUpdateProfile } from "@/hooks/useCurrentUser";
 import { StepWelcome } from "./StepWelcome";
@@ -68,7 +68,7 @@ export function OnboardingClient() {
         localStorage.setItem("planoka-onboarding", JSON.stringify(onboardingData));
       } catch (error) {
         console.error("Onboarding save failed", error);
-        toast.error(t("saveFailed"));
+        notify.errorMessage(t("saveFailed"));
         return;
       }
 
