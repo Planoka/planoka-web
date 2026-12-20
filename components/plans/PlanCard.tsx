@@ -7,8 +7,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { notify } from "@/lib/notify";
 import { useAuth } from "@clerk/nextjs";
-import { m } from "motion/react";
-import { useMotionLevel } from "@/lib/motion";
+import { AnimatePresence, m } from "motion/react";
+import { getPopoverMotion, useMotionLevel } from "@/lib/motion";
 import {
   MapPin,
   Zap,
@@ -348,17 +348,21 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                   <MoreHorizontal className="h-5 w-5" />
                 </button>
 
-                {showMenu && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setShowMenu(false);
-                      }}
-                    />
-                    <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl bg-neutral-900 p-2 shadow-[var(--shadow-floating)]">
+                <AnimatePresence>
+                  {showMenu && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setShowMenu(false);
+                        }}
+                      />
+                      <m.div
+                        {...getPopoverMotion(motionLevel)}
+                        className="absolute right-0 top-12 z-50 w-48 rounded-2xl bg-neutral-900 p-2 shadow-[var(--shadow-floating)]"
+                      >
                       <button
                         type="button"
                         onClick={(e) => {
@@ -427,9 +431,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                           <Flag className="h-4 w-4" /> Signaler
                         </button>
                       )}
-                    </div>
-                  </>
-                )}
+                      </m.div>
+                    </>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
           </div>

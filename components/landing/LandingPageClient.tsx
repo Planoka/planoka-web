@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -25,6 +26,7 @@ import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { PwaInstallSection } from "@/components/landing/PwaInstallSection";
 import { usePlans } from "@/hooks/usePlans";
 import { setLocaleCookie } from "@/lib/locale-cookie";
+import { dur, ease, exitDur, useMotionLevel } from "@/lib/motion";
 
 const navigation = [
   { id: "decouvrir", key: "discover" },
@@ -49,6 +51,7 @@ export function LandingPageClient() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [openFaq, setOpenFaq] = useState<string | null>("free");
+  const reduced = useMotionLevel() === "off";
 
   const { data: allPlans = [] } = usePlans(null, 12);
 
@@ -470,11 +473,28 @@ export function LandingPageClient() {
                         className={`h-5 w-5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
                       />
                     </button>
-                    {isOpen && (
-                      <p className="max-w-2xl pt-2.5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                        {rt(`faq.items.${item}.answer`)}
-                      </p>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <m.div
+                          initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                          animate={
+                            reduced
+                              ? { opacity: 1, transition: { duration: dur.reduced } }
+                              : { opacity: 1, height: "auto", transition: { duration: 0.22, ease: ease.standard } }
+                          }
+                          exit={
+                            reduced
+                              ? { opacity: 0, transition: { duration: dur.reduced } }
+                              : { opacity: 0, height: 0, transition: { duration: exitDur(0.22), ease: ease.standard } }
+                          }
+                          className="overflow-hidden"
+                        >
+                          <p className="max-w-2xl pt-2.5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                            {rt(`faq.items.${item}.answer`)}
+                          </p>
+                        </m.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}

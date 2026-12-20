@@ -48,8 +48,8 @@ import { releaseFeedVideoPlay, requestFeedVideoPlay } from "@/lib/video-coordina
 import type { Plan } from "@/types";
 import { notify } from "@/lib/notify";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { m } from "motion/react";
-import { spring, useMotionLevel } from "@/lib/motion";
+import { AnimatePresence, m } from "motion/react";
+import { getPopoverMotion, spring, useMotionLevel } from "@/lib/motion";
 
 type InstagramPlanPostProps = {
   plan: Plan;
@@ -428,13 +428,17 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               <MoreHorizontal className="h-5 w-5" />
             </button>
 
-            {showMenu && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowMenu(false)}
-                />
-                <div className="absolute right-0 top-10 z-50 w-52 rounded-2xl bg-[var(--surface-floating)] p-1.5 shadow-[var(--shadow-floating)]">
+            <AnimatePresence>
+              {showMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowMenu(false)}
+                  />
+                  <m.div
+                    {...getPopoverMotion(motionLevel)}
+                    className="absolute right-0 top-10 z-50 w-52 rounded-2xl bg-[var(--surface-floating)] p-1.5 shadow-[var(--shadow-floating)]"
+                  >
                   <button
                     type="button"
                     onClick={() => {
@@ -541,9 +545,10 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                       {locale === "en" ? "Report" : "Signaler"}
                     </button>
                   )}
-                </div>
-              </>
-            )}
+                  </m.div>
+                </>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

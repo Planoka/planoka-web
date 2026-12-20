@@ -6,33 +6,6 @@ import { Navbar } from "./Navbar";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
 import { PendingPlanRetryBanner } from "@/components/plans/PendingPlanRetryBanner";
-import { m } from "motion/react";
-import { ease, useMotionLevel } from "@/lib/motion";
-
-function PageTransition({
-  pathname,
-  children,
-}: {
-  pathname: string;
-  children: React.ReactNode;
-}) {
-  const motionLevel = useMotionLevel();
-  const routeKey = pathname.replace(/^\/(fr|en)(?=\/|$)/, "") || "/";
-  const reduced = motionLevel === "off";
-
-  return (
-    <div className="overflow-x-clip">
-      <m.div
-        key={routeKey}
-        initial={{ opacity: reduced ? 1 : 0.72, x: reduced ? 0 : 28 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: reduced ? 0.08 : 0.16, ease: ease.standard }}
-      >
-        {children}
-      </m.div>
-    </div>
-  );
-}
 
 const HIDE_NAV_PATHS = ["/onboarding"];
 const HIDE_ALL_PATHS = ["/sign-in", "/sign-up"];
@@ -83,15 +56,11 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
   const isHome = pathname === `/${locale}` || pathname === `/${locale}/`;
 
   if (hideAll) {
-    return (
-      <main className="flex-1">
-        <PageTransition pathname={pathname}>{children}</PageTransition>
-      </main>
-    );
+    return <main className="flex-1">{children}</main>;
   }
 
   if (isHome) {
-    return <PageTransition pathname={pathname}>{children}</PageTransition>;
+    return <>{children}</>;
   }
 
   return (
@@ -106,7 +75,7 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
               <PendingPlanRetryBanner />
             </div>
           )}
-          <PageTransition pathname={pathname}>{children}</PageTransition>
+          {children}
         </main>
         {!hideFooter && <FooterMinimal />}
       </div>

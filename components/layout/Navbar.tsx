@@ -20,8 +20,10 @@ import {
   Sun,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { getPopoverMotion, spring, useMotionLevel } from "@/lib/motion";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -47,6 +49,8 @@ export function Navbar() {
   const [pendingNav, setPendingNav] = useState<{ from: string; href: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const motionLevel = useMotionLevel();
+  const popoverMotion = getPopoverMotion(motionLevel);
   const homeDestination = `/${locale}/plans`;
   const isReelsRoute = pathname.startsWith(`/${locale}/reels`);
   const activePendingHref = pendingNav?.from === pathname ? pendingNav.href : null;
@@ -163,81 +167,86 @@ export function Navbar() {
                   {!user.imageUrl && (user.firstName?.[0] ?? user.username?.[0] ?? "P")}
                 </span>
               </button>
-              {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-12 z-[60] w-56 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-lg"
-                >
-                  <div className="border-b border-[var(--color-border)] px-3 py-2">
-                    <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-                      {user.fullName ?? user.username}
-                    </p>
-                    <p className="truncate text-xs text-[var(--color-text-tertiary)]">
-                      {user.primaryEmailAddress?.emailAddress}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/${locale}/profile`}
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+              <AnimatePresence>
+                {menuOpen && (
+                  <m.div
+                    role="menu"
+                    initial={popoverMotion.initial}
+                    animate={popoverMotion.animate}
+                    exit={popoverMotion.exit}
+                    className="absolute right-0 top-12 z-[60] w-56 rounded-2xl bg-[var(--surface-floating)] p-1.5 shadow-[var(--shadow-floating)]"
                   >
-                    {t("myProfile")}
-                  </Link>
-                  <Link
-                    href={`/${locale}/profile/favorites`}
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                  >
-                    {t("saved")}
-                  </Link>
-                  <Link
-                    href={`/${locale}/profile/settings`}
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                  >
-                    <Settings className="h-4 w-4" aria-hidden="true" />
-                    {t("settings")}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTheme(resolvedTheme === "dark" ? "light" : "dark");
-                      setMenuOpen(false);
-                    }}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                  >
-                    {resolvedTheme === "dark" ? (
-                      <Sun className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Moon className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {t("theme")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      switchLocale();
-                    }}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
-                  >
-                    <Languages className="h-4 w-4" aria-hidden="true" />
-                    {t("language")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setMenuOpen(false);
-                      await clearAllClientCaches(queryClient);
-                      void signOut({ redirectUrl: `/${locale}` });
-                    }}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                    {t("signOut")}
-                  </button>
-                </div>
-              )}
+                    <div className="border-b border-[var(--color-border)] px-3 py-2">
+                      <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
+                        {user.fullName ?? user.username}
+                      </p>
+                      <p className="truncate text-xs text-[var(--color-text-tertiary)]">
+                        {user.primaryEmailAddress?.emailAddress}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/${locale}/profile`}
+                      onClick={() => setMenuOpen(false)}
+                      className="interactive flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                    >
+                      {t("myProfile")}
+                    </Link>
+                    <Link
+                      href={`/${locale}/profile/favorites`}
+                      onClick={() => setMenuOpen(false)}
+                      className="interactive flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                    >
+                      {t("saved")}
+                    </Link>
+                    <Link
+                      href={`/${locale}/profile/settings`}
+                      onClick={() => setMenuOpen(false)}
+                      className="interactive flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                    >
+                      <Settings className="h-4 w-4" aria-hidden="true" />
+                      {t("settings")}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTheme(resolvedTheme === "dark" ? "light" : "dark");
+                        setMenuOpen(false);
+                      }}
+                      className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                    >
+                      {resolvedTheme === "dark" ? (
+                        <Sun className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Moon className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {t("theme")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        switchLocale();
+                      }}
+                      className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+                    >
+                      <Languages className="h-4 w-4" aria-hidden="true" />
+                      {t("language")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setMenuOpen(false);
+                        await clearAllClientCaches(queryClient);
+                        void signOut({ redirectUrl: `/${locale}` });
+                      }}
+                      className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      {t("signOut")}
+                    </button>
+                  </m.div>
+                )}
+              </AnimatePresence>
             </div>
           ) : (
             <Link
@@ -254,7 +263,7 @@ export function Navbar() {
           <Link
             href={`/${locale}/plans/new`}
             prefetch
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-white transition-colors hover:bg-[var(--color-primary-hover)] md:w-auto md:gap-2 md:px-4"
+            className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] md:h-10 md:w-auto md:gap-2 md:px-4"
             aria-label={t("createPlan")}
             title={t("createPlan")}
           >
@@ -294,7 +303,9 @@ export function Navbar() {
                 )}
               >
                 {active && (
-                  <span
+                  <m.span
+                    layoutId={motionLevel === "off" ? undefined : "desktop-nav-indicator"}
+                    transition={spring.soft}
                     className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-[var(--color-primary)]"
                     aria-hidden="true"
                   />

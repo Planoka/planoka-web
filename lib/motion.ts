@@ -7,11 +7,36 @@ export const ease = {
   inOut: [0.65, 0, 0.35, 1],
 } as const;
 
-export const dur = { micro: 0.15, base: 0.28, section: 0.6 } as const;
-export const spring = {
-  soft: { type: "spring", stiffness: 260, damping: 28, mass: 0.9 },
+export const dur = {
+  micro: 0.12,
+  page: 0.2,
+  base: 0.24,
+  section: 0.5,
+  reduced: 0.12,
+  exitRatio: 0.7,
 } as const;
-export const stagger = 0.07;
+
+export function exitDur(entry: number = dur.base): number {
+  return Number((entry * dur.exitRatio).toFixed(3));
+}
+
+export const spring = {
+  soft: { type: "spring", stiffness: 280, damping: 28, mass: 0.9 },
+} as const;
+export const stagger = 0.05;
+
+export function getPopoverMotion(level: MotionLevel) {
+  const reduced = level === "off";
+  return {
+    initial: reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 },
+    animate: reduced
+      ? { opacity: 1, transition: { duration: dur.reduced } }
+      : { opacity: 1, y: 0, scale: 1, transition: { duration: 0.18, ease: ease.standard } },
+    exit: reduced
+      ? { opacity: 0, transition: { duration: dur.reduced } }
+      : { opacity: 0, y: -4, scale: 0.97, transition: { duration: exitDur(0.18), ease: ease.standard } },
+  };
+}
 
 export type MotionLevel = "full" | "lite" | "off";
 

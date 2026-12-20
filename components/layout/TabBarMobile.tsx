@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useUser } from "@clerk/nextjs";
 import { Clapperboard, Home, MapPin, Search, User } from "lucide-react";
+import { m } from "motion/react";
 import { cn } from "@/lib/utils";
+import { spring, useMotionLevel } from "@/lib/motion";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 
 const tabs = [
@@ -21,6 +23,7 @@ export function TabBarMobile() {
   const locale = useLocale();
   const t = useTranslations("nav");
   const { user } = useUser();
+  const motionLevel = useMotionLevel();
   const homeDestination = `/${locale}/plans`;
   const isReelsRoute = pathname.startsWith(`/${locale}/reels`);
 
@@ -84,6 +87,14 @@ export function TabBarMobile() {
               <span className={cn("max-w-full truncate text-[10px] leading-tight", active ? "font-semibold" : "font-medium")}>
                 {label}
               </span>
+              {active && (
+                <m.span
+                  layoutId={motionLevel === "off" ? undefined : "mobile-tab-indicator"}
+                  transition={spring.soft}
+                  className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[var(--color-primary)]"
+                  aria-hidden="true"
+                />
+              )}
             </Link>
           );
         })}
