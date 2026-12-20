@@ -45,7 +45,9 @@ function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
   if (head === "feed" && (queryKey[1] === "top" || queryKey[1] === "recommended")) {
     return true;
   }
-  if (head === "plans" && queryKey[1] === "list") return true;
+  if (head === "plans" && (queryKey[1] === "list" || queryKey[1] === "map-search")) {
+    return true;
+  }
   if (head === "auth" && queryKey[1] === "me") return true;
   return false;
 }
