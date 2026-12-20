@@ -229,7 +229,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
         onDoubleClick={handleDoubleTapLike}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="group relative flex w-full bg-[var(--color-bg-card)] h-[calc(100svh-210px)] min-h-[440px] max-h-[580px] rounded-[28px] shadow-xl md:h-[340px] md:min-h-0 md:max-h-none md:rounded-2xl md:shadow-sm"
+        className="interactive-card group relative flex w-full bg-[var(--color-bg-card)] h-[calc(100svh-210px)] min-h-[440px] max-h-[580px] rounded-[28px] shadow-xl md:h-[340px] md:min-h-0 md:max-h-none md:rounded-2xl md:shadow-sm"
       >
         {/* Inner clipped media frame (laisse le dropdown menu déborder librement) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] md:rounded-2xl">
@@ -293,7 +293,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                     setMuted((m) => !m);
                   }}
                   aria-label={muted ? "Activer le son" : "Couper le son"}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md transition-transform hover:scale-105"
+                  className="interactive inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white shadow-md md:h-8 md:w-8"
                 >
                   {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
@@ -316,7 +316,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               <button
                 type="button"
                 onClick={handleFavorite}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-lg transition-transform hover:scale-110 active:scale-90"
+                aria-pressed={favorited}
+                aria-busy={favoritePlan.isPending || undefined}
+                disabled={favoritePlan.isPending}
+                className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-lg md:h-10 md:w-10"
                 aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
               >
                 <Bookmark
@@ -329,7 +332,9 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
               <div className="relative">
                 <button
                   type="button"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white transition-transform hover:scale-110 hover:bg-black/80 active:scale-90"
+                  aria-haspopup="menu"
+                  aria-expanded={showMenu}
+                  className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/80 md:h-10 md:w-10"
                   aria-label="Plus d'options"
                   onClick={(e) => {
                     e.preventDefault();
@@ -362,7 +367,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                           toast.success("Lien copié");
                           setShowMenu(false);
                         }}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10"
+                        className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10 md:min-h-0"
                       >
                         <Copy className="h-4 w-4" /> Copier le lien
                       </button>
@@ -377,20 +382,21 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                               setShowMenu(false);
                               router.push(`/${locale}/plans/${plan.id}?edit=1`);
                             }}
-                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10"
+                            className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10 md:min-h-0"
                           >
                             <Pencil className="h-4 w-4" /> Modifier
                           </button>
                           <button
                             type="button"
                             disabled={deletePlan.isPending}
+                            aria-busy={deletePlan.isPending || undefined}
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
                               setShowMenu(false);
                               deletePlan.mutate(plan.id);
                             }}
-                            className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10 disabled:opacity-50"
+                            className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10 md:min-h-0"
                           >
                             {deletePlan.isPending ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -413,7 +419,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                             }
                             setShowReport(true);
                           }}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10"
+                          className="interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-white/10 md:min-h-0"
                         >
                           <Flag className="h-4 w-4" /> Signaler
                         </button>
@@ -490,7 +496,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     aria-label="Contacter sur WhatsApp"
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-500/85 px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-500"
+                    className="interactive inline-flex min-h-11 items-center gap-1 rounded-full bg-emerald-500/85 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 md:min-h-0 md:px-2 md:py-0.5"
                   >
                     <WhatsAppIcon className="h-3 w-3" />
                     WhatsApp
@@ -505,7 +511,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
             <button
               type="button"
               onClick={handleLikeClick}
-              className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition-colors ${
+              aria-pressed={liked}
+              aria-busy={boostPlan.isPending || undefined}
+              disabled={boostPlan.isPending}
+              className={`interactive flex min-h-11 items-center gap-1 rounded-full px-3 py-1 font-semibold md:min-h-0 md:px-2.5 ${
                 liked
                   ? "bg-[var(--color-primary)] text-white"
                   : "bg-black/45 text-white hover:bg-black/60"
@@ -527,7 +536,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
             <button
               type="button"
               onClick={handleCommentClick}
-              className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+              className="interactive flex min-h-11 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/90 hover:bg-white/20 hover:text-white md:min-h-0 md:px-2"
               aria-label={`Voir les ${plan.comments_count} commentaires`}
             >
               <MessageCircle className="h-4 w-4" />
@@ -537,7 +546,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
             <button
               type="button"
               onClick={handleShare}
-              className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+              className="interactive flex min-h-11 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/90 hover:bg-white/20 hover:text-white md:min-h-0 md:px-2"
               aria-label="Partager ce plan"
             >
               <Share2 className="h-4 w-4" />
@@ -547,7 +556,10 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
             <button
               type="button"
               onClick={handleFavorite}
-              className="flex items-center gap-1 rounded-full px-2 py-1 font-medium text-white/90 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+              aria-pressed={favorited}
+              aria-busy={favoritePlan.isPending || undefined}
+              disabled={favoritePlan.isPending}
+              className="interactive flex min-h-11 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/90 hover:bg-white/20 hover:text-white md:min-h-0 md:px-2"
               aria-label={favorited ? "Retirer des favoris" : "Sauvegarder ce plan"}
             >
               <Bookmark className={`h-4 w-4 ${favorited ? "fill-[var(--color-primary)] text-[var(--color-primary)]" : ""}`} />

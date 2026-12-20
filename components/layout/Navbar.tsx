@@ -107,7 +107,7 @@ export function Navbar() {
             href={`/${locale}/notifications`}
             prefetch
             className={cn(
-              "relative flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]",
+              "interactive relative flex h-11 w-11 items-center justify-center rounded-full",
               isReelsRoute
                 ? "text-white/80 hover:bg-white/10 hover:text-white"
                 : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]",
@@ -127,7 +127,7 @@ export function Navbar() {
             href={`/${locale}/profile/settings`}
             prefetch
             className={cn(
-              "hidden h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] sm:flex",
+              "interactive hidden h-11 w-11 items-center justify-center rounded-full sm:flex",
               isReelsRoute
                 ? "text-white/80 hover:bg-white/10 hover:text-white"
                 : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]",
@@ -147,7 +147,7 @@ export function Navbar() {
                 aria-haspopup="menu"
                 aria-label={t("profileMenu")}
                 title={t("profileMenu")}
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+                className="interactive flex h-11 w-11 items-center justify-center rounded-full"
               >
                 <span
                   className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--color-primary-light)] bg-cover bg-center text-sm font-semibold text-[var(--color-primary)] ring-1 ring-[var(--color-border)]"

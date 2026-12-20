@@ -57,7 +57,7 @@ export function TabBarMobile() {
               aria-label={label}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]",
+                "interactive relative flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1",
                 isReelsRoute
                   ? "text-white/75 hover:bg-white/10"
                   : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]",

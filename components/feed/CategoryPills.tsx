@@ -34,9 +34,10 @@ export function CategoryPills({ selected, onSelect, marquee = false }: CategoryP
       <div className={cn("category-pills-track flex w-max gap-2", marquee && "category-pills-motion")}>
       <button
         type="button"
+        aria-pressed={selected === null}
         onClick={() => onSelect(null)}
         className={cn(
-          "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all",
+          "interactive flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium md:min-h-0",
           selected === null
             ? "bg-[var(--color-primary)] text-white"
             : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]"
@@ -58,11 +59,13 @@ export function CategoryPills({ selected, onSelect, marquee = false }: CategoryP
             return (
               <m.button
                 key={cat.id}
-                whileHover={motionLevel === "off" ? undefined : { scale: 1.05 }}
-                whileTap={motionLevel === "off" ? undefined : { scale: 0.95 }}
+                type="button"
+                aria-pressed={isSelected}
+                whileHover={motionLevel === "off" ? undefined : { scale: 1.03 }}
+                whileTap={motionLevel === "off" ? undefined : { scale: 0.97 }}
                 onClick={() => onSelect(isSelected ? null : cat.id)}
                 className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all",
+                  "interactive flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium md:min-h-0",
                   isSelected
                     ? "text-white"
                     : "bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-primary-light)]"

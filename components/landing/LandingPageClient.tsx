@@ -146,7 +146,7 @@ export function LandingPageClient() {
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="py-2 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-primary)]"
+                className="interactive-link py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
               >
                 {rt(`navigation.${item.key}`)}
               </a>
@@ -161,7 +161,7 @@ export function LandingPageClient() {
                   type="button"
                   aria-pressed={locale === language}
                   onClick={() => changeLocale(language)}
-                  className={`rounded-md px-2 py-1 text-xs font-semibold uppercase transition-colors ${
+                  className={`interactive rounded-md px-2 py-1 text-xs font-semibold uppercase ${
                     locale === language
                       ? "text-[var(--color-primary)]"
                       : "text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
@@ -174,13 +174,13 @@ export function LandingPageClient() {
             <ThemeToggle />
             <Link
               href={`/${locale}/sign-in`}
-              className="px-2 text-sm font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-primary)]"
+              className="interactive-link px-2 py-2 text-sm font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
             >
               {navT("signIn")}
             </Link>
             <Link
               href={openAppHref}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+              className="interactive inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
             >
               {rt("openPlanoka")}
               <ArrowUpRight className="h-4 w-4" />
@@ -191,7 +191,7 @@ export function LandingPageClient() {
             <ThemeToggle />
             <Link
               href={openAppHref}
-              className="inline-flex h-9 items-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+              className="interactive inline-flex min-h-11 items-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
             >
               {rt("openShort")}
             </Link>
@@ -201,7 +201,7 @@ export function LandingPageClient() {
               aria-expanded={menuOpen}
               aria-controls="landing-mobile-menu"
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
+              className="interactive flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)]"
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -236,7 +236,7 @@ export function LandingPageClient() {
                         changeLocale(language);
                         setMenuOpen(false);
                       }}
-                      className={`text-xs font-semibold uppercase ${
+                      className={`interactive min-h-11 min-w-11 rounded-md px-2 text-xs font-semibold uppercase ${
                         locale === language
                           ? "text-[var(--color-primary)]"
                           : "text-[var(--color-text-tertiary)]"
@@ -300,14 +300,14 @@ export function LandingPageClient() {
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Link
                   href={openAppHref}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+                  className="interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
                 >
                   {rt("openPlanoka")}
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
                 <a
                   href="#installer"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-6 text-sm font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)]"
+                  className="interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-card)] px-6 text-sm font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)]"
                 >
                   <ArrowDown className="h-4 w-4" />
                   {rt("installApp")}
@@ -461,7 +461,7 @@ export function LandingPageClient() {
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpenFaq(isOpen ? null : item)}
-                      className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-4 text-left text-sm font-semibold text-[var(--color-text-primary)] sm:text-base"
+                      className="interactive flex min-h-11 w-full items-center justify-between gap-4 text-left text-sm font-semibold text-[var(--color-text-primary)] sm:text-base"
                     >
                       {rt(`faq.items.${item}.question`)}
                       <ChevronDown

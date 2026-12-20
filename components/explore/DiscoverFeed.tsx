@@ -597,7 +597,7 @@ export function DiscoverFeed({
       <button
         type="button"
         onClick={onBack}
-        className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition-all hover:bg-black/65 active:scale-90"
+        className="interactive absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65 md:h-10 md:w-10"
         aria-label={t("backToMap")}
       >
         <ArrowLeft size={20} />
@@ -608,8 +608,9 @@ export function DiscoverFeed({
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
+            aria-pressed={muted}
             aria-label={muted ? "Activer le son" : "Couper le son"}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-all hover:bg-black/70 active:scale-90"
+            className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70 md:h-10 md:w-10"
           >
             <AnimatePresence mode="wait" initial={false}>
               <m.span
@@ -642,7 +643,7 @@ export function DiscoverFeed({
           disabled={currentIndex === 0}
           onClick={() => scrollToReelIndex(currentIndex - 1)}
           aria-label="Reel précédent"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-30"
+          className="interactive flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20 disabled:opacity-30"
         >
           <ChevronUp size={20} />
         </button>
@@ -651,7 +652,7 @@ export function DiscoverFeed({
           disabled={currentIndex >= reels.length - 1}
           onClick={() => scrollToReelIndex(currentIndex + 1)}
           aria-label="Reel suivant"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-30"
+          className="interactive flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20 disabled:opacity-30"
         >
           <ChevronDown size={20} />
         </button>
@@ -1087,14 +1088,16 @@ export function DiscoverFeed({
                     }}
                     whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     disabled={pendingActionByPlan[`like:${item.planId}`]}
+                    aria-busy={pendingActionByPlan[`like:${item.planId}`] || undefined}
+                    aria-pressed={state.boosted}
                     onClick={() => void handleLike(item)}
-                    className="flex cursor-pointer flex-col items-center gap-0.5 text-white transition-transform hover:scale-105 active:scale-90 disabled:opacity-60"
+                    className="interactive flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full text-white"
                     aria-label="J'aime"
                   >
                     <Zap
                       size={27}
                       className={cn(
-                        "transition-all drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]",
+                        "transition-[transform,color] duration-150 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]",
                         state.boosted
                           ? "scale-110 fill-[var(--color-primary)] text-[var(--color-primary)]"
                           : "text-white"
@@ -1113,7 +1116,7 @@ export function DiscoverFeed({
                     }}
                     whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     onClick={() => setCommentsPlan(reelToCommentPlan(item))}
-                    className="flex cursor-pointer flex-col items-center gap-0.5 text-white transition-transform hover:scale-105 active:scale-90"
+                    className="interactive flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full text-white"
                     aria-label="Commentaires"
                   >
                     <MessageCircle
@@ -1133,14 +1136,16 @@ export function DiscoverFeed({
                     }}
                     whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     disabled={pendingActionByPlan[`fav:${item.planId}`]}
+                    aria-busy={pendingActionByPlan[`fav:${item.planId}`] || undefined}
+                    aria-pressed={state.favorited}
                     onClick={() => void handleFavorite(item)}
-                    className="flex cursor-pointer flex-col items-center gap-0.5 text-white transition-transform hover:scale-105 active:scale-90 disabled:opacity-60"
+                    className="interactive flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full text-white"
                     aria-label="Sauvegarder"
                   >
                     <Bookmark
                       size={26}
                       className={cn(
-                        "transition-all drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]",
+                        "transition-[transform,color] duration-150 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]",
                         state.favorited
                           ? "scale-110 fill-[var(--color-primary)] text-[var(--color-primary)]"
                           : "text-white"
@@ -1156,7 +1161,7 @@ export function DiscoverFeed({
                     }}
                     whileTap={motionLevel === "off" ? undefined : { scale: 0.92 }}
                     onClick={() => void handleShare(item)}
-                    className="flex cursor-pointer flex-col items-center gap-0.5 text-white transition-transform hover:scale-105 active:scale-90"
+                    className="interactive flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full text-white"
                     aria-label="Partager"
                   >
                     <Share2
@@ -1248,14 +1253,16 @@ export function DiscoverFeed({
                 <button
                   type="button"
                   disabled={pendingActionByPlan[`like:${item.planId}`]}
+                  aria-busy={pendingActionByPlan[`like:${item.planId}`] || undefined}
+                  aria-pressed={state.boosted}
                   onClick={() => void handleLike(item)}
-                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90 disabled:opacity-60"
+                  className="interactive flex flex-col items-center gap-1 text-white"
                   aria-label="J'aime"
                 >
                   <Zap
                     size={30}
                     className={cn(
-                      "transition-all",
+                      "transition-[transform,color] duration-150",
                       state.boosted
                         ? "scale-110 fill-[var(--color-primary)] text-[var(--color-primary)]"
                         : "text-white"
@@ -1267,7 +1274,7 @@ export function DiscoverFeed({
                 <button
                   type="button"
                   onClick={() => setCommentsPlan(reelToCommentPlan(item))}
-                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90"
+                  className="interactive flex flex-col items-center gap-1 text-white"
                   aria-label="Commentaires"
                 >
                   <MessageCircle size={29} />
@@ -1279,14 +1286,16 @@ export function DiscoverFeed({
                 <button
                   type="button"
                   disabled={pendingActionByPlan[`fav:${item.planId}`]}
+                  aria-busy={pendingActionByPlan[`fav:${item.planId}`] || undefined}
+                  aria-pressed={state.favorited}
                   onClick={() => void handleFavorite(item)}
-                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90 disabled:opacity-60"
+                  className="interactive flex flex-col items-center gap-1 text-white"
                   aria-label="Sauvegarder"
                 >
                   <Bookmark
                     size={29}
                     className={cn(
-                      "transition-all",
+                      "transition-[transform,color] duration-150",
                       state.favorited
                         ? "scale-110 fill-[var(--color-primary)] text-[var(--color-primary)]"
                         : "text-white"
@@ -1297,7 +1306,7 @@ export function DiscoverFeed({
                 <button
                   type="button"
                   onClick={() => void handleShare(item)}
-                  className="flex cursor-pointer flex-col items-center gap-1 text-white transition-transform hover:scale-110 active:scale-90"
+                  className="interactive flex flex-col items-center gap-1 text-white"
                   aria-label="Partager"
                 >
                   <Share2 size={28} />
