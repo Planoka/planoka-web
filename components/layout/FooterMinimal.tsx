@@ -14,12 +14,15 @@ export function FooterMinimal() {
           <p className="text-xs text-[var(--color-text-tertiary)]">
             &copy; {new Date().getFullYear()} Planoka. {t("rights")}
           </p>
-          <div className="flex items-center gap-4 text-xs text-[var(--color-text-tertiary)]">
-            <Link href={`/${locale}/privacy`} className="transition-colors hover:text-[var(--color-primary)]">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--color-text-tertiary)]">
+            <Link href={`/${locale}/privacy`} className="interactive-link hover:text-[var(--color-primary)]">
               {t("privacy")}
             </Link>
-            <Link href={`/${locale}/terms`} className="transition-colors hover:text-[var(--color-primary)]">
+            <Link href={`/${locale}/terms`} className="interactive-link hover:text-[var(--color-primary)]">
               {t("terms")}
+            </Link>
+            <Link href={`/${locale}/community-rules`} className="interactive-link hover:text-[var(--color-primary)]">
+              {locale === "en" ? "Community Rules" : "Règles de la communauté"}
             </Link>
           </div>
         </div>

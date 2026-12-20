@@ -563,11 +563,14 @@ export function LandingPageClient() {
               <a href="#faq" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("navigation.faq")}
               </a>
-              <Link href={`/${locale}/privacy`} className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
+              <Link href={`/${locale}/privacy`} className="interactive-link text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("privacy")}
               </Link>
-              <Link href={`/${locale}/terms`} className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
+              <Link href={`/${locale}/terms`} className="interactive-link text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
                 {rt("terms")}
+              </Link>
+              <Link href={`/${locale}/community-rules`} className="interactive-link text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]">
+                {locale === "en" ? "Community Rules" : "Règles de la communauté"}
               </Link>
             </nav>
           </div>

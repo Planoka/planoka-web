@@ -950,5 +950,19 @@
     "pwaInstallIos": "Appuyez sur Partager puis « Sur l'écran d'accueil ».",
     "pwaInstallAndroid": "Ouvrez le menu du navigateur puis appuyez sur « Installer l'application ».",
     "pwaInstalled": "Planoka est installée sur votre appareil !"
+  },
+  "legalConsent": {
+    "checkboxPrefix": "J'ai lu et j'accepte les ",
+    "termsLink": "Conditions d'utilisation",
+    "privacyLink": "Politique de confidentialité",
+    "rulesLink": "Règles de la communauté",
+    "and": "et les",
+    "ageStatement": "Je confirme avoir au moins 15 ans (ou disposer de l'accord d'un parent ou tuteur légal entre 15 et 18 ans).",
+    "requiredHint": "Cochez la case ci-dessus pour activer l'inscription (e-mail ou Google).",
+    "modalTitle": "Mise à jour des documents légaux",
+    "modalDescription": "Pour continuer à utiliser Planoka, veuillez lire et accepter nos documents légaux en vigueur.",
+    "acceptAndContinue": "Accepter et continuer",
+    "openNewTab": "Ouvrir dans un nouvel onglet",
+    "saveError": "Impossible d'enregistrer votre consentement. Réessayez."
   }
 }

@@ -6,6 +6,7 @@ import { Navbar } from "./Navbar";
 import { FooterMinimal } from "./FooterMinimal";
 import { TabBarMobile } from "./TabBarMobile";
 import { PendingPlanRetryBanner } from "@/components/plans/PendingPlanRetryBanner";
+import { ConsentGateModal } from "@/components/legal/ConsentGateModal";
 
 const HIDE_NAV_PATHS = ["/onboarding"];
 const HIDE_ALL_PATHS = ["/sign-in", "/sign-up"];
@@ -80,6 +81,7 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
         {!hideFooter && <FooterMinimal />}
       </div>
       <TabBarMobile />
+      <ConsentGateModal />
     </>
   );
 }

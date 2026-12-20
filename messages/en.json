@@ -950,5 +950,19 @@
     "pwaInstallIos": "Tap Share then \"Add to Home Screen\".",
     "pwaInstallAndroid": "Open the browser menu and tap \"Install app\".",
     "pwaInstalled": "Planoka is now installed on your device!"
+  },
+  "legalConsent": {
+    "checkboxPrefix": "I have read and accept the ",
+    "termsLink": "Terms of Use",
+    "privacyLink": "Privacy Policy",
+    "rulesLink": "Community Rules",
+    "and": "and",
+    "ageStatement": "I confirm I am at least 15 years old (or have parental/guardian consent if between 15 and 18).",
+    "requiredHint": "Check the box above to enable sign-up (email or Google).",
+    "modalTitle": "Legal documents updated",
+    "modalDescription": "To continue using Planoka, please review and accept our current legal documents.",
+    "acceptAndContinue": "Accept and continue",
+    "openNewTab": "Open in a new tab",
+    "saveError": "Unable to record your consent. Please try again."
   }
 }

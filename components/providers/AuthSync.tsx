@@ -15,6 +15,8 @@ import {
   usersApi,
 } from "@/lib/api";
 import { extractFavoritePlans, normalizeUser } from "@/lib/api-adapters";
+import { hasAcceptedCurrentLegal, LEGAL_VERSIONS } from "@/lib/legal-config";
+import { PENDING_CONSENT_KEY } from "@/components/auth/SignUpConsentGate";
 import { clearAllClientCaches } from "@/lib/logout-cleanup";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
@@ -116,7 +118,36 @@ export function AuthSync() {
             queryFn: async () => {
               const { data } = await usersApi.getMe();
               const raw = unwrapApiData<Record<string, unknown>>(data);
-              const normalized = normalizeUser(raw);
+              let normalized = normalizeUser(raw);
+              if (!hasAcceptedCurrentLegal(normalized) && typeof window !== "undefined") {
+                try {
+                  const pendingRaw = window.localStorage.getItem(PENDING_CONSENT_KEY);
+                  if (pendingRaw) {
+                    const pending = JSON.parse(pendingRaw) as {
+                      termsVersion?: string;
+                      privacyVersion?: string;
+                      rulesVersion?: string;
+                      acceptedAt?: string;
+                    };
+                    if (
+                      pending.termsVersion === LEGAL_VERSIONS.terms &&
+                      pending.privacyVersion === LEGAL_VERSIONS.privacy &&
+                      pending.rulesVersion === LEGAL_VERSIONS.rules
+                    ) {
+                      const consentRes = await usersApi.recordConsent({
+                        termsVersion: pending.termsVersion,
+                        privacyVersion: pending.privacyVersion,
+                        rulesVersion: pending.rulesVersion,
+                        acceptedAt: pending.acceptedAt,
+                      });
+                      normalized = normalizeUser(unwrapApiData<Record<string, unknown>>(consentRes.data));
+                      window.localStorage.removeItem(PENDING_CONSENT_KEY);
+                    }
+                  }
+                } catch {
+                  // ConsentGateModal will prompt if recording failed
+                }
+              }
               if (
                 !normalized.onboardingCompletedAt &&
                 !pathname.includes("/onboarding") &&
