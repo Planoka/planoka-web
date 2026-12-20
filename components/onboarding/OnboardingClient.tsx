@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useUpdateInterests, useUpdateProfile } from "@/hooks/useCurrentUser";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { categoriesApi, feedApi, IS_MOCK_MODE, unwrapApiData } from "@/lib/api";
-import { normalizeCategory, normalizePlanList } from "@/lib/api-adapters";
+import { normalizeCategory, normalizePlan } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
 import { dur, ease, useMotionLevel } from "@/lib/motion";
 import { StepWelcome } from "./StepWelcome";
@@ -178,7 +178,7 @@ export function OnboardingClient() {
       // 2. Real prefetch + optional push opt-in with 6s total timeout fallback
       const prefetchWork = Promise.allSettled([
         queryClient.prefetchQuery({
-          queryKey: queryKeys.categories,
+          queryKey: queryKeys.categories.all,
           queryFn: async () => {
             const { data } = await categoriesApi.getAll();
             const list = unwrapApiData<unknown[]>(data);
@@ -189,14 +189,16 @@ export function OnboardingClient() {
           queryKey: queryKeys.feed.top,
           queryFn: async () => {
             const { data } = await feedApi.getTop({ page: 1, limit: 10 });
-            return normalizePlanList(data);
+            const list = unwrapApiData<unknown[]>(data);
+            return Array.isArray(list) ? list.map(normalizePlan) : [];
           },
         }),
         queryClient.prefetchQuery({
           queryKey: queryKeys.feed.recommended,
           queryFn: async () => {
             const { data } = await feedApi.getRecommended({ page: 1, limit: 12 });
-            return normalizePlanList(data);
+            const list = unwrapApiData<unknown[]>(data);
+            return Array.isArray(list) ? list.map(normalizePlan) : [];
           },
         }),
         notifications.push && pushSupported && isSignedIn && !IS_MOCK_MODE
