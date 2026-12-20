@@ -1,10 +1,25 @@
-const WORKER_VERSION = "v2";
+const WORKER_VERSION = "v3";
 const CACHE_PREFIX = "planoka-";
 const STATIC_CACHE_NAME = `${CACHE_PREFIX}static-${WORKER_VERSION}`;
+const PUBLIC_API_CACHE_NAME = `${CACHE_PREFIX}api-${WORKER_VERSION}`;
+const MEDIA_CACHE_NAME = `${CACHE_PREFIX}media-${WORKER_VERSION}`;
+const ACTIVE_CACHES = new Set([STATIC_CACHE_NAME, PUBLIC_API_CACHE_NAME, MEDIA_CACHE_NAME]);
+const MAX_MEDIA_ENTRIES = 80;
+const APP_SHELL_ASSETS = [
+  "/manifest.json",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/logo.png",
+];
 const API_HOSTS = new Set(["planoka-api.vercel.app"]);
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -13,7 +28,7 @@ self.addEventListener("activate", (event) => {
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== STATIC_CACHE_NAME)
+          .filter((name) => name.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(name))
           .map((name) => caches.delete(name)),
       );
       await self.clients.claim();
@@ -50,7 +65,35 @@ function isNextDataRequest(request, url) {
   );
 }
 
+function isCloudinaryImage(request, url) {
+  return (
+    request.method === "GET" &&
+    url.hostname === "res.cloudinary.com" &&
+    request.destination === "image" &&
+    !request.headers.has("range")
+  );
+}
+
+function isPublicAllowlistedApi(request, url) {
+  if (
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    request.headers.has("authorization")
+  ) {
+    return false;
+  }
+  const p = url.pathname;
+  if (p === "/api/categories" || p === "/api/feed/top") return true;
+  if (p === "/api/plans") {
+    return !url.searchParams.has("favoritedBy") && !url.searchParams.has("boostedBy");
+  }
+  return /^\/api\/plans\/[0-9a-f-]{36}$/i.test(p);
+}
+
 function shouldBypass(request, url) {
+  if (isCloudinaryImage(request, url) || isPublicAllowlistedApi(request, url)) {
+    return false;
+  }
   return (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
@@ -157,11 +200,65 @@ function offlineFallback(pathname) {
   );
 }
 
+async function staleWhileRevalidatePublicApi(request) {
+  const cache = await caches.open(PUBLIC_API_CACHE_NAME);
+  const cached = await cache.match(request);
+
+  const networkPromise = fetch(request)
+    .then(async (response) => {
+      const cc = response.headers.get("cache-control") || "";
+      if (
+        response.status === 200 &&
+        !/\b(?:private|no-store)\b/i.test(cc)
+      ) {
+        await cache.put(request, response.clone());
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    return cached;
+  }
+  const networkResponse = await networkPromise;
+  return networkResponse || Response.error();
+}
+
+async function cacheFirstMedia(request) {
+  const cache = await caches.open(MEDIA_CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  try {
+    const response = await fetch(new Request(request.url, { mode: "cors", credentials: "omit" }));
+    if (response.ok) {
+      await cache.put(request, response.clone());
+      const keys = await cache.keys();
+      if (keys.length > MAX_MEDIA_ENTRIES) {
+        await cache.delete(keys[0]);
+      }
+    }
+    return response;
+  } catch {
+    return Response.error();
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
   if (shouldBypass(request, url)) return;
+
+  if (isPublicAllowlistedApi(request, url)) {
+    event.respondWith(staleWhileRevalidatePublicApi(request));
+    return;
+  }
+
+  if (isCloudinaryImage(request, url)) {
+    event.respondWith(cacheFirstMedia(request));
+    return;
+  }
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => offlineFallback(url.pathname)));
