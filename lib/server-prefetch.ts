@@ -1,0 +1,48 @@
+import { QueryClient } from "@tanstack/react-query";
+import { normalizeCategory, normalizePlan } from "@/lib/api-adapters";
+import { queryKeys } from "@/lib/queryKeys";
+
+const API_BASE = (
+  process.env.PLANOKA_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://planoka-api.vercel.app"
+).replace(/\/+$/, "");
+
+async function fetchPublicJson(path: string, revalidateSeconds: number, tags: string[]) {
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      next: { revalidate: revalidateSeconds, tags },
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: unknown } | unknown;
+    return json && typeof json === "object" && "data" in json ? json.data : json;
+  } catch {
+    return null;
+  }
+}
+
+export async function prefetchPublicHomeData() {
+  const queryClient = new QueryClient();
+
+  await Promise.allSettled([
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.categories.all,
+      queryFn: async () => {
+        const raw = await fetchPublicJson("/api/categories", 3600, ["categories"]);
+        return Array.isArray(raw) ? raw.map(normalizeCategory) : [];
+      },
+      staleTime: 1000 * 60 * 60 * 24,
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.feed.top,
+      queryFn: async () => {
+        const raw = await fetchPublicJson("/api/feed/top?page=1&limit=12", 60, ["feed-top"]);
+        return Array.isArray(raw) ? raw.map(normalizePlan) : [];
+      },
+      staleTime: 1000 * 60,
+    }),
+  ]);
+
+  return queryClient;
+}

@@ -1,4 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { del } from "idb-keyval";
+import { RQ_IDB_CACHE_KEY } from "@/components/providers/QueryProvider";
 import { useStore } from "@/store/useStore";
 
 const SENSITIVE_LOCAL_KEYS = [
@@ -17,6 +19,14 @@ export async function clearAllClientCaches(queryClient?: QueryClient): Promise<v
     queryClient?.clear();
   } catch {
     // Ignore query cache clear errors
+  }
+
+  try {
+    if (typeof window !== "undefined") {
+      await del(RQ_IDB_CACHE_KEY);
+    }
+  } catch {
+    // Ignore IndexedDB clear errors
   }
 
   try {
