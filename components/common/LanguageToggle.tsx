@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
+import { useSafeAuth } from "@/components/providers/ClerkBridge";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
@@ -13,7 +13,7 @@ export function LanguageToggle() {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSafeAuth();
   const t = useTranslations("common");
 
   const toggleLocale = () => {

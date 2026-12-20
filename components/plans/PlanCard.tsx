@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { notify } from "@/lib/notify";
 import { requestPushSoftPrompt } from "@/components/notifications/PushSoftPromptSheet";
-import { useAuth } from "@clerk/nextjs";
+import { useSafeAuth } from "@/components/providers/ClerkBridge";
 import { AnimatePresence, m } from "motion/react";
 import { getPopoverMotion, useMotionLevel } from "@/lib/motion";
 import {
@@ -55,7 +55,7 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
   const router = useRouter();
   const locale = useLocale();
   const tConfirm = useTranslations("confirm");
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSafeAuth();
   const motionLevel = useMotionLevel();
   const storeUser = useStore((s) => s.currentUser);
   const { data: categories = [] } = useCategories();

@@ -3,8 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { QRCodeSVG } from "qrcode.react";
+import dynamic from "next/dynamic";
 import { Check, Download, Loader2 } from "lucide-react";
+
+const QRCodeSVG = dynamic(
+  () => import("qrcode.react").then((mod) => mod.QRCodeSVG),
+  { ssr: false }
+);
 import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { LandingFloat, LandingReveal } from "@/components/landing/LandingMotion";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useSafeAuth } from "@/components/providers/ClerkBridge";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ export function ConsentGateModal() {
   const locale = useLocale();
   const pathname = usePathname();
   const t = useTranslations("legalConsent");
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSafeAuth();
   const queryClient = useQueryClient();
   const currentUser = useStore((s) => s.currentUser);
   const setCurrentUser = useStore((s) => s.setCurrentUser);

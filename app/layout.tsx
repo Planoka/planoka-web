@@ -99,12 +99,29 @@ export default async function RootLayout({
     lang = "fr";
   }
 
+  const apiOrigin = (() => {
+    try {
+      return new URL(
+        process.env.NEXT_PUBLIC_API_URL || "https://planoka-api.vercel.app"
+      ).origin;
+    } catch {
+      return "https://planoka-api.vercel.app";
+    }
+  })();
+
   return (
     <html
       lang={lang}
       className={`${inter.variable} ${outfit.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+        <link rel="preconnect" href={apiOrigin} crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href={apiOrigin} />
+        <link rel="dns-prefetch" href="https://clerk.planoka.app" />
+      </head>
       <body className="flex min-h-full flex-col bg-[var(--color-bg-page)] text-[var(--color-text-primary)]">
         <noscript>
           <style>{".landing-reveal{opacity:1!important;transform:none!important}"}</style>

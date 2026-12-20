@@ -57,7 +57,9 @@ export default clerkMiddleware(
       return NextResponse.redirect(new URL(`/${locale}/plans`, req.url));
     }
 
-    return intlMiddleware(req);
+    const res = intlMiddleware(req);
+    res.headers.set("x-pathname", pathname);
+    return res;
   },
   (req) => {
     const locale = getLocaleFromPathname(req.nextUrl.pathname);

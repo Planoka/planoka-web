@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
+import { useSafeAuth } from "@/components/providers/ClerkBridge";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -46,7 +46,7 @@ export function LandingPageClient() {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
-  const { isSignedIn } = useUser();
+  const { isSignedIn } = useSafeAuth();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [heroSearch, setHeroSearch] = useState("");

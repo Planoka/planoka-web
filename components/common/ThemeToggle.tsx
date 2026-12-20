@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
+import { useSafeAuth } from "@/components/providers/ClerkBridge";
 import { useTheme } from "next-themes";
 import { Sun, Moon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -9,7 +9,7 @@ import { IS_MOCK_MODE, usersApi } from "@/lib/api";
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSafeAuth();
   const t = useTranslations("theme");
   const isDark = resolvedTheme === "dark";
 
