@@ -26,7 +26,6 @@ import { cn } from "@/lib/utils";
 import { getPopoverMotion, spring, useMotionLevel } from "@/lib/motion";
 import { handleHomeIconClick } from "@/lib/home-navigation";
 import { clearAllClientCaches } from "@/lib/logout-cleanup";
-import { useNotifications } from "@/hooks/useNotifications";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { PwaInstallModal } from "@/components/pwa/PwaInstallModal";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";

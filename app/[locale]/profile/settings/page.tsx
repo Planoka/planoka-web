@@ -125,7 +125,7 @@ export default function SettingsPage() {
   const { isSignedIn } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
 
-  const [pushEnabled, setPushEnabled] = useState(true);
+  const [pushEnabled] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isDark = resolvedTheme === "dark";
 

@@ -75,7 +75,7 @@ export default function NotificationSettingsPage() {
   const { isInstalled, platform, inAppName, modalMode, setModalMode, install } = usePwaInstall();
 
   const [prefs, setPrefs] = useState<NotificationPrefsState>(DEFAULT_PREFS);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!IS_MOCK_MODE && Boolean(isSignedIn));
   const [sendingTest, setSendingTest] = useState(false);
 
   const isIosUninstalled =
@@ -83,7 +83,6 @@ export default function NotificationSettingsPage() {
 
   useEffect(() => {
     if (IS_MOCK_MODE || !isSignedIn) {
-      setLoading(false);
       return;
     }
     notificationsApi
