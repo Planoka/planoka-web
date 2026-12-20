@@ -83,7 +83,7 @@ export default function ReelsPageClient() {
           <button
             type="button"
             onClick={() => startNewSession()}
-            className="interactive-btn inline-flex items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 py-2.5 text-sm font-bold text-white"
+            className="interactive-btn inline-flex items-center gap-2 rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/25"
           >
             <RefreshCw className="h-4 w-4" />
             {t("retry")}

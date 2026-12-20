@@ -566,18 +566,18 @@ export function DiscoverFeed({
         <p className="text-center text-sm text-[var(--color-text-tertiary)]">
           {t("noMorePlansDesc")}
         </p>
-        <div className="mt-4 flex flex-wrap justify-center gap-3">
+        <div className="mt-4 flex flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={onNewSession}
-            className="cursor-pointer rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-bold text-white"
+            className="interactive-btn rounded-full bg-[var(--color-primary)]/12 px-5 py-2.5 text-sm font-semibold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)]/20"
           >
             {t("retry")}
           </button>
           <button
             type="button"
             onClick={onBack}
-            className="cursor-pointer rounded-xl border border-[var(--color-border)] px-6 py-3 text-sm font-bold text-[var(--color-text-primary)]"
+            className="interactive-btn rounded-full bg-[var(--color-bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
           >
             {t("backToMap")}
           </button>

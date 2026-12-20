@@ -15,7 +15,7 @@ import {
 import { queryKeys } from "@/lib/queryKeys";
 import type { Plan, ReelItem, ReelsFeedResponse } from "@/types";
 
-function plansToReelItems(plans: Plan[]): ReelItem[] {
+function plansToReelItems(plans: Plan[], minPhotos = 2): ReelItem[] {
   return plans
     .filter((p) => {
       if (p.show_in_reels === false) return false;
@@ -24,7 +24,7 @@ function plansToReelItems(plans: Plan[]): ReelItem[] {
       const photoCount =
         p.media?.filter((m) => m.type === "PHOTO").length ??
         (p.images && p.images.length > 0 ? p.images.length : p.image_url ? 1 : 0);
-      return photoCount >= 2;
+      return photoCount >= minPhotos;
     })
     .map((p) => {
       const videoMedia = p.media?.find((m) => m.type === "VIDEO");
@@ -148,8 +148,8 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
         setReelsSessionId(parsed.sessionId);
       }
 
-      if (parsed.items.length === 0) {
-        const fallbackRes = await plansApi.getAll({ page, limit });
+      if (parsed.items.length === 0 && page === 1) {
+        const fallbackRes = await plansApi.getAll({ page: 1, limit: 30 });
         const unwrapped = unwrapApiData<{ data?: unknown[] } | unknown[]>(fallbackRes.data);
         const rawList = Array.isArray(unwrapped)
           ? unwrapped
@@ -157,7 +157,10 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
             ? unwrapped.data
             : [];
         const fallbackPlans = rawList.map(normalizePlan);
-        const fallbackItems = plansToReelItems(fallbackPlans);
+        let fallbackItems = plansToReelItems(fallbackPlans, 2);
+        if (fallbackItems.length === 0) {
+          fallbackItems = plansToReelItems(fallbackPlans, 1);
+        }
         if (fallbackItems.length > 0) {
           return {
             page,

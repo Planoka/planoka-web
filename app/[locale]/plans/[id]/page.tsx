@@ -666,7 +666,7 @@ function PlanDetailContent() {
   const CategoryIcon = cat!.icon;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-page)] pb-24 md:pb-12">
+    <div className="min-h-screen bg-[var(--color-bg-page)] pb-44 md:pb-24">
       {/* Compact Top Bar */}
       <div className="sticky top-[calc(var(--layout-topbar-height)+env(safe-area-inset-top))] z-30 bg-[var(--color-bg-page)]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
@@ -1024,8 +1024,8 @@ function PlanDetailContent() {
             </div>
           </div>
 
-          {/* 5. Facebook-style Action Bar */}
-          <div className="mx-4 grid grid-cols-4 border-y border-[var(--color-border)] py-1 sm:mx-5">
+          {/* 5. Action Bar */}
+          <div className="mx-4 grid grid-cols-4 border-y border-[var(--color-border)]/60 py-1 sm:mx-5">
             <button
               type="button"
               onClick={handleLike}
@@ -1075,70 +1075,31 @@ function PlanDetailContent() {
             </button>
           </div>
 
-          {/* 6. Inline Comment Composer DIRECTLY INSIDE the Post Card */}
-          <div id="comments" className="px-4 pt-4 pb-2 sm:px-5">
-            <div className="flex items-center gap-2.5">
-              <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
-              <div className="flex flex-1 items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-1.5 transition-colors focus-within:border-[var(--color-border-strong)] focus-within:bg-[var(--color-bg-card)]">
-                <input
-                  ref={commentInputRef}
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSubmitComment()}
-                  placeholder={t("writeComment")}
-                  aria-label={t("writeComment")}
-                  className="min-h-8 flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
-                />
-                <button
-                  type="button"
-                  onClick={handleSubmitComment}
-                  disabled={!commentText.trim() || addComment.isPending}
-                  aria-busy={addComment.isPending || undefined}
-                  aria-label={t("send")}
-                  className={cn(
-                    "interactive flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                    commentText.trim()
-                      ? "bg-[var(--color-primary)] text-white"
-                      : "text-[var(--color-text-tertiary)]"
-                  )}
-                >
-                  {addComment.isPending ? (
-                    <Loader2 size={15} className="animate-spin" />
-                  ) : (
-                    <Send size={15} />
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 7. Comments Thread INSIDE the Post Card */}
-          <section className="px-4 pt-2 pb-5 sm:px-5">
+          {/* 6. Comments Thread (DiscoverCommentsSheet style) */}
+          <section id="comments" className="px-4 pt-4 pb-6 sm:px-5">
+            <h2 className="mb-3 text-sm font-bold text-[var(--color-text-primary)]">
+              {totalCommentCount} {t("comments")}
+            </h2>
             {commentsLoading ? (
-              <div className="space-y-4 pt-2">
+              <div className="space-y-4">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="flex gap-3">
                     <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-[var(--color-bg-surface)]" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-14 animate-pulse rounded-2xl bg-[var(--color-bg-surface)]" />
+                      <div className="h-3.5 w-28 animate-pulse rounded bg-[var(--color-bg-surface)]" />
+                      <div className="h-10 w-full animate-pulse rounded-xl bg-[var(--color-bg-surface)]" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : comments.length === 0 ? (
-              <div className="mt-2 flex items-center gap-3 rounded-2xl bg-[var(--color-bg-surface)] px-4 py-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary-light)]">
-                  <MessageCircle size={18} className="text-[var(--color-primary)]" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-[var(--color-text-secondary)]">
-                    {t("beFirst")}
-                  </p>
-                  <p className="text-xs text-[var(--color-text-tertiary)]">{t("beFirstDesc")}</p>
-                </div>
+              <div className="flex flex-col items-center justify-center py-8 text-center text-[var(--color-text-tertiary)]">
+                <MessageCircle size={34} className="mb-2 opacity-25" />
+                <p className="text-sm font-medium text-[var(--color-text-secondary)]">{t("beFirst")}</p>
+                <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)]">{t("beFirstDesc")}</p>
               </div>
             ) : (
-              <div className="space-y-4 pt-2">
+              <div className="space-y-4">
                 <AnimatePresence>
                   {visibleComments.map((comment, i) => (
                     <motion.div
@@ -1183,6 +1144,43 @@ function PlanDetailContent() {
             )}
           </section>
         </article>
+      </div>
+
+      {/* Fixed Bottom Comment Bar (right above mobile navbar) */}
+      <div className="fixed inset-x-0 bottom-[calc(var(--layout-bottom-bar-height)+env(safe-area-inset-bottom))] z-40 border-t border-[var(--color-border)]/70 bg-[var(--color-bg-card)]/95 backdrop-blur-md md:bottom-0 md:left-[var(--layout-sidebar-width-compact)] min-[1280px]:left-[var(--layout-sidebar-width)]">
+        <div className="mx-auto flex max-w-2xl items-center gap-2.5 px-3 py-2.5 sm:px-5">
+          <Avatar src={currentUserAvatar} name={currentUserName} size={36} />
+          <div className="flex flex-1 items-center gap-2 rounded-full bg-[var(--color-bg-surface)] px-4 py-1.5 transition-colors focus-within:ring-1 focus-within:ring-[var(--color-border-strong)]">
+            <input
+              ref={commentInputRef}
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSubmitComment()}
+              placeholder={t("writeComment")}
+              aria-label={t("writeComment")}
+              className="min-h-8 flex-1 bg-transparent text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-tertiary)]"
+            />
+            <button
+              type="button"
+              onClick={handleSubmitComment}
+              disabled={!commentText.trim() || addComment.isPending}
+              aria-busy={addComment.isPending || undefined}
+              aria-label={t("send")}
+              className={cn(
+                "interactive flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                commentText.trim()
+                  ? "bg-[var(--color-primary)] text-white"
+                  : "text-[var(--color-text-tertiary)]"
+              )}
+            >
+              {addComment.isPending ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Send size={15} />
+              )}
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* SHARE SHEET MODAL */}
