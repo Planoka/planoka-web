@@ -1,5 +1,5 @@
-import { notify as notifyToast, resolveToastMessage } from "@/lib/notify";
 import { getApiErrorMessage } from "@/lib/api";
+import { notify as notifyToast, resolveToastMessage } from "@/lib/notify";
 import type { CreatePlanInput } from "@/hooks/useCreatePlan";
 
 export interface PendingPlanEntry {
@@ -13,6 +13,18 @@ const listeners = new Set<() => void>();
 
 function notify() {
   listeners.forEach((cb) => cb());
+}
+
+function getLocalePrefix(): string {
+  if (typeof window === "undefined") return "fr";
+  const seg = window.location.pathname.split("/")[1];
+  return seg === "en" || seg === "fr" ? seg : "fr";
+}
+
+function navigateToPath(path: string) {
+  if (typeof window !== "undefined") {
+    window.location.assign(path);
+  }
 }
 
 export function getPendingPlanSubmission(): PendingPlanEntry | null {
@@ -51,12 +63,31 @@ export function executePlanSubmissionWithToast(
       });
     },
   })
-    .then(() => {
+    .then((result) => {
       clearPendingPlanSubmission();
       notifyToast.dismiss(toastId);
-      notifyToast.success("planPublished", {
-        duration: 5000,
-      });
+
+      const created = (result ?? {}) as { id?: string; status?: string };
+      const locale = getLocalePrefix();
+
+      if (created.status === "ACTIVE" && created.id) {
+        const planId = created.id;
+        notifyToast.success("planPublishedActive", {
+          duration: 5000,
+          action: {
+            label: resolveToastMessage("viewAction"),
+            onClick: () => navigateToPath(`/${locale}/plans/${planId}`),
+          },
+        });
+      } else {
+        notifyToast.success("planPublishedPending", {
+          duration: 6000,
+          action: {
+            label: resolveToastMessage("viewMyPlansAction"),
+            onClick: () => navigateToPath(`/${locale}/profile`),
+          },
+        });
+      }
     })
     .catch((err) => {
       const errorMessage = getApiErrorMessage(
@@ -69,7 +100,7 @@ export function executePlanSubmissionWithToast(
       notifyToast.errorMessage(errorMessage, {
         duration: 10000,
         action: {
-          label: "↺",
+          label: resolveToastMessage("retryAction"),
           onClick: () => {
             retryPendingPlanSubmission();
           },

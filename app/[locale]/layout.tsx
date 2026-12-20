@@ -10,7 +10,6 @@ import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegis
 import { LayoutShell } from "@/components/layout/LayoutShell";
 import { InstallPwaBanner } from "@/components/common/InstallPwaBanner";
 import { CookieConsent } from "@/components/common/CookieConsent";
-import { Toaster } from "@/components/ui/sonner";
 import { getClerkPaths } from "@/lib/clerk-paths";
 
 export async function generateMetadata({
@@ -83,7 +82,6 @@ export default async function LocaleLayout({
           <LayoutShell locale={locale}>{children}</LayoutShell>
           <InstallPwaBanner />
           <CookieConsent />
-          <Toaster />
         </QueryProvider>
       </NextIntlClientProvider>
     </ClerkProvider>

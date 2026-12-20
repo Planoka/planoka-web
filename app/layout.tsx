@@ -5,6 +5,7 @@ import { ThemeProviderWrapper } from "@/components/providers/ThemeProviderWrappe
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 import { PwaSplashScreen } from "@/components/common/PwaSplashScreen";
+import { Toaster } from "@/components/ui/sonner";
 import "@/app/[locale]/globals.css";
 
 const inter = Inter({
@@ -113,6 +114,7 @@ export default async function RootLayout({
             <ServiceWorkerRegister />
             <PwaSplashScreen />
             {children}
+            <Toaster />
           </ThemeProviderWrapper>
         </MotionProvider>
       </body>
