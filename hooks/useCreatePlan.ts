@@ -30,6 +30,8 @@ export interface CreatePlanInput {
   showInReels?: boolean;
   imageFiles?: File[];
   videoFile?: File | null;
+  preuploadedPhotos?: UploadedMediaDraft[];
+  preuploadedVideo?: UploadedMediaDraft | null;
   videoMeta?: { width?: number; height?: number; durationMs?: number } | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -103,106 +105,103 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         file: File,
         onProgress?: (percent: number) => void
       ): Promise<{ media: UploadMediaResponse; canDelete: boolean }> => {
-        const isVideoOrLarge =
-          file.type.startsWith("video/") || file.size > 3 * 1024 * 1024;
-        if (isVideoOrLarge) {
-          return {
-            media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
-            canDelete: true,
-          };
-        }
-        try {
-          const uploadRes = await uploadApi.uploadMedia(file, onProgress);
-          return {
-            media: unwrapApiData<UploadMediaResponse>(uploadRes.data),
-            canDelete: true,
-          };
-        } catch (err) {
-          if (
-            axios.isAxiosError(err) &&
-            (err.response?.status === 413 || !err.response || err.response.status >= 500)
-          ) {
-            return {
-              media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
-              canDelete: true,
-            };
-          }
-          throw err;
-        }
+        return {
+          media: await uploadApi.uploadDirectToCloudinary(file, onProgress),
+          canDelete: true,
+        };
       };
 
-      const imageQueue = input.imageFiles ?? [];
-      if (imageQueue.length > 0 && input.videoFile) {
-        throw new Error("Un plan contient soit une vidéo, soit des photos, jamais les deux.");
-      }
+      const hasPreuploaded =
+        (input.preuploadedPhotos && input.preuploadedPhotos.length > 0) ||
+        Boolean(input.preuploadedVideo);
 
-      if (imageQueue.length > 0 || input.videoFile) {
-        setUploadStage("uploading");
-        setUploadProgress(0);
-        input.onProgress?.(0, "uploading");
-
-        if (imageQueue.length > 0) {
-          const compressedImages = await Promise.all(
-            imageQueue.map((img) => compressImageForUpload(img, 1600, 0.82))
-          );
-          const dimensions = await Promise.all(compressedImages.map((f) => getImageDimensions(f)));
-          const progresses = new Array<number>(compressedImages.length).fill(0);
-          const updateAggregateProgress = () => {
-            const sum = progresses.reduce((a, b) => a + b, 0);
-            const pct = Math.round(sum / compressedImages.length);
-            setUploadProgress(pct);
-            input.onProgress?.(pct, "uploading");
-          };
-
-          const results = await Promise.all(
-            compressedImages.map((imgFile, idx) =>
-              uploadSingleFile(imgFile, (pct) => {
-                progresses[idx] = pct;
-                updateAggregateProgress();
-              })
-            )
-          );
-
-          results.forEach(({ media: uploaded, canDelete }, idx) => {
-            if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
-            if (uploaded?.url) {
-              photoDrafts.push({
-                url: uploaded.url,
-                publicId: uploaded.publicId,
-                width: uploaded.width ?? dimensions[idx]?.width,
-                height: uploaded.height ?? dimensions[idx]?.height,
-              });
-            }
+      if (hasPreuploaded) {
+        if (input.preuploadedPhotos?.length) {
+          photoDrafts.push(...input.preuploadedPhotos);
+          input.preuploadedPhotos.forEach((p) => {
+            if (p.publicId) uploadedPublicIds.push(p.publicId);
           });
         }
+        if (input.preuploadedVideo) {
+          videoDraft = input.preuploadedVideo;
+          if (input.preuploadedVideo.publicId) {
+            uploadedPublicIds.push(input.preuploadedVideo.publicId);
+          }
+        }
+      } else {
+        const imageQueue = input.imageFiles ?? [];
+        if (imageQueue.length > 0 && input.videoFile) {
+          throw new Error("Un plan contient soit une vidéo, soit des photos, jamais les deux.");
+        }
 
-        if (input.videoFile) {
-          const { media: uploaded, canDelete } = await uploadSingleFile(
-            input.videoFile,
-            (pct) => {
+        if (imageQueue.length > 0 || input.videoFile) {
+          setUploadStage("uploading");
+          setUploadProgress(0);
+          input.onProgress?.(0, "uploading");
+
+          if (imageQueue.length > 0) {
+            const compressedImages = await Promise.all(
+              imageQueue.map((img) => compressImageForUpload(img, 1600, 0.82))
+            );
+            const dimensions = await Promise.all(compressedImages.map((f) => getImageDimensions(f)));
+            const progresses = new Array<number>(compressedImages.length).fill(0);
+            const updateAggregateProgress = () => {
+              const sum = progresses.reduce((a, b) => a + b, 0);
+              const pct = Math.round(sum / compressedImages.length);
               setUploadProgress(pct);
               input.onProgress?.(pct, "uploading");
-            }
-          );
-          if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
-          if (uploaded?.processingStatus) {
-            setVideoProcessingStatus(uploaded.processingStatus);
-          }
-          if (uploaded?.processingStatus === "FAILED") {
-            await cleanupUploadedMedia();
-            throw new Error("Le traitement de la vidéo a échoué sur le serveur.");
-          }
-          if (uploaded?.url) {
-            videoDraft = {
-              url: uploaded.url,
-              publicId: uploaded.publicId,
-              width: uploaded.width ?? input.videoMeta?.width,
-              height: uploaded.height ?? input.videoMeta?.height,
-              posterUrl: uploaded.posterUrl,
-              streamUrl: uploaded.streamUrl,
-              durationMs: uploaded.durationMs ?? input.videoMeta?.durationMs,
-              processingStatus: uploaded.processingStatus,
             };
+
+            const results = await Promise.all(
+              compressedImages.map((imgFile, idx) =>
+                uploadSingleFile(imgFile, (pct) => {
+                  progresses[idx] = pct;
+                  updateAggregateProgress();
+                })
+              )
+            );
+
+            results.forEach(({ media: uploaded, canDelete }, idx) => {
+              if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
+              if (uploaded?.url) {
+                photoDrafts.push({
+                  url: uploaded.url,
+                  publicId: uploaded.publicId,
+                  width: uploaded.width ?? dimensions[idx]?.width,
+                  height: uploaded.height ?? dimensions[idx]?.height,
+                });
+              }
+            });
+          }
+
+          if (input.videoFile) {
+            const { media: uploaded, canDelete } = await uploadSingleFile(
+              input.videoFile,
+              (pct) => {
+                setUploadProgress(pct);
+                input.onProgress?.(pct, "uploading");
+              }
+            );
+            if (canDelete && uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
+            if (uploaded?.processingStatus) {
+              setVideoProcessingStatus(uploaded.processingStatus);
+            }
+            if (uploaded?.processingStatus === "FAILED") {
+              await cleanupUploadedMedia();
+              throw new Error("Le traitement de la vidéo a échoué sur le serveur.");
+            }
+            if (uploaded?.url) {
+              videoDraft = {
+                url: uploaded.url,
+                publicId: uploaded.publicId,
+                width: uploaded.width ?? input.videoMeta?.width,
+                height: uploaded.height ?? input.videoMeta?.height,
+                posterUrl: uploaded.posterUrl,
+                streamUrl: uploaded.streamUrl,
+                durationMs: uploaded.durationMs ?? input.videoMeta?.durationMs,
+                processingStatus: uploaded.processingStatus,
+              };
+            }
           }
         }
       }

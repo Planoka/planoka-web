@@ -218,31 +218,109 @@ export const uploadApi = {
 
   uploadDirectToCloudinary: async (
     file: File,
-    onProgress?: (percent: number) => void
+    onProgress?: (percent: number) => void,
+    options?: { signal?: AbortSignal }
   ): Promise<UploadMediaResponse> => {
     const resourceType = file.type.startsWith("video/") ? "video" : "image";
+    const CHUNK_SIZE = 6 * 1024 * 1024; // 6 MB chunks for large files
 
-    const attemptUpload = async (): Promise<UploadMediaResponse> => {
-      const sigResponse = await uploadApi.getUploadSignature(resourceType);
-      const sig = unwrapApiData<UploadSignatureResponse>(sigResponse.data);
+    const sigResponse = await uploadApi.getUploadSignature(resourceType);
+    const sig = unwrapApiData<
+      UploadSignatureResponse & {
+        allowedFormats?: string;
+        context?: string;
+        eager?: string;
+        eagerAsync?: boolean;
+        notificationUrl?: string;
+      }
+    >(sigResponse.data);
 
+    const buildBaseForm = (blob: Blob, fileName: string) => {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", blob, fileName);
       formData.append("api_key", sig.apiKey);
       formData.append("timestamp", String(sig.timestamp));
       formData.append("signature", sig.signature);
       formData.append("folder", sig.folder);
-      const sigExtra = sig as UploadSignatureResponse & {
-        allowedFormats?: string;
-        context?: string;
-      };
-      if (sigExtra.allowedFormats) {
-        formData.append("allowed_formats", sigExtra.allowedFormats);
-      }
-      if (sigExtra.context) {
-        formData.append("context", sigExtra.context);
+      if (sig.allowedFormats) formData.append("allowed_formats", sig.allowedFormats);
+      if (sig.context) formData.append("context", sig.context);
+      if (sig.eager) formData.append("eager", sig.eager);
+      if (sig.eagerAsync) formData.append("eager_async", "true");
+      if (sig.notificationUrl) formData.append("notification_url", sig.notificationUrl);
+      return formData;
+    };
+
+    const endpoint = `https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`;
+
+    // Chunked upload for large files (> 6 MB) with per-chunk retry/resume
+    if (file.size > CHUNK_SIZE) {
+      const uniqueUploadId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const totalBytes = file.size;
+      let start = 0;
+      let lastData: {
+        secure_url: string;
+        public_id: string;
+        resource_type: string;
+        width?: number;
+        height?: number;
+        duration?: number;
+      } | null = null;
+
+      while (start < totalBytes) {
+        const end = Math.min(start + CHUNK_SIZE, totalBytes);
+        const chunk = file.slice(start, end);
+        const contentRange = `bytes ${start}-${end - 1}/${totalBytes}`;
+
+        let attempt = 0;
+        while (attempt < 3) {
+          try {
+            const { data } = await axios.post(endpoint, buildBaseForm(chunk, file.name), {
+              timeout: 300000,
+              signal: options?.signal,
+              headers: {
+                "X-Unique-Upload-Id": uniqueUploadId,
+                "Content-Range": contentRange,
+              },
+              onUploadProgress: (evt) => {
+                if (onProgress && evt.total) {
+                  const chunkUploaded = (evt.loaded / evt.total) * (end - start);
+                  const pct = Math.min(95, Math.round(((start + chunkUploaded) * 95) / totalBytes));
+                  onProgress(pct);
+                }
+              },
+            });
+            lastData = data;
+            break;
+          } catch (err) {
+            attempt += 1;
+            const isTransient =
+              axios.isAxiosError(err) &&
+              (!err.response || err.code === "ECONNABORTED" || err.response.status >= 500);
+            if (!isTransient || attempt >= 3) throw err;
+            await new Promise((r) => setTimeout(r, 800 * attempt));
+          }
+        }
+        start = end;
       }
 
+      onProgress?.(99);
+      if (!lastData) throw new Error("Upload chunked incomplet");
+      return {
+        url: lastData.secure_url,
+        publicId: lastData.public_id,
+        resourceType: lastData.resource_type,
+        ...(typeof lastData.width === "number" ? { width: lastData.width } : {}),
+        ...(typeof lastData.height === "number" ? { height: lastData.height } : {}),
+        ...(typeof lastData.duration === "number"
+          ? { durationMs: Math.round(lastData.duration * 1000) }
+          : {}),
+      };
+    }
+
+    const attemptUpload = async (): Promise<UploadMediaResponse> => {
       const { data } = await axios.post<{
         secure_url: string;
         public_id: string;
@@ -250,8 +328,9 @@ export const uploadApi = {
         width?: number;
         height?: number;
         duration?: number;
-      }>(`https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`, formData, {
+      }>(endpoint, buildBaseForm(file, file.name), {
         timeout: 600000,
+        signal: options?.signal,
         onUploadProgress: (evt) => {
           if (onProgress && evt.total) {
             onProgress(Math.min(95, Math.round((evt.loaded * 95) / evt.total)));
@@ -260,7 +339,6 @@ export const uploadApi = {
       });
 
       onProgress?.(99);
-
       return {
         url: data.secure_url,
         publicId: data.public_id,

@@ -41,6 +41,7 @@ import { reorderMediaItems } from "@/lib/media-builder";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { useCreatePlan } from "@/hooks/useCreatePlan";
+import { useUploadManager } from "@/store/useUploadManager";
 
 const LocationPickerMap = dynamic(
   () => import("./LocationPickerMap").then((mod) => mod.LocationPickerMap),
@@ -177,6 +178,7 @@ export function AddPlanForm() {
         setImagePreviews(merged);
         setValue("image_file", merged[0]?.file ?? null);
         setValue("video_file", null);
+        useUploadManager.getState().startPhotoUploads(validImages.map((v) => v.file));
         e.target.value = "";
         return;
       }
@@ -210,6 +212,7 @@ export function AddPlanForm() {
         setVideoPreview({ file, url: objectUrl, type: "video", width, height, durationMs });
         setValue("video_file", file);
         setValue("image_file", null);
+        useUploadManager.getState().startVideoUpload(file, { width, height, durationMs });
       };
 
       const probeTimeout = setTimeout(() => {
@@ -441,6 +444,15 @@ export function AddPlanForm() {
     }
 
     const isReelEligible = Boolean(videoPreview) || imagePreviews.length >= 2;
+    const uploadState = useUploadManager.getState();
+    let preuploadedPhotos: Array<{ url: string; publicId?: string; width?: number; height?: number }> | undefined;
+    let preuploadedVideo: { url: string; publicId?: string; width?: number; height?: number; durationMs?: number } | null = null;
+    if (uploadState.items.length > 0) {
+      const ready = await uploadState.awaitAllReady();
+      if (ready.photos.length > 0) preuploadedPhotos = ready.photos;
+      if (ready.video) preuploadedVideo = ready.video;
+    }
+
     const payload = {
       titre: data.titre.trim(),
       description: data.description.trim(),
@@ -449,8 +461,8 @@ export function AddPlanForm() {
       ...(data.whatsapp?.trim() ? { whatsapp: data.whatsapp.trim() } : {}),
       categoryIds: data.categorie_ids,
       showInReels: isReelEligible ? showInReels : false,
-      imageFiles: imagePreviews.map((p) => p.file),
-      videoFile: data.video_file,
+      ...(preuploadedPhotos ? { preuploadedPhotos } : { imageFiles: imagePreviews.map((p) => p.file) }),
+      ...(preuploadedVideo ? { preuploadedVideo } : { videoFile: data.video_file }),
       videoMeta: videoPreview
         ? {
             width: videoPreview.width,
@@ -462,6 +474,7 @@ export function AddPlanForm() {
       longitude: data.longitude ?? null,
     };
 
+    uploadState.clearAll();
     router.push(`/${locale}/plans`);
     executePlanSubmissionWithToast(payload, (p) => createPlan.mutateAsync(p));
   };
