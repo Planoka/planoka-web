@@ -558,6 +558,8 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
 
       {/* ═══ MEDIA STAGE (full-bleed Instagram ratio, smooth slide transition, click -> detail) ═══ */}
       <div
+        data-protect-media="true"
+        onContextMenu={(e) => e.preventDefault()}
         onClick={handleMediaClick}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -573,6 +575,9 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
               muted={muted}
               loop
               playsInline
+              controlsList="nodownload"
+              disablePictureInPicture
+              onContextMenu={(e) => e.preventDefault()}
               preload="none"
               className="h-full w-full object-cover object-center"
             />
@@ -604,7 +609,8 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
                         alt={`${plan.titre} (${idx + 1}/${gallery.length})`}
                         fill
                         priority={priority && idx === 0}
-                        className="object-cover object-center"
+                        draggable={false}
+                        className="pointer-events-none select-none object-cover object-center"
                         sizes="(max-width: 640px) 100vw, 600px"
                       />
                     )}

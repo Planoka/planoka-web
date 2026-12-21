@@ -253,6 +253,9 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                 muted={muted}
                 loop
                 playsInline
+                controlsList="nodownload"
+                disablePictureInPicture
+                onContextMenu={(e) => e.preventDefault()}
                 preload="none"
                 className="absolute inset-0 h-full w-full object-cover"
               />
@@ -261,7 +264,8 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
                 src={optimizedImageSrc}
                 alt={plan.titre}
                 fill
-                className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                draggable={false}
+                className="pointer-events-none object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                 sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
               />
             ) : (

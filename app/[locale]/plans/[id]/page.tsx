@@ -846,6 +846,9 @@ function PlanDetailContent() {
                     src={playableVideoSrc}
                     poster={videoPosterSrc}
                     controls
+                    controlsList="nodownload noplaybackrate"
+                    disablePictureInPicture
+                    onContextMenu={(e) => e.preventDefault()}
                     playsInline
                     muted
                     preload="metadata"
@@ -865,7 +868,9 @@ function PlanDetailContent() {
               <>
                 <m.div
                   layoutId={motionLevel === "off" ? undefined : `plan-media-${plan.id}`}
-                  className="relative z-10 w-full"
+                  data-protect-media="true"
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="relative z-10 w-full select-none"
                 >
                   <Image
                     src={getCloudinaryImageUrl(gallery[safeSlideIdx], 1080)!}
@@ -873,7 +878,8 @@ function PlanDetailContent() {
                     width={1080}
                     height={720}
                     priority
-                    className="h-auto max-h-[560px] w-full object-cover object-center"
+                    draggable={false}
+                    className="pointer-events-none h-auto max-h-[560px] w-full select-none object-cover object-center"
                     sizes="(max-width: 768px) 100vw, 672px"
                   />
                 </m.div>

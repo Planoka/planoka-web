@@ -875,7 +875,9 @@ export function DiscoverFeed({
                     changePhotoSlide(item, dx < 0 ? 1 : -1);
                   }
                 }}
-                className="relative h-full w-full overflow-hidden bg-black md:w-full md:max-w-[420px] md:justify-self-center md:rounded-3xl md:border md:border-white/15 md:shadow-2xl"
+                data-protect-media="true"
+                onContextMenu={(e) => e.preventDefault()}
+                className="relative h-full w-full overflow-hidden bg-black select-none md:w-full md:max-w-[420px] md:justify-self-center md:rounded-3xl md:border md:border-white/15 md:shadow-2xl"
               >
                 {isVisible && backdropSrc && (
                   <Image
@@ -883,7 +885,8 @@ export function DiscoverFeed({
                     alt=""
                     fill
                     aria-hidden="true"
-                    className="scale-110 object-cover opacity-35 blur-2xl"
+                    draggable={false}
+                    className="pointer-events-none scale-110 object-cover opacity-35 blur-2xl"
                     sizes="(max-width: 768px) 100vw, 460px"
                   />
                 )}
@@ -895,7 +898,8 @@ export function DiscoverFeed({
                         src={videoPoster}
                         alt={item.title}
                         fill
-                        className="relative z-10 object-contain object-center"
+                        draggable={false}
+                        className="pointer-events-none relative z-10 object-contain object-center"
                         sizes="(max-width: 768px) 100vw, 460px"
                         priority={index <= currentIndex + 1}
                       />
@@ -908,6 +912,9 @@ export function DiscoverFeed({
                         autoPlay
                         muted={muted}
                         playsInline
+                        controlsList="nodownload"
+                        disablePictureInPicture
+                        onContextMenu={(e) => e.preventDefault()}
                         preload="auto"
                         onLoadStart={() => setVideoLoading(true)}
                         onWaiting={() => setVideoLoading(true)}
@@ -1003,7 +1010,8 @@ export function DiscoverFeed({
                       src={activePhotoUrl}
                       alt={`${item.title} (${activePhotoIdx + 1}/${item.media.length})`}
                       fill
-                      className="relative z-10 object-contain object-center"
+                      draggable={false}
+                      className="pointer-events-none relative z-10 object-contain object-center"
                       sizes="(max-width: 768px) 100vw, 460px"
                       priority={index <= 1}
                     />

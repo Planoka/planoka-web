@@ -27,6 +27,37 @@ export function LayoutShell({ children, locale }: { children: React.ReactNode; l
   const router = useRouter();
 
   useEffect(() => {
+    const isProtectedMedia = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      if (!el) return false;
+      return (
+        el.tagName === "IMG" ||
+        el.tagName === "VIDEO" ||
+        Boolean(el.closest("[data-protect-media]"))
+      );
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (isProtectedMedia(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      if (isProtectedMedia(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("contextmenu", handleContextMenu);
+    document.addEventListener("dragstart", handleDragStart);
+    return () => {
+      document.removeEventListener("contextmenu", handleContextMenu);
+      document.removeEventListener("dragstart", handleDragStart);
+    };
+  }, []);
+
+  useEffect(() => {
     const coreRoutes = [
       `/${locale}/plans`,
       `/${locale}/explore`,
