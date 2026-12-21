@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import axios from "axios";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
@@ -12,6 +11,7 @@ import { compressImageForUpload } from "@/lib/image-compression";
 import { buildPlanMediaPayload, type UploadedMediaDraft } from "@/lib/media-builder";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
+import type { DetachedUploadBatch } from "@/store/useUploadManager";
 import type {
   CreatePlanPayload,
   Plan,
@@ -32,6 +32,7 @@ export interface CreatePlanInput {
   videoFile?: File | null;
   preuploadedPhotos?: UploadedMediaDraft[];
   preuploadedVideo?: UploadedMediaDraft | null;
+  uploadBatch?: DetachedUploadBatch;
   videoMeta?: { width?: number; height?: number; durationMs?: number } | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -127,6 +128,32 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           if (input.preuploadedVideo.publicId) {
             uploadedPublicIds.push(input.preuploadedVideo.publicId);
           }
+        }
+      } else if (input.uploadBatch?.hasItems) {
+        setUploadStage("uploading");
+        const initialPct = input.uploadBatch.getCurrentProgress();
+        setUploadProgress(initialPct);
+        input.onProgress?.(initialPct, "uploading");
+        const unsubscribe = input.uploadBatch.subscribeProgress((pct) => {
+          setUploadProgress(pct);
+          input.onProgress?.(pct, "uploading");
+        });
+        try {
+          const ready = await input.uploadBatch.awaitAllReady();
+          if (ready.photos.length > 0) {
+            photoDrafts.push(...ready.photos);
+            ready.photos.forEach((p) => {
+              if (p.publicId) uploadedPublicIds.push(p.publicId);
+            });
+          }
+          if (ready.video) {
+            videoDraft = ready.video;
+            if (ready.video.publicId) {
+              uploadedPublicIds.push(ready.video.publicId);
+            }
+          }
+        } finally {
+          unsubscribe();
         }
       } else {
         const imageQueue = input.imageFiles ?? [];
@@ -225,6 +252,7 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
 
       try {
         const response = await plansApi.create(payload);
+        input.uploadBatch?.cleanup();
         return normalizePlan(unwrapApiData(response.data));
       } catch (err) {
         await cleanupUploadedMedia();
@@ -242,6 +270,28 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
           !plan.author && currentUser ? { ...plan, author: currentUser } : plan;
 
         queryClient.setQueryData<Plan>(queryKeys.plans.detail(enrichedPlan.id), enrichedPlan);
+        if (enrichedPlan.status === "active") {
+          const prependToInfiniteFeed = (key: readonly unknown[]) => {
+            queryClient.setQueryData<{
+              pages: Array<{ items: Plan[]; nextCursor: string | null; hasMore: boolean }>;
+              pageParams: Array<string | undefined>;
+            }>(key, (old) => {
+              if (!old || !Array.isArray(old.pages) || old.pages.length === 0) return old;
+              const first = old.pages[0];
+              if (!first || !Array.isArray(first.items)) return old;
+              if (first.items.some((p) => p.id === enrichedPlan.id)) return old;
+              return {
+                ...old,
+                pages: [
+                  { ...first, items: [enrichedPlan, ...first.items] },
+                  ...old.pages.slice(1),
+                ],
+              };
+            });
+          };
+          prependToInfiniteFeed(queryKeys.feed.recommendedInfinite);
+          prependToInfiniteFeed(queryKeys.feed.topInfinite);
+        }
         if (enrichedPlan.user_id) {
           queryClient.setQueryData<PublicUserProfile>(
             queryKeys.users.profile(enrichedPlan.user_id),

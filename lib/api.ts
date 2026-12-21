@@ -200,6 +200,46 @@ export const categoriesApi = {
   getAll: () => apiClient.get("/api/categories"),
 };
 
+type CachedSignaturePayload = UploadSignatureResponse & {
+  allowedFormats?: string;
+  context?: string;
+  eager?: string;
+  eagerAsync?: boolean;
+  notificationUrl?: string;
+};
+
+const SIGNATURE_CACHE_TTL_MS = 60_000;
+const signatureCache = new Map<
+  "image" | "video",
+  { data: CachedSignaturePayload; expiresAt: number }
+>();
+
+function isVideoFile(file: File): boolean {
+  return (
+    file.type.startsWith("video/") ||
+    /\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(file.name)
+  );
+}
+
+async function getCachedUploadSignature(
+  resourceType: "image" | "video",
+): Promise<CachedSignaturePayload> {
+  const cached = signatureCache.get(resourceType);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+  const sigResponse = await apiClient.post<UploadSignatureResponse>(
+    "/api/upload/signature",
+    { resourceType },
+  );
+  const sig = unwrapApiData<CachedSignaturePayload>(sigResponse.data);
+  signatureCache.set(resourceType, {
+    data: sig,
+    expiresAt: Date.now() + SIGNATURE_CACHE_TTL_MS,
+  });
+  return sig;
+}
+
 export const uploadApi = {
   uploadMedia: (file: File, onProgress?: (percent: number) => void) => {
     const formData = new FormData();
@@ -216,24 +256,20 @@ export const uploadApi = {
   getUploadSignature: (resourceType: "image" | "video") =>
     apiClient.post<UploadSignatureResponse>("/api/upload/signature", { resourceType }),
 
+  prefetchSignature: (resourceType: "image" | "video") => {
+    void getCachedUploadSignature(resourceType).catch(() => undefined);
+  },
+
   uploadDirectToCloudinary: async (
     file: File,
     onProgress?: (percent: number) => void,
     options?: { signal?: AbortSignal }
   ): Promise<UploadMediaResponse> => {
-    const resourceType = file.type.startsWith("video/") ? "video" : "image";
-    const CHUNK_SIZE = 6 * 1024 * 1024; // 6 MB chunks for large files
+    const resourceType = isVideoFile(file) ? "video" : "image";
+    const SINGLE_REQUEST_MAX_BYTES = 12 * 1024 * 1024; // Avoid chunk boundary overhead up to 12 MB
+    const CHUNK_SIZE = 6 * 1024 * 1024; // 6 MB chunks for larger files
 
-    const sigResponse = await uploadApi.getUploadSignature(resourceType);
-    const sig = unwrapApiData<
-      UploadSignatureResponse & {
-        allowedFormats?: string;
-        context?: string;
-        eager?: string;
-        eagerAsync?: boolean;
-        notificationUrl?: string;
-      }
-    >(sigResponse.data);
+    const sig = await getCachedUploadSignature(resourceType);
 
     const buildBaseForm = (blob: Blob, fileName: string) => {
       const formData = new FormData();
@@ -252,8 +288,8 @@ export const uploadApi = {
 
     const endpoint = `https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`;
 
-    // Chunked upload for large files (> 6 MB) with per-chunk retry/resume
-    if (file.size > CHUNK_SIZE) {
+    // Chunked upload for large files (> 12 MB) with per-chunk retry/resume
+    if (file.size > SINGLE_REQUEST_MAX_BYTES) {
       const uniqueUploadId =
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()

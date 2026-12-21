@@ -188,6 +188,7 @@ export function useAddComment(planId: string) {
       notify.errorMessage(getApiErrorMessage(err, "Impossible d'ajouter le commentaire."));
     },
     onSettled: () => {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") return;
       invalidateCommentCaches(queryClient, planId);
     },
   });
@@ -232,6 +233,7 @@ export function useDeleteComment(planId: string) {
       notify.error("commentDeleteFailed");
     },
     onSettled: () => {
+      if (process.env.NEXT_PUBLIC_USE_MOCK === "true") return;
       invalidateCommentCaches(queryClient, planId);
     },
   });

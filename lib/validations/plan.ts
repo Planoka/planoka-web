@@ -68,7 +68,10 @@ export const addPlanSchema = z.object({
       "videoTooLarge",
     )
     .refine(
-      (file) => !file || file.type.startsWith("video/"),
+      (file) =>
+        !file ||
+        file.type.startsWith("video/") ||
+        /\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(file.name),
       "errorPublish",
     ),
   // Location is optional - only if user is at the location

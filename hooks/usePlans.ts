@@ -8,6 +8,21 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 import type { Plan, PublicUserProfile, ReportReason, UpdatePlanPayload } from "@/types";
 
+function removePlanFromInfinitePages(
+  data: InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }> | undefined,
+  id: string
+): InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }> | undefined {
+  if (!data || !Array.isArray(data.pages)) return data;
+  return {
+    ...data,
+    pages: data.pages.map((page) =>
+      Array.isArray(page)
+        ? page.filter((p) => p.id !== id)
+        : { ...page, items: page.items.filter((p) => p.id !== id) }
+    ),
+  };
+}
+
 function mapPlanList(
   list: Plan[] | undefined,
   id: string,
@@ -505,13 +520,22 @@ export function useDeletePlan() {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: queryKeys.plans.lists }),
         queryClient.cancelQueries({ queryKey: queryKeys.feed.top }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.topInfinite }),
         queryClient.cancelQueries({ queryKey: queryKeys.feed.recommended }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.recommendedInfinite }),
+        queryClient.cancelQueries({ queryKey: queryKeys.feed.reels }),
         queryClient.cancelQueries({ queryKey: queryKeys.auth.favorites }),
       ]);
 
       const previousLists = queryClient.getQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists });
       const previousFeedTop = queryClient.getQueryData<Plan[]>(queryKeys.feed.top);
+      const previousFeedTopInfinite = queryClient.getQueryData<
+        InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+      >(queryKeys.feed.topInfinite);
       const previousFeedRec = queryClient.getQueryData<Plan[]>(queryKeys.feed.recommended);
+      const previousFeedRecInfinite = queryClient.getQueryData<
+        InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+      >(queryKeys.feed.recommendedInfinite);
       const previousFavorites = queryClient.getQueryData<Plan[]>(queryKeys.auth.favorites);
       const previousUsers = queryClient.getQueriesData<PublicUserProfile>({
         queryKey: queryKeys.users.all,
@@ -523,7 +547,31 @@ export function useDeletePlan() {
       queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, removePlan);
       queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.mapSearches }, removePlan);
       if (previousFeedTop) queryClient.setQueryData<Plan[]>(queryKeys.feed.top, removePlan);
+      if (previousFeedTopInfinite) {
+        queryClient.setQueryData<
+          InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+        >(queryKeys.feed.topInfinite, (old) => removePlanFromInfinitePages(old, id));
+      }
       if (previousFeedRec) queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, removePlan);
+      if (previousFeedRecInfinite) {
+        queryClient.setQueryData<
+          InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+        >(queryKeys.feed.recommendedInfinite, (old) => removePlanFromInfinitePages(old, id));
+      }
+      queryClient.setQueriesData<
+        InfiniteData<{ items: Array<{ planId: string }> }>
+      >({ queryKey: queryKeys.feed.reels }, (old) => {
+        if (!old || !Array.isArray(old.pages)) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: Array.isArray(page.items)
+              ? page.items.filter((item) => item.planId !== id)
+              : page.items,
+          })),
+        };
+      });
       if (previousFavorites) queryClient.setQueryData<Plan[]>(queryKeys.auth.favorites, removePlan);
       queryClient.setQueriesData<PublicUserProfile>({ queryKey: queryKeys.users.all }, (old) => {
         if (!old || !Array.isArray(old.plans)) return old;
@@ -541,7 +589,9 @@ export function useDeletePlan() {
       return {
         previousLists,
         previousFeedTop,
+        previousFeedTopInfinite,
         previousFeedRec,
+        previousFeedRecInfinite,
         previousFavorites,
         previousUsers,
       };
@@ -549,8 +599,14 @@ export function useDeletePlan() {
     onError: (_err, _id, ctx) => {
       ctx?.previousLists?.forEach(([key, data]) => queryClient.setQueryData(key, data));
       if (ctx?.previousFeedTop) queryClient.setQueryData(queryKeys.feed.top, ctx.previousFeedTop);
+      if (ctx?.previousFeedTopInfinite) {
+        queryClient.setQueryData(queryKeys.feed.topInfinite, ctx.previousFeedTopInfinite);
+      }
       if (ctx?.previousFeedRec) {
         queryClient.setQueryData(queryKeys.feed.recommended, ctx.previousFeedRec);
+      }
+      if (ctx?.previousFeedRecInfinite) {
+        queryClient.setQueryData(queryKeys.feed.recommendedInfinite, ctx.previousFeedRecInfinite);
       }
       if (ctx?.previousFavorites) {
         queryClient.setQueryData(queryKeys.auth.favorites, ctx.previousFavorites);
@@ -562,7 +618,9 @@ export function useDeletePlan() {
       notify.success("planDeleted");
       useStore.getState().removeFavorite(id);
       queryClient.removeQueries({ queryKey: queryKeys.plans.detail(id) });
-      invalidateActivePlanCaches(queryClient);
+      if (process.env.NEXT_PUBLIC_USE_MOCK !== "true") {
+        invalidateActivePlanCaches(queryClient);
+      }
     },
   });
 }

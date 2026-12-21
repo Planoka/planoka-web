@@ -35,6 +35,7 @@ import {
   VALID_CAMEROON_CITIES_LIST,
 } from "@/lib/validations/plan";
 import { executePlanSubmissionWithToast } from "@/lib/pending-plan-retry";
+import { uploadApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { MAX_PLAN_MEDIA, MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
 import { reorderMediaItems } from "@/lib/media-builder";
@@ -82,6 +83,7 @@ export function AddPlanForm() {
   const [categoryOpen, setCategoryOpen] = useState(false);
 
   const createPlan = useCreatePlan({ suppressToasts: true });
+  const activeUploads = useUploadManager((s) => s.items);
 
   const {
     register,
@@ -119,6 +121,7 @@ export function AddPlanForm() {
   const [isProbingVideo, setIsProbingVideo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
 
   /* ─── City Search ─── */
   const [citySearch, setCitySearch] = useState("");
@@ -198,6 +201,9 @@ export function AddPlanForm() {
         return;
       }
 
+      // Warm up upload signature immediately while video metadata loads
+      uploadApi.prefetchSignature("video");
+
       const objectUrl = URL.createObjectURL(file);
       setIsProbingVideo(true);
       let settled = false;
@@ -217,7 +223,7 @@ export function AddPlanForm() {
 
       const probeTimeout = setTimeout(() => {
         applyVideoPreview();
-      }, 3000);
+      }, 1200);
 
       const probe = document.createElement("video");
       probe.preload = "metadata";
@@ -270,7 +276,13 @@ export function AddPlanForm() {
   const removeImageAt = useCallback(
     (index: number) => {
       const target = imagePreviews[index];
-      if (target) URL.revokeObjectURL(target.url);
+      if (target) {
+        URL.revokeObjectURL(target.url);
+        const match = useUploadManager
+          .getState()
+          .items.find((it) => it.file === target.file);
+        if (match) useUploadManager.getState().removeItem(match.id);
+      }
       const next = imagePreviews.filter((_, i) => i !== index);
       setImagePreviews(next);
       setValue("image_file", next[0]?.file ?? null);
@@ -279,6 +291,7 @@ export function AddPlanForm() {
   );
 
   const removeMedia = useCallback(() => {
+    useUploadManager.getState().clearAll();
     imagePreviews.forEach((p) => URL.revokeObjectURL(p.url));
     if (videoPreview) URL.revokeObjectURL(videoPreview.url);
     setImagePreviews([]);
@@ -368,12 +381,17 @@ export function AddPlanForm() {
   const switchMediaTab = useCallback(
     (nextTab: "image" | "video") => {
       if (nextTab === mediaTab) return;
+      if (nextTab === "video") {
+        uploadApi.prefetchSignature("video");
+      }
       if (nextTab === "video" && imagePreviews.length > 0) {
+        useUploadManager.getState().clearAll();
         imagePreviews.forEach((p) => URL.revokeObjectURL(p.url));
         setImagePreviews([]);
         setValue("image_file", null);
         if (fileInputRef.current) fileInputRef.current.value = "";
       } else if (nextTab === "image" && videoPreview) {
+        useUploadManager.getState().clearAll();
         URL.revokeObjectURL(videoPreview.url);
         setVideoPreview(null);
         setValue("video_file", null);
@@ -420,6 +438,7 @@ export function AddPlanForm() {
   };
 
   const handleCloseForm = () => {
+    useUploadManager.getState().clearAll();
     if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
     } else {
@@ -427,8 +446,8 @@ export function AddPlanForm() {
     }
   };
 
-  const onSubmit = async (data: AddPlanFormData) => {
-    if (step !== 3) return;
+  const onSubmit = (data: AddPlanFormData) => {
+    if (step !== 3 || hasSubmitted) return;
     if (isProbingVideo) {
       notify.info("videoPreparing");
       return;
@@ -442,16 +461,10 @@ export function AddPlanForm() {
       );
       return;
     }
+    setHasSubmitted(true);
 
     const isReelEligible = Boolean(videoPreview) || imagePreviews.length >= 2;
-    const uploadState = useUploadManager.getState();
-    let preuploadedPhotos: Array<{ url: string; publicId?: string; width?: number; height?: number }> | undefined;
-    let preuploadedVideo: { url: string; publicId?: string; width?: number; height?: number; durationMs?: number } | null = null;
-    if (uploadState.items.length > 0) {
-      const ready = await uploadState.awaitAllReady();
-      if (ready.photos.length > 0) preuploadedPhotos = ready.photos;
-      if (ready.video) preuploadedVideo = ready.video;
-    }
+    const uploadBatch = useUploadManager.getState().handoffBatch();
 
     const payload = {
       titre: data.titre.trim(),
@@ -461,8 +474,9 @@ export function AddPlanForm() {
       ...(data.whatsapp?.trim() ? { whatsapp: data.whatsapp.trim() } : {}),
       categoryIds: data.categorie_ids,
       showInReels: isReelEligible ? showInReels : false,
-      ...(preuploadedPhotos ? { preuploadedPhotos } : { imageFiles: imagePreviews.map((p) => p.file) }),
-      ...(preuploadedVideo ? { preuploadedVideo } : { videoFile: data.video_file }),
+      imageFiles: imagePreviews.map((p) => p.file),
+      videoFile: data.video_file,
+      uploadBatch,
       videoMeta: videoPreview
         ? {
             width: videoPreview.width,
@@ -474,9 +488,8 @@ export function AddPlanForm() {
       longitude: data.longitude ?? null,
     };
 
-    uploadState.clearAll();
-    router.push(`/${locale}/plans`);
     executePlanSubmissionWithToast(payload, (p) => createPlan.mutateAsync(p));
+    router.push(`/${locale}/plans`);
   };
 
   const onError = () => {
@@ -545,7 +558,7 @@ export function AddPlanForm() {
                 key="submit-plan-btn"
                 type="submit"
                 size="sm"
-                disabled={isSubmitting || createPlan.isPending}
+                disabled={hasSubmitted || isSubmitting || createPlan.isPending}
                 className="rounded-full bg-[var(--color-primary)] px-6 font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
               >
                 {isSubmitting || createPlan.isPending ? (
@@ -617,6 +630,13 @@ export function AddPlanForm() {
                     {videoPreview.durationMs
                       ? ` · ${Math.round(videoPreview.durationMs / 1000)}s`
                       : ""}
+                    {(() => {
+                      const videoUpload = activeUploads.find((u) => u.kind === "video");
+                      if (!videoUpload) return null;
+                      if (videoUpload.status === "ready") return " · Prête";
+                      if (videoUpload.status === "error") return " · Nouvel essai au clic";
+                      return ` · ${videoUpload.progress}%`;
+                    })()}
                   </span>
                   <button
                     type="button"

@@ -50,8 +50,11 @@ export function executePlanSubmissionWithToast(
 ): void {
   clearPendingPlanSubmission();
 
+  const initialProgress = input.uploadBatch?.hasItems
+    ? input.uploadBatch.getCurrentProgress()
+    : 0;
   const toastId = notifyToast.loading("planPublishingProgress", {
-    params: { progress: 0 },
+    params: { progress: Math.round(initialProgress) },
   });
 
   void runner({
@@ -59,7 +62,7 @@ export function executePlanSubmissionWithToast(
     onProgress: (percent, stage) => {
       notifyToast.loading("planPublishingProgress", {
         id: toastId,
-        params: { progress: stage === "uploading" ? percent : 100 },
+        params: { progress: stage === "uploading" ? Math.round(percent) : 100 },
       });
     },
   })
@@ -70,7 +73,7 @@ export function executePlanSubmissionWithToast(
       const created = (result ?? {}) as { id?: string; status?: string };
       const locale = getLocalePrefix();
 
-      if (created.status === "ACTIVE" && created.id) {
+      if (created.status?.toUpperCase() === "ACTIVE" && created.id) {
         const planId = created.id;
         notifyToast.success("planPublishedActive", {
           duration: 5000,

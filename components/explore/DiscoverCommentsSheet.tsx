@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { useAuth } from "@clerk/nextjs";
 import { m, AnimatePresence } from "motion/react";
-import { X, MessageCircle, Send, Trash2, Reply, Loader2 } from "lucide-react";
+import { X, MessageCircle, Send, Trash2, Reply, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
 import { notify } from "@/lib/notify";
@@ -24,6 +24,7 @@ interface DiscoverCommentsSheetProps {
 
 export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetProps) {
   const t = useTranslations("explore");
+  const detailT = useTranslations("plan.detail");
   const locale = useLocale();
   const dateLocale = locale === "fr" ? fr : enUS;
   const reduceMotion = useMotionLevel() === "off";
@@ -35,6 +36,7 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
   const deleteComment = useDeleteComment(planId);
   const [newCommentText, setNewCommentText] = useState("");
   const [replyingTo, setReplyingTo] = useState<{ id: string; nom: string } | null>(null);
+  const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({});
   const commentInputRef = useRef<HTMLInputElement>(null);
 
   const totalCount = comments.reduce((acc, c) => acc + 1 + (c.replies?.length ?? 0), 0);
@@ -48,12 +50,16 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
       return;
     }
 
+    const parentId = replyingTo?.id ?? null;
     addComment.mutate(
-      { contenu: text, parent_id: replyingTo?.id ?? null },
+      { contenu: text, parent_id: parentId },
       {
         onSuccess: () => {
           setNewCommentText("");
           setReplyingTo(null);
+          if (parentId) {
+            setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
+          }
         },
       }
     );
@@ -185,54 +191,82 @@ export function DiscoverCommentsSheet({ plan, onClose }: DiscoverCommentsSheetPr
                       </div>
                     </div>
 
-                    {/* Nested replies */}
+                    {/* Nested replies (collapsible) */}
                     {comment.replies && comment.replies.length > 0 && (
-                      <div className="ml-12 space-y-2 border-l-2 border-[var(--color-border)] pl-3">
-                        {comment.replies.map((reply) => (
-                          <div key={reply.id} className="flex gap-2.5">
-                            <Link
-                              href={`/${locale}/users/${reply.user_id}`}
-                              className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full bg-[var(--color-bg-surface)]"
-                            >
-                              {reply.author?.avatar_url ? (
-                                <Image
-                                  src={reply.author.avatar_url}
-                                  alt=""
-                                  fill
-                                  sizes="28px"
-                                  className="object-cover"
-                                />
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center text-xs font-bold text-[var(--color-text-secondary)]">
-                                  {reply.author?.nom?.charAt(0) || "U"}
-                                </div>
-                              )}
-                            </Link>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
+                      <div className="ml-12 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedReplies((prev) => ({
+                              ...prev,
+                              [comment.id]: !prev[comment.id],
+                            }))
+                          }
+                          aria-expanded={Boolean(expandedReplies[comment.id])}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] transition-opacity hover:opacity-80"
+                        >
+                          {expandedReplies[comment.id] ? (
+                            <>
+                              <ChevronUp size={13} />
+                              {detailT("hideReplies")}
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown size={13} />
+                              {detailT("viewReplies", { count: comment.replies.length })}
+                            </>
+                          )}
+                        </button>
+
+                        {expandedReplies[comment.id] && (
+                          <div className="space-y-2 border-l-2 border-[var(--color-border)] pl-3">
+                            {comment.replies.map((reply) => (
+                              <div key={reply.id} className="flex gap-2.5">
                                 <Link
                                   href={`/${locale}/users/${reply.user_id}`}
-                                  className="text-xs font-bold text-[var(--color-text-primary)] hover:underline"
+                                  className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full bg-[var(--color-bg-surface)]"
                                 >
-                                  {reply.author?.nom ?? "Anonyme"}
+                                  {reply.author?.avatar_url ? (
+                                    <Image
+                                      src={reply.author.avatar_url}
+                                      alt=""
+                                      fill
+                                      sizes="28px"
+                                      className="object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center text-xs font-bold text-[var(--color-text-secondary)]">
+                                      {reply.author?.nom?.charAt(0) || "U"}
+                                    </div>
+                                  )}
                                 </Link>
-                                {currentUser?.id && reply.user_id === currentUser.id && (
-                                  <button
-                                    type="button"
-                                    onClick={() => deleteComment.mutate(reply.id)}
-                                    className="ml-auto text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
-                                    aria-label="Supprimer"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <Link
+                                      href={`/${locale}/users/${reply.user_id}`}
+                                      className="text-xs font-bold text-[var(--color-text-primary)] hover:underline"
+                                    >
+                                      {reply.author?.nom ?? "Anonyme"}
+                                    </Link>
+                                    {currentUser?.id && reply.user_id === currentUser.id && (
+                                      <button
+                                        type="button"
+                                        onClick={() => deleteComment.mutate(reply.id)}
+                                        className="ml-auto text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
+                                        aria-label="Supprimer"
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-[var(--color-text-secondary)]">
+                                    {reply.contenu}
+                                  </p>
+                                </div>
                               </div>
-                              <p className="text-xs text-[var(--color-text-secondary)]">
-                                {reply.contenu}
-                              </p>
-                            </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
                     )}
                   </div>

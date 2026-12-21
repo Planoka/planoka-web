@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { feedApi, IS_MOCK_MODE, isInvalidCursorError, plansApi } from "@/lib/api";
@@ -91,31 +91,21 @@ export function deduplicateReelsByPlanId(pages: ReelItem[][]): ReelItem[] {
 export function useReelsFeed(limit = REELS_PAGE_SIZE) {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const queryClient = useQueryClient();
-  const initialCacheRef = useRef(readReelsWindowCache(userId));
-  const [sessionId, setSessionId] = useState(
-    () => initialCacheRef.current?.sessionId ?? generateUuid()
-  );
-  const [resumeIndex, setResumeIndex] = useState(
-    () => initialCacheRef.current?.resumeIndex ?? 0
+  const [fallbackSessionId] = useState(() => generateUuid());
+  const [manualSessionId, setManualSessionId] = useState<string | null>(null);
+
+  const cachedWindow = useMemo(
+    () => (manualSessionId ? null : readReelsWindowCache(userId)),
+    [manualSessionId, userId]
   );
 
-  // If Clerk finishes loading and userId resolves after mount, check cache for that userId
-  useEffect(() => {
-    if (!isLoaded) return;
-    const cached = readReelsWindowCache(userId);
-    if (cached && cached.sessionId !== sessionId) {
-      initialCacheRef.current = cached;
-      setSessionId(cached.sessionId);
-      setResumeIndex(cached.resumeIndex);
-    }
-  }, [isLoaded, userId, sessionId]);
+  const sessionId = manualSessionId ?? cachedWindow?.sessionId ?? fallbackSessionId;
+  const resumeIndex = cachedWindow?.resumeIndex ?? 0;
 
   const startNewSession = useCallback(() => {
     clearReelsWindowCache();
-    initialCacheRef.current = null;
-    setResumeIndex(0);
     const nextId = resetReelsSessionId();
-    setSessionId(nextId);
+    setManualSessionId(nextId);
     void queryClient.invalidateQueries({ queryKey: queryKeys.feed.reels });
   }, [queryClient]);
 
@@ -124,21 +114,20 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
   }, [sessionId]);
 
   const cachedInitialData = useMemo(() => {
-    const cached = readReelsWindowCache(userId);
-    if (!cached || cached.sessionId !== sessionId) return undefined;
+    if (!cachedWindow || cachedWindow.sessionId !== sessionId) return undefined;
     return {
       pages: [
         {
           page: 1,
-          sessionId: cached.sessionId,
-          nextCursor: cached.nextCursor,
-          hasMore: cached.hasMore,
-          items: cached.items,
+          sessionId: cachedWindow.sessionId,
+          nextCursor: cachedWindow.nextCursor,
+          hasMore: cachedWindow.hasMore,
+          items: cachedWindow.items,
         },
       ],
       pageParams: [undefined] as Array<string | undefined>,
     };
-  }, [userId, sessionId]);
+  }, [cachedWindow, sessionId]);
 
   const query = useInfiniteQuery<
     ReelsFeedResponse,
@@ -151,7 +140,7 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
     initialPageParam: undefined,
     maxPages: 6,
     initialData: cachedInitialData,
-    initialDataUpdatedAt: cachedInitialData ? initialCacheRef.current?.savedAt : undefined,
+    initialDataUpdatedAt: cachedInitialData ? cachedWindow?.savedAt : undefined,
     queryFn: async ({ pageParam }) => {
       if (IS_MOCK_MODE) {
         const { getPlansWithDetails } = await import("@/lib/mock-data");
