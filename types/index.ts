@@ -16,6 +16,27 @@ export type PlanMediaType = "PHOTO" | "VIDEO";
 export type VideoProcessingStatus = "PROCESSING" | "READY" | "FAILED";
 export type ReelFormat = "VIDEO" | "PHOTOS" | "NONE";
 
+export interface PlanMusic {
+  trackId: string;
+  title: string;
+  artist: string;
+  artworkUrl?: string | null;
+  startSec?: number;
+  muteVideoAudio?: boolean;
+}
+
+export interface AudiusTrack {
+  id: string;
+  title: string;
+  artist: string;
+  durationSec: number;
+  genre?: string | null;
+  mood?: string | null;
+  artworkUrl?: string | null;
+  license?: string | null;
+  streamUrl: string;
+}
+
 export interface PlanMediaItem {
   type: PlanMediaType;
   position: number;
@@ -100,6 +121,7 @@ export interface Plan {
     show_in_reels?: boolean;
     reel_format?: ReelFormat;
     media?: PlanMediaItem[];
+    music?: PlanMusic | null;
 }
 
 /** ---- Commentaire ----  */
@@ -231,6 +253,12 @@ export interface CreatePlanPayload {
   media?: PlanMediaItem[];
   latitude?: number | null;
   longitude?: number | null;
+  musicTrackId?: string | null;
+  musicTitle?: string | null;
+  musicArtist?: string | null;
+  musicArtworkUrl?: string | null;
+  musicStartSec?: number;
+  muteVideoAudio?: boolean;
 }
 
 export type UpdatePlanPayload = Partial<CreatePlanPayload>;
@@ -261,6 +289,7 @@ export interface ReelItem {
   planId: string;
   reelFormat: ReelFormat;
   media: ReelMediaItem[];
+  music?: PlanMusic | null;
   title: string;
   description?: string;
   ville: string;

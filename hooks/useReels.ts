@@ -55,6 +55,7 @@ function plansToReelItems(plans: Plan[], minPhotos = 2): ReelItem[] {
         planId: p.id,
         reelFormat: videoMedia || p.video_url ? "VIDEO" : "PHOTOS",
         media,
+        music: p.music ?? null,
         title: p.titre,
         description: p.description || undefined,
         ville: p.ville,

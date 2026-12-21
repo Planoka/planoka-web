@@ -31,6 +31,7 @@ import {
   Banknote,
   Eye,
   Clock,
+  Music2,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { notify } from "@/lib/notify";
@@ -58,7 +59,8 @@ import { getOrCreateFeedSessionId } from "@/lib/feed-session";
 import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { sanitizePlanMediaForUpdate } from "@/lib/media-builder";
 import { DESCRIPTION_MIN, TITLE_MIN } from "@/lib/constants";
-import type { Plan, Comment } from "@/types";
+import type { Plan, Comment, PlanMusic } from "@/types";
+import { MusicPickerSheet } from "@/components/plans/MusicPickerSheet";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   Dialog,
@@ -534,6 +536,9 @@ function PlanDetailContent() {
   const [editCategoryId, setEditCategoryId] = useState<string | null>(null);
   const [editDesc, setEditDesc] = useState<string | null>(null);
   const [editShowInReels, setEditShowInReels] = useState<boolean | null>(null);
+  const [editMusic, setEditMusic] = useState<PlanMusic | null | undefined>(undefined);
+  const [editMuteVideoAudio, setEditMuteVideoAudio] = useState<boolean | null>(null);
+  const [showEditMusicPicker, setShowEditMusicPicker] = useState(false);
   const [editMediaOverride, setEditMediaOverride] = useState<Plan["media"] | null>(null);
   const [commentText, setCommentText] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
@@ -1263,6 +1268,7 @@ function PlanDetailContent() {
                 const rawMedia = editMediaOverride ?? plan.media ?? [];
                 const effectiveMedia =
                   rawMedia.length > 0 ? sanitizePlanMediaForUpdate(rawMedia) : undefined;
+                const activeMusic = editMusic === undefined ? plan.music : editMusic;
                 await updatePlan.mutateAsync({
                   titre: nextTitre,
                   ville: nextVille,
@@ -1270,6 +1276,28 @@ function PlanDetailContent() {
                   ...(nextCat ? { categoryIds: [nextCat] } : {}),
                   showInReels: editShowInReels ?? plan.show_in_reels ?? true,
                   ...(effectiveMedia ? { media: effectiveMedia } : {}),
+                  ...(editMusic !== undefined
+                    ? editMusic
+                      ? {
+                          musicTrackId: editMusic.trackId,
+                          musicTitle: editMusic.title,
+                          musicArtist: editMusic.artist,
+                          musicArtworkUrl: editMusic.artworkUrl ?? null,
+                          musicStartSec: editMusic.startSec ?? 0,
+                          muteVideoAudio:
+                            editMuteVideoAudio ?? editMusic.muteVideoAudio ?? Boolean(plan.video_url),
+                        }
+                      : {
+                          musicTrackId: null,
+                          musicTitle: null,
+                          musicArtist: null,
+                          musicArtworkUrl: null,
+                          musicStartSec: 0,
+                          muteVideoAudio: false,
+                        }
+                    : editMuteVideoAudio !== null && activeMusic
+                      ? { muteVideoAudio: editMuteVideoAudio }
+                      : {}),
                 });
                 setEditTitre(null);
                 setEditVille(null);
@@ -1277,6 +1305,8 @@ function PlanDetailContent() {
                 setEditDesc(null);
                 setEditMediaOverride(null);
                 setEditShowInReels(null);
+                setEditMusic(undefined);
+                setEditMuteVideoAudio(null);
                 setShowEditDialog(false);
                 setDismissedQueryEdit(true);
               } catch {
@@ -1384,6 +1414,92 @@ function PlanDetailContent() {
                 </div>
               </div>
             ) : null}
+            {(Boolean(plan.video_url) ||
+              (plan.media?.filter((m) => m.type === "PHOTO").length ??
+                plan.images?.length ??
+                0) >= 2) && (
+              <div className="space-y-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Music2 className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[var(--color-text-primary)]">
+                        {(editMusic === undefined ? plan.music : editMusic)?.title ||
+                          (locale === "en" ? "No music selected" : "Aucune musique")}
+                      </p>
+                      {(editMusic === undefined ? plan.music : editMusic) && (
+                        <p className="truncate text-[11px] text-[var(--color-text-tertiary)]">
+                          {(editMusic === undefined ? plan.music : editMusic)?.artist} ·{" "}
+                          {(editMusic === undefined ? plan.music : editMusic)?.startSec ?? 0}s
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowEditMusicPicker(true)}
+                    className="shrink-0 rounded-full bg-[var(--color-bg-card)] px-3 py-1 text-[11px] font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
+                  >
+                    {(editMusic === undefined ? plan.music : editMusic)
+                      ? locale === "en"
+                        ? "Change"
+                        : "Changer"
+                      : locale === "en"
+                        ? "Add music"
+                        : "Ajouter"}
+                  </button>
+                </div>
+
+                {Boolean(plan.video_url) && (editMusic === undefined ? plan.music : editMusic) && (
+                  <div className="flex items-center justify-between border-t border-[var(--color-border)]/60 pt-2">
+                    <span className="text-[11px] font-medium text-[var(--color-text-secondary)]">
+                      {locale === "en"
+                        ? "Mute original video audio"
+                        : "Couper le son original de la vidéo"}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={
+                        editMuteVideoAudio ??
+                        (editMusic === undefined ? plan.music : editMusic)?.muteVideoAudio ??
+                        true
+                      }
+                      onClick={() =>
+                        setEditMuteVideoAudio(
+                          (prev) =>
+                            !(
+                              prev ??
+                              (editMusic === undefined ? plan.music : editMusic)?.muteVideoAudio ??
+                              true
+                            )
+                        )
+                      }
+                      className={cn(
+                        "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                        (editMuteVideoAudio ??
+                          (editMusic === undefined ? plan.music : editMusic)?.muteVideoAudio ??
+                          true)
+                          ? "bg-[var(--color-primary)]"
+                          : "bg-[var(--color-border-strong)]"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform",
+                          (editMuteVideoAudio ??
+                            (editMusic === undefined ? plan.music : editMusic)?.muteVideoAudio ??
+                            true)
+                            ? "translate-x-4.5"
+                            : "translate-x-1"
+                        )}
+                      />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-between rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2.5">
               <span className="text-xs font-semibold text-[var(--color-text-primary)]">
                 Afficher dans les Reels
@@ -1430,6 +1546,21 @@ function PlanDetailContent() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* EDIT MUSIC PICKER */}
+      <MusicPickerSheet
+        open={showEditMusicPicker}
+        onOpenChange={setShowEditMusicPicker}
+        value={(editMusic === undefined ? plan.music : editMusic) ?? null}
+        onSelect={(music) => {
+          setEditMusic(music);
+          if (music && plan.video_url) {
+            setEditMuteVideoAudio(music.muteVideoAudio ?? true);
+          } else if (!music) {
+            setEditMuteVideoAudio(false);
+          }
+        }}
+      />
 
       {/* DELETE CONFIRMATION DIALOG */}
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

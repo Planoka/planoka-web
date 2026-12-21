@@ -36,6 +36,12 @@ export interface CreatePlanInput {
   videoMeta?: { width?: number; height?: number; durationMs?: number } | null;
   latitude?: number | null;
   longitude?: number | null;
+  musicTrackId?: string | null;
+  musicTitle?: string | null;
+  musicArtist?: string | null;
+  musicArtworkUrl?: string | null;
+  musicStartSec?: number;
+  muteVideoAudio?: boolean;
   onProgress?: (percent: number, stage: "uploading" | "creating") => void;
 }
 
@@ -248,6 +254,14 @@ export function useCreatePlan(options?: UseCreatePlanOptions) {
         ...(media.length > 0 ? { media } : {}),
         ...(input.latitude != null ? { latitude: input.latitude } : {}),
         ...(input.longitude != null ? { longitude: input.longitude } : {}),
+        ...(input.musicTrackId ? { musicTrackId: input.musicTrackId } : {}),
+        ...(input.musicTitle ? { musicTitle: input.musicTitle } : {}),
+        ...(input.musicArtist ? { musicArtist: input.musicArtist } : {}),
+        ...(input.musicArtworkUrl ? { musicArtworkUrl: input.musicArtworkUrl } : {}),
+        ...(typeof input.musicStartSec === "number" ? { musicStartSec: input.musicStartSec } : {}),
+        ...(typeof input.muteVideoAudio === "boolean"
+          ? { muteVideoAudio: input.muteVideoAudio }
+          : {}),
       };
 
       try {

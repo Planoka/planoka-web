@@ -400,6 +400,15 @@ export const uploadApi = {
     apiClient.post("/api/upload/delete", { publicIds }),
 };
 
+export const musicApi = {
+  getTrending: (params?: { limit?: number; genre?: string }) =>
+    apiClient.get("/api/music/trending", { params }),
+  search: (q: string, params?: { limit?: number }) =>
+    apiClient.get("/api/music/search", { params: { q, ...params } }),
+  getStreamUrl: (trackId: string) =>
+    `/api/music/stream/${encodeURIComponent(trackId)}`,
+};
+
 export const searchApi = {
   search: (q: string, params?: { cursor?: string; limit?: number }) =>
     apiClient.get("/api/search", { params: { q, ...params } }),

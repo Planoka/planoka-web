@@ -8,6 +8,7 @@ import type {
   MediaType,
   Plan,
   PlanMediaItem,
+  PlanMusic,
   PlanStatus,
   PublicUserProfile,
   ReelFormat,
@@ -142,6 +143,34 @@ export function mapPlanMedia(rawMedia: unknown): PlanMediaItem[] | undefined {
   return items.sort((a, b) => a.position - b.position);
 }
 
+function normalizePlanMusic(raw: RawRecord): PlanMusic | null {
+  const nested =
+    raw.music && typeof raw.music === "object" ? (raw.music as RawRecord) : null;
+  const trackId = String(
+    nested?.trackId ?? raw.musicTrackId ?? raw.music_track_id ?? ""
+  ).trim();
+  if (!trackId) return null;
+  return {
+    trackId,
+    title: String(nested?.title ?? raw.musicTitle ?? raw.music_title ?? ""),
+    artist: String(nested?.artist ?? raw.musicArtist ?? raw.music_artist ?? ""),
+    artworkUrl:
+      (nested?.artworkUrl as string | null | undefined) ??
+      (raw.musicArtworkUrl as string | null | undefined) ??
+      (raw.music_artwork_url as string | null | undefined) ??
+      null,
+    startSec: Number(
+      nested?.startSec ?? raw.musicStartSec ?? raw.music_start_sec ?? 0
+    ),
+    muteVideoAudio: Boolean(
+      nested?.muteVideoAudio ??
+        raw.muteVideoAudio ??
+        raw.mute_video_audio ??
+        false
+    ),
+  };
+}
+
 /** Normalise un plan renvoyé par planoka-api (camelCase Prisma + format média v2) vers Plan */
 export function normalizePlan(raw: unknown): Plan {
   const p = (raw ?? {}) as RawRecord;
@@ -268,6 +297,7 @@ export function normalizePlan(raw: unknown): Plan {
           : undefined,
     reel_format: normalizeReelFormat(p.reelFormat ?? p.reel_format),
     media: normalizedMedia,
+    music: normalizePlanMusic(p),
   };
 }
 
@@ -312,6 +342,7 @@ export function normalizeReelItem(raw: unknown): ReelItem {
     planId: String(r.planId ?? r.id ?? ""),
     reelFormat: rawFormat,
     media,
+    music: normalizePlanMusic(r),
     title: String(r.title ?? r.titre ?? ""),
     description: typeof r.description === "string" && r.description.trim() ? r.description.trim() : undefined,
     ville: String(r.ville ?? ""),

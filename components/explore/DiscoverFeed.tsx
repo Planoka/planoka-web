@@ -24,6 +24,7 @@ import {
   AlertCircle,
   RefreshCw,
   Zap,
+  Music2,
 } from "lucide-react";
 import { notify, resolveToastMessage } from "@/lib/notify";
 import {
@@ -32,7 +33,7 @@ import {
   getCloudinaryVideoPoster,
   getPlayableVideoSource,
 } from "@/lib/utils";
-import { getApiErrorMessage, IS_MOCK_MODE, plansApi } from "@/lib/api";
+import { getApiErrorMessage, IS_MOCK_MODE, musicApi, plansApi } from "@/lib/api";
 import { DEFAULT_PHOTO_SLIDE_DURATION_MS } from "@/lib/constants";
 import { getOrCreateReelsSessionId } from "@/lib/feed-session";
 import { reelsTracker } from "@/lib/reels-tracker";
@@ -121,6 +122,7 @@ export function DiscoverFeed({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const activeVideoRef = useRef<HTMLVideoElement>(null);
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastTapRef = useRef<{ time: number; planId: string }>({ time: 0, planId: "" });
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -257,6 +259,51 @@ export function DiscoverFeed({
 
     return () => clearTimeout(timer);
   }, [currentReel, pageVisible, paused, prefersReducedMotion, slideByPlan]);
+
+  useEffect(() => {
+    const audio = musicAudioRef.current;
+    if (!audio) return;
+
+    const track = currentReel?.music?.trackId ? currentReel.music : null;
+    if (!track || IS_MOCK_MODE) {
+      audio.pause();
+      return;
+    }
+
+    const nextSrc = musicApi.getStreamUrl(track.trackId);
+    if (audio.dataset.trackId !== track.trackId) {
+      audio.pause();
+      audio.dataset.trackId = track.trackId;
+      audio.src = nextSrc;
+      const startSec = Math.max(0, track.startSec ?? 0);
+      const applyStart = () => {
+        if (startSec > 0 && Number.isFinite(audio.duration) && startSec < audio.duration) {
+          audio.currentTime = startSec;
+        }
+      };
+      audio.addEventListener("loadedmetadata", applyStart, { once: true });
+    }
+
+    audio.muted = muted;
+    audio.volume =
+      currentReel?.reelFormat === "VIDEO" && !track.muteVideoAudio ? 0.25 : 0.9;
+
+    if (!pageVisible || paused || muted) {
+      audio.pause();
+    } else {
+      void audio.play().catch(() => undefined);
+    }
+  }, [currentReel, muted, pageVisible, paused]);
+
+  useEffect(() => {
+    const audioEl = musicAudioRef.current;
+    return () => {
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.src = "";
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const video = activeVideoRef.current;
@@ -628,10 +675,22 @@ export function DiscoverFeed({
       </button>
 
       <div className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 z-50 flex items-center gap-2">
-        {currentReel?.reelFormat === "VIDEO" && (
+        {(currentReel?.reelFormat === "VIDEO" || Boolean(currentReel?.music?.trackId)) && (
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={() => {
+              const nextMuted = !muted;
+              setMuted(nextMuted);
+              const audio = musicAudioRef.current;
+              if (audio && currentReel?.music?.trackId && !IS_MOCK_MODE) {
+                audio.muted = nextMuted;
+                if (!nextMuted && !paused) {
+                  void audio.play().catch(() => undefined);
+                } else {
+                  audio.pause();
+                }
+              }
+            }}
             aria-pressed={muted}
             aria-label={muted ? "Activer le son" : "Couper le son"}
             className="interactive flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70 md:h-10 md:w-10"
@@ -819,6 +878,15 @@ export function DiscoverFeed({
                   </span>
                 </div>
 
+                {item.music?.trackId && (
+                  <div className="mb-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-md">
+                    <Music2 size={12} className="shrink-0 text-[var(--color-primary)]" />
+                    <span className="truncate">
+                      {item.music.title} · {item.music.artist}
+                    </span>
+                  </div>
+                )}
+
                 {item.description && (() => {
                   const isExpanded = Boolean(expandedDescByPlan[item.planId]);
                   const isLong = item.description.length > 110;
@@ -910,7 +978,7 @@ export function DiscoverFeed({
                         src={videoSrc}
                         poster={videoPoster}
                         autoPlay
-                        muted={muted}
+                        muted={muted || Boolean(item.music?.trackId && item.music.muteVideoAudio)}
                         playsInline
                         controlsList="nodownload"
                         disablePictureInPicture
@@ -1253,6 +1321,15 @@ export function DiscoverFeed({
                     </span>
                   </div>
 
+                  {item.music?.trackId && (
+                    <div className="mb-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white/95 backdrop-blur-md">
+                      <Music2 size={12} className="shrink-0 text-[var(--color-primary)]" />
+                      <span className="truncate">
+                        {item.music.title} · {item.music.artist}
+                      </span>
+                    </div>
+                  )}
+
                   <Link
                     href={`/${locale}/plans/${item.planId}`}
                     onClick={() => {
@@ -1350,6 +1427,7 @@ export function DiscoverFeed({
         })}
       </div>
 
+      <audio ref={musicAudioRef} loop playsInline preload="auto" className="hidden" />
       <DiscoverCommentsSheet plan={commentsPlan} onClose={() => setCommentsPlan(null)} />
     </div>
   );

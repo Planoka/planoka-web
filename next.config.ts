@@ -133,7 +133,7 @@ const nextConfig: NextConfig = {
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.planoka.app https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com https://storage.googleapis.com",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
-              "media-src 'self' blob: https://res.cloudinary.com",
+              "media-src 'self' blob: https:",
               "font-src 'self' data: https:",
               `connect-src 'self' ${apiServerUrl} https://api.cloudinary.com https://res.cloudinary.com https://clerk.planoka.app https://*.clerk.accounts.dev https://*.clerk.com https://*.tile.openstreetmap.org${process.env.NODE_ENV === "development" ? " http://localhost:* ws://localhost:*" : ""}`,
               "worker-src 'self' blob:",

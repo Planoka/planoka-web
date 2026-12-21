@@ -22,6 +22,8 @@ import {
   Check,
   AlertCircle,
   Banknote,
+  Music2,
+  VolumeX,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { notify } from "@/lib/notify";
@@ -43,6 +45,8 @@ import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon, getCategoryLabel } from "@/lib/category-meta";
 import { useCreatePlan } from "@/hooks/useCreatePlan";
 import { useUploadManager } from "@/store/useUploadManager";
+import { MusicPickerSheet } from "@/components/plans/MusicPickerSheet";
+import type { PlanMusic } from "@/types";
 
 const LocationPickerMap = dynamic(
   () => import("./LocationPickerMap").then((mod) => mod.LocationPickerMap),
@@ -118,6 +122,9 @@ export function AddPlanForm() {
   const [videoPreview, setVideoPreview] = useState<MediaPreview | null>(null);
   const [mediaTab, setMediaTab] = useState<"image" | "video">("image");
   const [showInReels, setShowInReels] = useState(true);
+  const [selectedMusic, setSelectedMusic] = useState<PlanMusic | null>(null);
+  const [muteVideoAudio, setMuteVideoAudio] = useState(true);
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
   const [isProbingVideo, setIsProbingVideo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -486,6 +493,16 @@ export function AddPlanForm() {
         : null,
       latitude: data.latitude ?? null,
       longitude: data.longitude ?? null,
+      ...(selectedMusic
+        ? {
+            musicTrackId: selectedMusic.trackId,
+            musicTitle: selectedMusic.title,
+            musicArtist: selectedMusic.artist,
+            musicArtworkUrl: selectedMusic.artworkUrl ?? null,
+            musicStartSec: selectedMusic.startSec ?? 0,
+            muteVideoAudio: videoPreview ? muteVideoAudio : false,
+          }
+        : {}),
     };
 
     executePlanSubmissionWithToast(payload, (p) => createPlan.mutateAsync(p));
@@ -1007,6 +1024,80 @@ export function AddPlanForm() {
                   )}
                 </div>
               </div>
+
+              {/* ── Musique Reels (proposée dès >= 2 photos ou 1 vidéo) ── */}
+              {(Boolean(videoPreview) || imagePreviews.length >= 2) && (
+                <div className="space-y-3 rounded-2xl bg-[var(--color-bg-surface)] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-bg-card)] text-[var(--color-primary)]">
+                        <Music2 className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
+                          {selectedMusic
+                            ? selectedMusic.title
+                            : locale === "en"
+                              ? "Background music (Reels)"
+                              : "Ambiance musicale (Reels)"}
+                        </p>
+                        <p className="truncate text-xs text-[var(--color-text-tertiary)]">
+                          {selectedMusic
+                            ? `${selectedMusic.artist} · ${selectedMusic.startSec ?? 0}s`
+                            : locale === "en"
+                              ? "Add free music from Audius"
+                              : "Ajouter un son gratuit via Audius"}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowMusicPicker(true)}
+                      className="shrink-0 rounded-full bg-[var(--color-bg-card)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)] hover:text-white"
+                    >
+                      {selectedMusic
+                        ? locale === "en"
+                          ? "Change"
+                          : "Changer"
+                        : locale === "en"
+                          ? "Add music"
+                          : "Ajouter"}
+                    </button>
+                  </div>
+
+                  {Boolean(videoPreview) && selectedMusic && (
+                    <div className="flex items-center justify-between gap-3 border-t border-[var(--color-border)]/60 pt-3">
+                      <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-secondary)]">
+                        <VolumeX className="h-3.5 w-3.5 text-[var(--color-text-tertiary)]" />
+                        <span>
+                          {locale === "en"
+                            ? "Mute original video audio"
+                            : "Couper le son d'origine de la vidéo"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={muteVideoAudio}
+                        onClick={() => setMuteVideoAudio((v) => !v)}
+                        className={cn(
+                          "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                          muteVideoAudio
+                            ? "bg-[var(--color-primary)]"
+                            : "bg-[var(--color-border-strong)]"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "block h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
+                            muteVideoAudio ? "translate-x-6" : "translate-x-1"
+                          )}
+                        />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </motion.div>
           )}
 
@@ -1126,6 +1217,18 @@ export function AddPlanForm() {
           )}
         </AnimatePresence>
       </form>
+
+      <MusicPickerSheet
+        open={showMusicPicker}
+        onOpenChange={setShowMusicPicker}
+        value={selectedMusic}
+        onSelect={(music) => {
+          setSelectedMusic(music);
+          if (music && videoPreview) {
+            setMuteVideoAudio(music.muteVideoAudio ?? true);
+          }
+        }}
+      />
     </div>
   );
 }
