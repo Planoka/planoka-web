@@ -83,7 +83,7 @@ export function useNotifications(limit = 30) {
   const query = useQuery<NotificationsPayload>({
     queryKey: [...NOTIFICATIONS_QUERY_KEY, userId ?? "guest", limit],
     queryFn: async () => {
-      const res = await notificationsApi.list({ page: 1, limit });
+      const res = await notificationsApi.list({ limit });
       const data = unwrapApiData<{
         items?: ApiNotificationItem[];
         unreadCount?: number;

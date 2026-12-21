@@ -397,7 +397,8 @@ export function extractCommentsArray(responseBody: unknown): Comment[] {
     rawList = inner;
   } else if (inner && typeof inner === "object") {
     const obj = inner as RawRecord;
-    if (Array.isArray(obj.data)) rawList = obj.data;
+    if (Array.isArray(obj.items)) rawList = obj.items;
+    else if (Array.isArray(obj.data)) rawList = obj.data;
     else if (Array.isArray(obj.comments)) rawList = obj.comments;
   }
 
@@ -459,7 +460,8 @@ export function extractFavoritePlans(responseBody: unknown): Plan[] {
     list = inner;
   } else if (inner && typeof inner === "object") {
     const obj = inner as RawRecord;
-    if (Array.isArray(obj.data)) list = obj.data;
+    if (Array.isArray(obj.items)) list = obj.items;
+    else if (Array.isArray(obj.data)) list = obj.data;
     else if (Array.isArray(obj.favorites)) list = obj.favorites;
   }
 
