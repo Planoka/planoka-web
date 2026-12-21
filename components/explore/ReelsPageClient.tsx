@@ -4,11 +4,12 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { DiscoverFeed } from "@/components/explore/DiscoverFeed";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
 import { useReelsFeed } from "@/hooks/useReels";
 import { getApiErrorMessage } from "@/lib/api";
+import ReelsLoading from "@/app/[locale]/reels/loading";
 
 export default function ReelsPageClient() {
   const router = useRouter();
@@ -16,6 +17,8 @@ export default function ReelsPageClient() {
   const t = useTranslations("explore");
   const {
     items,
+    resumeIndex,
+    saveWindowAt,
     isLoading,
     authRequired,
     isError,
@@ -54,9 +57,7 @@ export default function ReelsPageClient() {
       </div>
 
       {isLoading && filteredReels.length === 0 ? (
-        <div className="flex h-full w-full items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-[var(--color-primary)]" />
-        </div>
+        <ReelsLoading />
       ) : authRequired ? (
         <div className="flex h-full w-full flex-col items-center justify-center gap-4 px-6 text-center text-white">
           <p className="max-w-sm text-sm text-white/80">
@@ -93,6 +94,8 @@ export default function ReelsPageClient() {
         <DiscoverFeed
           key={selectedCategory}
           reels={filteredReels}
+          initialIndex={selectedCategory === "all" ? resumeIndex : 0}
+          onActiveIndexChange={selectedCategory === "all" ? saveWindowAt : undefined}
           hasMore={hasNextPage}
           isLoadingMore={isFetchingNextPage}
           onLoadMore={() => {

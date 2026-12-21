@@ -44,6 +44,8 @@ import { dur, ease, spring, stagger, useMotionLevel } from "@/lib/motion";
 
 interface DiscoverFeedProps {
   reels: ReelItem[];
+  initialIndex?: number;
+  onActiveIndexChange?: (index: number) => void;
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
@@ -77,6 +79,8 @@ function reelToCommentPlan(item: ReelItem): Plan {
 
 export function DiscoverFeed({
   reels,
+  initialIndex = 0,
+  onActiveIndexChange,
   hasMore = false,
   isLoadingMore = false,
   onLoadMore,
@@ -88,10 +92,13 @@ export function DiscoverFeed({
   const { isSignedIn } = useAuth();
   const { data: categories = [] } = useCategories();
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const safeInitialIndex = Math.min(Math.max(0, initialIndex), Math.max(0, reels.length - 1));
+  const [currentIndex, setCurrentIndex] = useState(safeInitialIndex);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [videoLoading, setVideoLoading] = useState(reels[0]?.reelFormat === "VIDEO");
+  const [videoLoading, setVideoLoading] = useState(
+    reels[safeInitialIndex]?.reelFormat === "VIDEO"
+  );
   const [videoErrorPlanId, setVideoErrorPlanId] = useState<string | null>(null);
   const [slideByPlan, setSlideByPlan] = useState<Record<string, number>>({});
   const [localStateByPlan, setLocalStateByPlan] = useState<
@@ -125,6 +132,23 @@ export function DiscoverFeed({
   const viewedRef = useRef<Set<string>>(new Set());
   const completedRef = useRef<Set<string>>(new Set());
   const activeStartMsRef = useRef<number>(0);
+  const appliedInitialScrollRef = useRef(false);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (appliedInitialScrollRef.current || !container || safeInitialIndex <= 0) return;
+    if (container.clientHeight > 0 && reels.length > safeInitialIndex) {
+      appliedInitialScrollRef.current = true;
+      container.scrollTop = safeInitialIndex * container.clientHeight;
+      setCurrentIndex(safeInitialIndex);
+    }
+  }, [safeInitialIndex, reels.length]);
+
+  useEffect(() => {
+    if (reels.length > 0) {
+      onActiveIndexChange?.(currentIndex);
+    }
+  }, [currentIndex, reels.length, onActiveIndexChange]);
 
   useEffect(() => {
     const updateVisibility = () => setPageVisible(document.visibilityState === "visible");

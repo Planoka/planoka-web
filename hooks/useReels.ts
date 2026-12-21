@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { feedApi, IS_MOCK_MODE, isInvalidCursorError, plansApi } from "@/lib/api";
 import { extractPaginatedPlans, normalizeReelsFeedResponse } from "@/lib/api-adapters";
 import { REELS_PAGE_SIZE } from "@/lib/constants";
@@ -12,6 +12,11 @@ import {
   resetReelsSessionId,
   setReelsSessionId,
 } from "@/lib/feed-session";
+import {
+  clearReelsWindowCache,
+  readReelsWindowCache,
+  writeReelsWindowCache,
+} from "@/lib/reels-window-cache";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Plan, ReelItem, ReelsFeedResponse } from "@/types";
 
@@ -85,15 +90,55 @@ export function deduplicateReelsByPlanId(pages: ReelItem[][]): ReelItem[] {
 
 export function useReelsFeed(limit = REELS_PAGE_SIZE) {
   const { isLoaded, isSignedIn, userId } = useAuth();
-  const [sessionId, setSessionId] = useState(() => generateUuid());
+  const queryClient = useQueryClient();
+  const initialCacheRef = useRef(readReelsWindowCache(userId));
+  const [sessionId, setSessionId] = useState(
+    () => initialCacheRef.current?.sessionId ?? generateUuid()
+  );
+  const [resumeIndex, setResumeIndex] = useState(
+    () => initialCacheRef.current?.resumeIndex ?? 0
+  );
+
+  // If Clerk finishes loading and userId resolves after mount, check cache for that userId
+  useEffect(() => {
+    if (!isLoaded) return;
+    const cached = readReelsWindowCache(userId);
+    if (cached && cached.sessionId !== sessionId) {
+      initialCacheRef.current = cached;
+      setSessionId(cached.sessionId);
+      setResumeIndex(cached.resumeIndex);
+    }
+  }, [isLoaded, userId, sessionId]);
 
   const startNewSession = useCallback(() => {
-    setSessionId(resetReelsSessionId());
-  }, []);
+    clearReelsWindowCache();
+    initialCacheRef.current = null;
+    setResumeIndex(0);
+    const nextId = resetReelsSessionId();
+    setSessionId(nextId);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.feed.reels });
+  }, [queryClient]);
 
   useEffect(() => {
     setReelsSessionId(sessionId);
   }, [sessionId]);
+
+  const cachedInitialData = useMemo(() => {
+    const cached = readReelsWindowCache(userId);
+    if (!cached || cached.sessionId !== sessionId) return undefined;
+    return {
+      pages: [
+        {
+          page: 1,
+          sessionId: cached.sessionId,
+          nextCursor: cached.nextCursor,
+          hasMore: cached.hasMore,
+          items: cached.items,
+        },
+      ],
+      pageParams: [undefined] as Array<string | undefined>,
+    };
+  }, [userId, sessionId]);
 
   const query = useInfiniteQuery<
     ReelsFeedResponse,
@@ -105,6 +150,8 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
     queryKey: [...queryKeys.feed.reels, userId ?? "signed-out", sessionId],
     initialPageParam: undefined,
     maxPages: 6,
+    initialData: cachedInitialData,
+    initialDataUpdatedAt: cachedInitialData ? initialCacheRef.current?.savedAt : undefined,
     queryFn: async ({ pageParam }) => {
       if (IS_MOCK_MODE) {
         const { getPlansWithDetails } = await import("@/lib/mock-data");
@@ -191,7 +238,8 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
     getNextPageParam: (lastPage) =>
       lastPage?.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
     enabled: Boolean(sessionId) && (IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn))),
-    staleTime: 1000 * 60,
+    staleTime: 1000 * 60 * 5,
+    refetchOnMount: false,
     refetchInterval: false,
   });
 
@@ -201,8 +249,27 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
   );
   const authRequired = !IS_MOCK_MODE && isLoaded && !isSignedIn;
 
+  const saveWindowAt = useCallback(
+    (activeIndex: number) => {
+      if (items.length === 0) return;
+      const pages = query.data?.pages ?? [];
+      const lastPage = pages[pages.length - 1];
+      writeReelsWindowCache({
+        userId,
+        sessionId,
+        allItems: items,
+        currentIndex: activeIndex,
+        nextCursor: lastPage?.nextCursor ?? null,
+        hasMore: Boolean(lastPage?.hasMore),
+      });
+    },
+    [items, query.data?.pages, sessionId, userId]
+  );
+
   return {
     items,
+    resumeIndex,
+    saveWindowAt,
     isLoading: (!IS_MOCK_MODE && !isLoaded) || (!authRequired && query.isLoading),
     authRequired,
     isError: query.isError,

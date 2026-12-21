@@ -12,6 +12,7 @@ const SENSITIVE_LOCAL_KEYS = [
 const SENSITIVE_SESSION_KEYS = [
   "planoka_feed_session_id",
   "planoka_reels_session_id",
+  "planoka_reels_window_v1",
 ];
 
 export async function clearAllClientCaches(queryClient?: QueryClient): Promise<void> {
