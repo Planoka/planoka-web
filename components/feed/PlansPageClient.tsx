@@ -12,8 +12,10 @@ import { CategoryStoriesBar } from "@/components/feed/CategoryStoriesBar";
 import { InstagramPlanPost } from "@/components/plans/InstagramPlanPost";
 import { DiscoverCommentsSheet } from "@/components/explore/DiscoverCommentsSheet";
 import { useRecommendedFeed } from "@/hooks/useFeed";
+import { FeedPostSkeleton } from "@/components/feed/FeedSkeletons";
 import { EmptyStateCard } from "@/components/common/EmptyStateCard";
-import { getApiErrorMessage } from "@/lib/api";
+import { feedApi, getApiErrorMessage, IS_MOCK_MODE } from "@/lib/api";
+import { extractPaginatedPlans } from "@/lib/api-adapters";
 import { cn, getCloudinaryImageUrl, getCloudinaryVideoPoster } from "@/lib/utils";
 import { FEED_PAGE_SIZE } from "@/lib/constants";
 import { FEED_REFRESH_EVENT } from "@/lib/home-navigation";
@@ -22,25 +24,6 @@ import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { useStore } from "@/store/useStore";
 import type { Plan } from "@/types";
 import { dur, ease, spring, stagger, useMotionLevel } from "@/lib/motion";
-
-function FeedPostSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-bg-card)]">
-      <div className="flex items-center gap-3 px-4 py-3.5">
-        <div className="h-10 w-10 animate-pulse rounded-full bg-[var(--color-bg-surface)]" />
-        <div className="flex-1 space-y-1.5">
-          <div className="h-3.5 w-32 animate-pulse rounded bg-[var(--color-bg-surface)]" />
-          <div className="h-2.5 w-24 animate-pulse rounded bg-[var(--color-bg-surface)]" />
-        </div>
-      </div>
-      <div className="aspect-[4/5] max-h-[540px] w-full animate-pulse bg-[var(--color-bg-surface)]" />
-      <div className="space-y-2.5 p-4">
-        <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--color-bg-surface)]" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--color-bg-surface)]" />
-      </div>
-    </div>
-  );
-}
 
 function PlansPageContent() {
   const t = useTranslations("feed");
@@ -57,7 +40,9 @@ function PlansPageContent() {
   const [pullDistance, setPullDistance] = useState(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [refreshAnnouncement, setRefreshAnnouncement] = useState("");
-  const [showNewPlansPill, setShowNewPlansPill] = useState(false);
+  const [isScrolledDown, setIsScrolledDown] = useState(false);
+  const [hasNewPlans, setHasNewPlans] = useState(false);
+  const [scrollMargin, setScrollMargin] = useState(0);
   const sortTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const feedListRef = useRef<HTMLDivElement>(null);
@@ -128,8 +113,19 @@ function PlansPageContent() {
     count: visiblePlans.length,
     estimateSize: () => 680,
     overscan: 3,
-    scrollMargin: feedListRef.current?.offsetTop ?? 0,
+    scrollMargin,
   });
+
+  useEffect(() => {
+    const updateMargin = () => {
+      if (feedListRef.current) {
+        setScrollMargin(feedListRef.current.offsetTop);
+      }
+    };
+    updateMargin();
+    window.addEventListener("resize", updateMargin, { passive: true });
+    return () => window.removeEventListener("resize", updateMargin);
+  }, [visiblePlans.length, selectedCategory, sortBy]);
 
   useEffect(() => {
     const scrollKey = "planoka:feed:scrollY";
@@ -142,12 +138,49 @@ function PlansPageContent() {
       window.sessionStorage.removeItem(scrollKey);
     }
     const handleScroll = () => {
-      setShowNewPlansPill(window.scrollY > 600);
+      const scrolled = window.scrollY > 600;
+      setIsScrolledDown(scrolled);
+      if (!scrolled) setHasNewPlans(false);
       window.sessionStorage.setItem(scrollKey, String(Math.round(window.scrollY)));
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (IS_MOCK_MODE || !isScrolledDown || plans.length === 0) return;
+
+    let cancelled = false;
+    const checkForFreshPlans = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const res = await feedApi.getTop({ limit: 1 });
+        const latest = extractPaginatedPlans(res.data).items[0];
+        if (!latest || cancelled) return;
+        const alreadyLoaded = plans.some((p) => p.id === latest.id);
+        const latestTime = new Date(latest.created_at).getTime();
+        const newestLoadedTime = Math.max(
+          ...plans.slice(0, 6).map((p) => new Date(p.created_at).getTime())
+        );
+        if (!alreadyLoaded && Number.isFinite(latestTime) && latestTime > newestLoadedTime) {
+          setHasNewPlans(true);
+        }
+      } catch {
+        // Silent background check
+      }
+    };
+
+    const timer = window.setInterval(() => void checkForFreshPlans(), 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void checkForFreshPlans();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isScrolledDown, plans]);
 
   useEffect(() => {
     if (visiblePlans.length > prevCountRef.current && prevCountRef.current > 0) {
@@ -382,11 +415,12 @@ function PlansPageContent() {
                 </div>
               )}
 
-              {showNewPlansPill && (
+              {hasNewPlans && isScrolledDown && (
                 <div className="sticky top-[calc(var(--layout-topbar-height)+0.75rem)] z-30 mb-3 flex justify-center">
                   <button
                     type="button"
                     onClick={() => {
+                      setHasNewPlans(false);
                       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
                       window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
                       void refreshWithFeedback();

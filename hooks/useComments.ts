@@ -1,12 +1,28 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
-import { plansApi, unwrapApiData } from "@/lib/api";
+import { getApiErrorMessage, plansApi, unwrapApiData } from "@/lib/api";
 import { extractCommentsArray, normalizeComment } from "@/lib/api-adapters";
 import { queryKeys } from "@/lib/queryKeys";
 import { useStore } from "@/store/useStore";
 import type { Comment, Plan, PublicUserProfile } from "@/types";
+
+function mapInfinitePages(
+  old: InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }> | undefined,
+  planId: string,
+  apply: (p: Plan) => Plan
+) {
+  if (!old || !Array.isArray(old.pages)) return old;
+  return {
+    ...old,
+    pages: old.pages.map((page) =>
+      Array.isArray(page)
+        ? page.map((p) => (p.id === planId ? apply(p) : p))
+        : { ...page, items: page.items.map((p) => (p.id === planId ? apply(p) : p)) }
+    ),
+  };
+}
 
 function bumpPlanCommentCount(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -25,12 +41,21 @@ function bumpPlanCommentCount(
   queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.lists }, (old) =>
     Array.isArray(old) ? old.map((p) => (p.id === planId ? apply(p) : p)) : old
   );
+  queryClient.setQueriesData<Plan[]>({ queryKey: queryKeys.plans.mapSearches }, (old) =>
+    Array.isArray(old) ? old.map((p) => (p.id === planId ? apply(p) : p)) : old
+  );
   queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) =>
     Array.isArray(old) ? old.map((p) => (p.id === planId ? apply(p) : p)) : old
   );
+  queryClient.setQueryData<
+    InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+  >(queryKeys.feed.topInfinite, (old) => mapInfinitePages(old, planId, apply));
   queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
     Array.isArray(old) ? old.map((p) => (p.id === planId ? apply(p) : p)) : old
   );
+  queryClient.setQueryData<
+    InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+  >(queryKeys.feed.recommendedInfinite, (old) => mapInfinitePages(old, planId, apply));
   queryClient.setQueriesData<PublicUserProfile>({ queryKey: queryKeys.users.all }, (old) => {
     if (!old || !Array.isArray(old.plans)) return old;
     return {
@@ -135,12 +160,32 @@ export function useAddComment(planId: string) {
 
       return { previousComments };
     },
-    onError: (_err, _vars, ctx) => {
+    onSuccess: (createdComment, vars) => {
+      queryClient.setQueryData<Comment[]>(queryKeys.plans.comments(planId), (old = []) => {
+        if (vars.parent_id) {
+          return old.map((c) =>
+            c.id === vars.parent_id
+              ? {
+                  ...c,
+                  replies: (c.replies ?? []).map((r) =>
+                    r.id.startsWith("temp-") ? createdComment : r
+                  ),
+                }
+              : c
+          );
+        }
+        const replaced = old.map((c) => (c.id.startsWith("temp-") ? createdComment : c));
+        return replaced.some((c) => c.id === createdComment.id)
+          ? replaced
+          : [createdComment, ...replaced];
+      });
+    },
+    onError: (err, _vars, ctx) => {
       if (ctx?.previousComments) {
         queryClient.setQueryData(queryKeys.plans.comments(planId), ctx.previousComments);
       }
       bumpPlanCommentCount(queryClient, planId, -1);
-      notify.error("commentAddFailed");
+      notify.errorMessage(getApiErrorMessage(err, "Impossible d'ajouter le commentaire."));
     },
     onSettled: () => {
       invalidateCommentCaches(queryClient, planId);
