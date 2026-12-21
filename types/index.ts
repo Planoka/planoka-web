@@ -265,6 +265,7 @@ export interface ReelItem {
   description?: string;
   ville: string;
   categories: Category[];
+  categoryIds?: string[];
   author?: User;
   counters: {
     boosts: number;

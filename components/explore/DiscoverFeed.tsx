@@ -57,7 +57,7 @@ function reelToCommentPlan(item: ReelItem): Plan {
   return {
     id: item.planId,
     user_id: item.author?.id ?? "",
-    categorie_id: item.categories[0]?.id ?? "",
+    categorie_id: item.categories[0]?.id ?? item.categoryIds?.[0] ?? "",
     titre: item.title,
     description: "",
     ville: item.ville,
@@ -689,7 +689,7 @@ export function DiscoverFeed({
         {reels.map((item, index) => {
           const cat = resolvePlanCategoryMeta(
             {
-              categorie_id: item.categories[0]?.id ?? "",
+              categorie_id: item.categories[0]?.id ?? item.categoryIds?.[0] ?? "",
               category: item.categories[0],
             },
             categories,

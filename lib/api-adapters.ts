@@ -299,6 +299,14 @@ export function normalizeReelItem(raw: unknown): ReelItem {
   const countersRaw = (r.counters ?? {}) as RawRecord;
   const viewerRaw = (r.viewerState ?? {}) as RawRecord;
   const rawFormat = normalizeReelFormat(r.reelFormat) ?? "NONE";
+  const rawCategoryIds = Array.isArray(r.categoryIds)
+    ? r.categoryIds.map((id) => String(id ?? "").trim()).filter(Boolean)
+    : [];
+  const categoryIdsSet = new Set<string>(rawCategoryIds);
+  categories.forEach((c) => {
+    if (c.id) categoryIdsSet.add(c.id);
+  });
+  const categoryIds = categoryIdsSet.size > 0 ? Array.from(categoryIdsSet) : undefined;
 
   return {
     planId: String(r.planId ?? r.id ?? ""),
@@ -308,6 +316,7 @@ export function normalizeReelItem(raw: unknown): ReelItem {
     description: typeof r.description === "string" && r.description.trim() ? r.description.trim() : undefined,
     ville: String(r.ville ?? ""),
     categories,
+    categoryIds,
     author: r.author && typeof r.author === "object" ? normalizeUser(r.author) : undefined,
     counters: {
       boosts: Number(countersRaw.boosts ?? 0),

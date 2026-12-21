@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { DiscoverFeed } from "@/components/explore/DiscoverFeed";
 import { CategoryFilter } from "@/components/explore/CategoryFilter";
-import { useReelsFeed } from "@/hooks/useReels";
+import { isEligibleReelItem, useReelsFeed } from "@/hooks/useReels";
 import { getApiErrorMessage } from "@/lib/api";
 import ReelsLoading from "@/app/[locale]/reels/loading";
 
@@ -31,10 +31,12 @@ export default function ReelsPageClient() {
   const [selectedCategory, setSelectedCategory] = useState("all");
 
   const filteredReels = useMemo(() => {
-    const validReels = items.filter((item) => item.reelFormat !== "NONE" && item.media.length > 0);
+    const validReels = items.filter(isEligibleReelItem);
     if (selectedCategory === "all") return validReels;
-    return validReels.filter((item) =>
-      item.categories?.some((c) => c.id === selectedCategory || c.slug === selectedCategory)
+    return validReels.filter(
+      (item) =>
+        item.categories?.some((c) => c.id === selectedCategory || c.slug === selectedCategory) ||
+        item.categoryIds?.includes(selectedCategory)
     );
   }, [items, selectedCategory]);
 

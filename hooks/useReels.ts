@@ -59,6 +59,7 @@ function plansToReelItems(plans: Plan[], minPhotos = 2): ReelItem[] {
         description: p.description || undefined,
         ville: p.ville,
         categories: p.categories ?? (p.category ? [p.category] : []),
+        categoryIds: p.category_ids ?? (p.categorie_id ? [p.categorie_id] : []),
         author: p.author,
         counters: {
           boosts: p.boosts_count,
@@ -74,13 +75,24 @@ function plansToReelItems(plans: Plan[], minPhotos = 2): ReelItem[] {
     });
 }
 
+export function isEligibleReelItem(item: ReelItem): boolean {
+  if (!item.planId || item.reelFormat === "NONE" || item.media.length === 0) return false;
+  if (item.reelFormat === "VIDEO") {
+    return item.media.some((m) => m.type === "VIDEO");
+  }
+  if (item.reelFormat === "PHOTOS") {
+    return item.media.filter((m) => m.type === "PHOTO").length >= 2;
+  }
+  return false;
+}
+
 export function deduplicateReelsByPlanId(pages: ReelItem[][]): ReelItem[] {
   const seen = new Set<string>();
   const merged: ReelItem[] = [];
   for (const page of pages) {
     for (const item of page) {
       if (!item.planId || seen.has(item.planId)) continue;
-      if (item.reelFormat === "NONE" || item.media.length === 0) continue;
+      if (!isEligibleReelItem(item)) continue;
       seen.add(item.planId);
       merged.push(item);
     }
@@ -208,10 +220,7 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
       if (parsed.items.length === 0 && !pageParam) {
         const fallbackRes = await plansApi.getAll({ limit: 24 });
         const fallbackPlans = extractPaginatedPlans(fallbackRes.data).items;
-        let fallbackItems = plansToReelItems(fallbackPlans, 2);
-        if (fallbackItems.length === 0) {
-          fallbackItems = plansToReelItems(fallbackPlans, 1);
-        }
+        const fallbackItems = plansToReelItems(fallbackPlans, 2);
         if (fallbackItems.length > 0) {
           return {
             page: 1,
