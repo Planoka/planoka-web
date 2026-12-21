@@ -64,6 +64,7 @@ export interface Plan {
   id: string;
   user_id: string;
   categorie_id: string;
+  category_ids?: string[];
   titre: string;
   description: string;
   ville: string;

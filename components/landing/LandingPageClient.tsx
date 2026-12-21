@@ -64,6 +64,7 @@ export function LandingPageClient() {
       ? allPlans.filter(
           (plan) =>
             plan.categorie_id === selectedCategory ||
+            plan.category_ids?.includes(selectedCategory) ||
             plan.category?.id === selectedCategory ||
             plan.category?.slug === selectedCategory ||
             plan.categories?.some((category) => category.id === selectedCategory)

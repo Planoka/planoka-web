@@ -116,6 +116,7 @@ export default function FavoritesPage() {
         (p) =>
           p.category?.id === selectedCategory ||
           p.categorie_id === selectedCategory ||
+          p.category_ids?.includes(selectedCategory) ||
           p.category?.slug === selectedCategory ||
           p.categories?.some((c) => c.id === selectedCategory)
       );

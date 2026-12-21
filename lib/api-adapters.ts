@@ -215,10 +215,24 @@ export function normalizePlan(raw: unknown): Plan {
       ? Number(p.longitude)
       : null;
 
+  const rawCategoryIds = Array.isArray(p.categoryIds)
+    ? p.categoryIds.map((id) => String(id ?? "").trim()).filter(Boolean)
+    : [];
+  const primaryCategoryId = String(
+    category?.id ?? p.categoryId ?? p.categorieId ?? p.categorie_id ?? rawCategoryIds[0] ?? ""
+  );
+  const categoryIdsSet = new Set<string>(rawCategoryIds);
+  if (primaryCategoryId) categoryIdsSet.add(primaryCategoryId);
+  normalizedCategories.forEach((c) => {
+    if (c.id) categoryIdsSet.add(c.id);
+  });
+  const categoryIds = categoryIdsSet.size > 0 ? Array.from(categoryIdsSet) : undefined;
+
   return {
     id: String(p.id ?? ""),
     user_id: String(p.userId ?? p.user_id ?? author?.id ?? ""),
-    categorie_id: String(category?.id ?? p.categoryId ?? p.categorieId ?? p.categorie_id ?? ""),
+    categorie_id: primaryCategoryId,
+    category_ids: categoryIds,
     titre: String(p.titre ?? ""),
     description: String(p.description ?? ""),
     ville: String(p.ville ?? ""),

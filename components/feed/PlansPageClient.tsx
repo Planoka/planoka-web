@@ -88,6 +88,7 @@ function PlansPageContent() {
       result = result.filter(
         (p) =>
           p.categorie_id === selectedCategory ||
+          p.category_ids?.includes(selectedCategory) ||
           p.category?.id === selectedCategory ||
           p.categories?.some((c) => c.id === selectedCategory)
       );
