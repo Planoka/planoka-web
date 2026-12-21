@@ -190,7 +190,13 @@
     "emptyHelpExplore": "Explore the feed to find great plans.",
     "emptyAction": "Explore",
     "reset": "Reset",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "newPlansPill": "New plans",
+    "allSeen": "You’ve seen it all",
+    "allSeenSubtitle": "Check back later for fresh local plans.",
+    "loadedCount": "{count} plans loaded",
+    "retryLoadMore": "Could not load more plans.",
+    "offlineCachedBanner": "Offline mode — showing saved plans"
   },
   "searchPage": {
     "placeholder": "Search plans, accounts, categories or cities",
@@ -377,7 +383,7 @@
       "notifications": "Setting up notifications…",
       "almostReady": "Almost ready!"
     },
-    "retry": "Retry",
+    "retry": "Try again",
     "title": "Welcome to Planoka!",
     "subtitle": "Set up your profile to discover the best local deals near you.",
     "continue": "Start exploring",
@@ -407,7 +413,6 @@
     "categoriesEmpty": "No categories are available right now.",
     "selectedCategories": "{count, plural, =0 {No categories selected} one {# category selected} other {# categories selected}}",
     "selectAtLeastThree": "Choose at least 3 categories to continue.",
-    "retry": "Try again",
     "skip": "Skip",
     "next": "Next",
     "back": "Back",

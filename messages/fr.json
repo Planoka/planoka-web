@@ -190,7 +190,13 @@
     "emptyHelpExplore": "Explorez le feed pour trouver tous les bons plans.",
     "emptyAction": "Explorer",
     "reset": "Réinitialiser",
-    "loadMore": "Charger plus"
+    "loadMore": "Charger plus",
+    "newPlansPill": "Nouveaux plans",
+    "allSeen": "Tu as tout vu",
+    "allSeenSubtitle": "Reviens plus tard pour découvrir de nouveaux plans.",
+    "loadedCount": "{count} plans chargés",
+    "retryLoadMore": "Impossible de charger la suite.",
+    "offlineCachedBanner": "Mode hors ligne — affichage des plans enregistrés"
   },
   "searchPage": {
     "placeholder": "Rechercher des bons plans, comptes, catégories ou villes",
@@ -407,7 +413,6 @@
     "categoriesEmpty": "Aucune catégorie n’est disponible pour le moment.",
     "selectedCategories": "{count, plural, =0 {Aucune catégorie sélectionnée} one {# catégorie sélectionnée} other {# catégories sélectionnées}}",
     "selectAtLeastThree": "Choisissez au moins 3 catégories pour continuer.",
-    "retry": "Réessayer",
     "skip": "Passer",
     "next": "Suivant",
     "back": "Retour",

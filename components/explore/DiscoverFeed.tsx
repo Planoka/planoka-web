@@ -148,7 +148,13 @@ export function DiscoverFeed({
     if (hasMore && !isLoadingMore && onLoadMore && reels.length > 0 && currentIndex >= reels.length - 2) {
       onLoadMore();
     }
-  }, [currentIndex, hasMore, isLoadingMore, onLoadMore, reels.length]);
+    const nextReel = reels[currentIndex + 1];
+    const nextPoster = nextReel?.media[0]?.posterUrl ?? nextReel?.media[0]?.url;
+    if (nextPoster && typeof window !== "undefined") {
+      const img = new window.Image();
+      img.src = nextPoster;
+    }
+  }, [currentIndex, hasMore, isLoadingMore, onLoadMore, reels]);
 
   useEffect(() => {
     if (!currentReel) return;

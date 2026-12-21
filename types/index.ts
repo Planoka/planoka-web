@@ -281,6 +281,8 @@ export interface ReelItem {
 export interface ReelsFeedResponse {
   page: number;
   sessionId?: string;
+  nextCursor?: string | null;
+  hasMore?: boolean;
   items: ReelItem[];
 }
 

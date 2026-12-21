@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { feedApi, IS_MOCK_MODE, plansApi, unwrapApiData } from "@/lib/api";
-import { normalizePlan, normalizeReelsFeedResponse } from "@/lib/api-adapters";
+import { feedApi, IS_MOCK_MODE, isInvalidCursorError, plansApi } from "@/lib/api";
+import { extractPaginatedPlans, normalizeReelsFeedResponse } from "@/lib/api-adapters";
 import { REELS_PAGE_SIZE } from "@/lib/constants";
 import {
   extractFeedSessionHeader,
@@ -95,19 +95,28 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
     setReelsSessionId(sessionId);
   }, [sessionId]);
 
-  const query = useInfiniteQuery<ReelsFeedResponse>({
+  const query = useInfiniteQuery<
+    ReelsFeedResponse,
+    Error,
+    { pages: ReelsFeedResponse[]; pageParams: Array<string | undefined> },
+    readonly unknown[],
+    string | undefined
+  >({
     queryKey: [...queryKeys.feed.reels, userId ?? "signed-out", sessionId],
-    initialPageParam: 1,
+    initialPageParam: undefined,
+    maxPages: 6,
     queryFn: async ({ pageParam }) => {
-      const page = typeof pageParam === "number" ? pageParam : 1;
       if (IS_MOCK_MODE) {
         const { getPlansWithDetails } = await import("@/lib/mock-data");
         const all = getPlansWithDetails().filter((p) => p.video_url || p.image_url);
-        const start = (page - 1) * limit;
+        const start = pageParam ? Number(pageParam) || 0 : 0;
         const slice = all.slice(start, start + limit);
+        const hasMore = start + slice.length < all.length;
         return {
-          page,
+          page: 1,
           sessionId,
+          nextCursor: hasMore ? String(start + slice.length) : null,
+          hasMore,
           items: slice.map((p) => ({
             planId: p.id,
             reelFormat: p.video_url ? "VIDEO" : "PHOTOS",
@@ -141,47 +150,46 @@ export function useReelsFeed(limit = REELS_PAGE_SIZE) {
         };
       }
 
-      const res = await feedApi.getReels({ page, limit, sessionId });
-      const headerSession = extractFeedSessionHeader(res.headers);
-      const parsed = normalizeReelsFeedResponse(res.data, headerSession);
+      let parsed: ReelsFeedResponse;
+      try {
+        const res = await feedApi.getReels({ cursor: pageParam, limit, sessionId });
+        const headerSession = extractFeedSessionHeader(res.headers);
+        parsed = normalizeReelsFeedResponse(res.data, headerSession);
+      } catch (err) {
+        if (pageParam && isInvalidCursorError(err)) {
+          const fresh = resetReelsSessionId();
+          const res = await feedApi.getReels({ limit, sessionId: fresh });
+          const headerSession = extractFeedSessionHeader(res.headers);
+          parsed = normalizeReelsFeedResponse(res.data, headerSession);
+        } else {
+          throw err;
+        }
+      }
       if (parsed.sessionId) {
         setReelsSessionId(parsed.sessionId);
       }
 
-      if (parsed.items.length === 0 && page === 1) {
-        const fallbackRes = await plansApi.getAll({ page: 1, limit: 30 });
-        const unwrapped = unwrapApiData<{ data?: unknown[] } | unknown[]>(fallbackRes.data);
-        const rawList = Array.isArray(unwrapped)
-          ? unwrapped
-          : Array.isArray(unwrapped?.data)
-            ? unwrapped.data
-            : [];
-        const fallbackPlans = rawList.map(normalizePlan);
+      if (parsed.items.length === 0 && !pageParam) {
+        const fallbackRes = await plansApi.getAll({ limit: 24 });
+        const fallbackPlans = extractPaginatedPlans(fallbackRes.data).items;
         let fallbackItems = plansToReelItems(fallbackPlans, 2);
         if (fallbackItems.length === 0) {
           fallbackItems = plansToReelItems(fallbackPlans, 1);
         }
         if (fallbackItems.length > 0) {
           return {
-            page,
+            page: 1,
             sessionId: parsed.sessionId ?? sessionId,
+            nextCursor: null,
+            hasMore: false,
             items: fallbackItems,
           };
         }
       }
       return parsed;
     },
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || !Array.isArray(lastPage.items) || lastPage.items.length === 0) {
-        return undefined;
-      }
-      if (allPages.length > 1) {
-        const prevIds = new Set(allPages.slice(0, -1).flatMap((p) => p.items.map((i) => i.planId)));
-        const hasNew = lastPage.items.some((i) => i.planId && !prevIds.has(i.planId));
-        if (!hasNew) return undefined;
-      }
-      return allPages.length + 1;
-    },
+    getNextPageParam: (lastPage) =>
+      lastPage?.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
     enabled: Boolean(sessionId) && (IS_MOCK_MODE || (isLoaded && Boolean(isSignedIn))),
     staleTime: 1000 * 60,
     refetchInterval: false,

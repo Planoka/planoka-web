@@ -3,9 +3,13 @@
 import { useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { feedApi, IS_MOCK_MODE } from "@/lib/api";
-import { extractPlansArray } from "@/lib/api-adapters";
-import { FEED_PAGE_SIZE } from "@/lib/constants";
+import { feedApi, IS_MOCK_MODE, isInvalidCursorError } from "@/lib/api";
+import {
+  extractPaginatedPlans,
+  extractPlansArray,
+  type PaginatedPlansPage,
+} from "@/lib/api-adapters";
+import { FEED_FIRST_PAGE_SIZE, FEED_PAGE_SIZE } from "@/lib/constants";
 import {
   extractFeedSessionHeader,
   getOrCreateFeedSessionId,
@@ -27,12 +31,12 @@ export function useFeed() {
       }
       if (isSignedIn) {
         const sessionId = getOrCreateFeedSessionId();
-        const res = await feedApi.getRecommended({ page: 1, limit: FEED_PAGE_SIZE, sessionId });
+        const res = await feedApi.getRecommended({ limit: FEED_FIRST_PAGE_SIZE, sessionId });
         const headerSession = extractFeedSessionHeader(res.headers);
         if (headerSession) setFeedSessionId(headerSession);
         return extractPlansArray(res.data);
       }
-      const { data } = await feedApi.getTop();
+      const { data } = await feedApi.getTop({ limit: FEED_FIRST_PAGE_SIZE });
       return extractPlansArray(data);
     },
     enabled: IS_MOCK_MODE || isLoaded,
@@ -41,11 +45,12 @@ export function useFeed() {
   });
 }
 
-export function deduplicatePlansById(pages: Plan[][]): Plan[] {
+export function deduplicatePlansById(pages: Array<Plan[] | PaginatedPlansPage>): Plan[] {
   const seen = new Set<string>();
   const merged: Plan[] = [];
   for (const page of pages) {
-    for (const plan of page) {
+    const items = Array.isArray(page) ? page : (page?.items ?? []);
+    for (const plan of items) {
       if (!plan.id || seen.has(plan.id)) continue;
       seen.add(plan.id);
       merged.push(plan);
@@ -59,49 +64,77 @@ export function useRecommendedFeed(limit = FEED_PAGE_SIZE) {
   const queryClient = useQueryClient();
   const refreshNextRef = useRef(false);
 
-  const query = useInfiniteQuery<Plan[]>({
+  const query = useInfiniteQuery<
+    PaginatedPlansPage,
+    Error,
+    { pages: PaginatedPlansPage[]; pageParams: Array<string | undefined> },
+    readonly unknown[],
+    string | undefined
+  >({
     queryKey: isSignedIn ? queryKeys.feed.recommendedInfinite : queryKeys.feed.topInfinite,
-    initialPageParam: 1,
+    initialPageParam: undefined,
+    maxPages: 6,
     queryFn: async ({ pageParam }) => {
-      const page = typeof pageParam === "number" ? pageParam : 1;
+      const pageLimit = pageParam ? limit : FEED_FIRST_PAGE_SIZE;
 
       if (IS_MOCK_MODE) {
         const { getPlansWithDetails } = await import("@/lib/mock-data");
         const all = getPlansWithDetails();
-        const start = (page - 1) * limit;
-        return all.slice(start, start + limit);
+        const offset = pageParam ? Number(pageParam) || 0 : 0;
+        const items = all.slice(offset, offset + pageLimit);
+        const hasMore = offset + items.length < all.length;
+        return {
+          items,
+          nextCursor: hasMore ? String(offset + items.length) : null,
+          hasMore,
+        };
       }
 
       if (!isSignedIn) {
-        const res = await feedApi.getTop({ page, limit });
-        return extractPlansArray(res.data);
+        try {
+          const res = await feedApi.getTop({ cursor: pageParam, limit: pageLimit });
+          return extractPaginatedPlans(res.data);
+        } catch (err) {
+          if (pageParam && isInvalidCursorError(err)) {
+            const res = await feedApi.getTop({ limit: FEED_FIRST_PAGE_SIZE });
+            return extractPaginatedPlans(res.data);
+          }
+          throw err;
+        }
       }
 
-      const isRefresh = page === 1 && refreshNextRef.current;
+      const isRefresh = !pageParam && refreshNextRef.current;
       if (isRefresh) refreshNextRef.current = false;
 
       const sessionId = getOrCreateFeedSessionId();
-      const res = await feedApi.getRecommended({
-        page,
-        limit,
-        sessionId,
-        ...(isRefresh ? { refresh: true } : {}),
-      });
-      const headerSession = extractFeedSessionHeader(res.headers);
-      if (headerSession) setFeedSessionId(headerSession);
-      return extractPlansArray(res.data);
-    },
-    getNextPageParam: (lastPage, allPages) => {
-      if (!Array.isArray(lastPage) || lastPage.length === 0) return undefined;
-
-      if (allPages.length > 1) {
-        const prevIds = new Set(allPages.slice(0, -1).flat().map((p) => p.id));
-        const hasNewPlan = lastPage.some((p) => p.id && !prevIds.has(p.id));
-        if (!hasNewPlan) return undefined;
+      try {
+        const res = await feedApi.getRecommended({
+          cursor: pageParam,
+          limit: pageLimit,
+          sessionId,
+          ...(isRefresh ? { refresh: true } : {}),
+        });
+        const headerSession = extractFeedSessionHeader(res.headers);
+        if (headerSession) setFeedSessionId(headerSession);
+        return extractPaginatedPlans(res.data);
+      } catch (err) {
+        if (pageParam && isInvalidCursorError(err)) {
+          resetFeedSessionId();
+          const freshSession = getOrCreateFeedSessionId();
+          const res = await feedApi.getRecommended({
+            limit: FEED_FIRST_PAGE_SIZE,
+            sessionId: freshSession,
+            refresh: true,
+          });
+          const headerSession = extractFeedSessionHeader(res.headers);
+          if (headerSession) setFeedSessionId(headerSession);
+          return extractPaginatedPlans(res.data);
+        }
+        throw err;
       }
-
-      return allPages.length + 1;
     },
+    getNextPageParam: (lastPage) =>
+      lastPage?.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
     enabled: IS_MOCK_MODE || isLoaded,
     staleTime: 1000 * 60 * 2,
     refetchInterval: false,

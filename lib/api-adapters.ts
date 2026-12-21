@@ -322,24 +322,50 @@ export function normalizeReelsFeedResponse(
       typeof inner.sessionId === "string" && inner.sessionId
         ? inner.sessionId
         : (headerSessionId ?? undefined),
+    nextCursor: typeof inner.nextCursor === "string" ? inner.nextCursor : null,
+    hasMore: Boolean(inner.hasMore),
     items: rawItems.map(normalizeReelItem),
   };
 }
 
-/** Extrait et normalise une liste de plans depuis différentes enveloppes API */
-export function extractPlansArray(responseBody: unknown): Plan[] {
+export interface PaginatedPlansPage {
+  items: Plan[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export function extractPaginatedPlans(responseBody: unknown): PaginatedPlansPage {
   const root = (responseBody ?? {}) as RawRecord;
   const inner = (root.data ?? root) as unknown;
 
   if (Array.isArray(inner)) {
-    return inner.map(normalizePlan);
+    return {
+      items: inner.map(normalizePlan),
+      nextCursor: null,
+      hasMore: false,
+    };
   }
   if (inner && typeof inner === "object") {
     const obj = inner as RawRecord;
-    if (Array.isArray(obj.data)) return obj.data.map(normalizePlan);
-    if (Array.isArray(obj.plans)) return obj.plans.map(normalizePlan);
+    const rawItems = Array.isArray(obj.items)
+      ? obj.items
+      : Array.isArray(obj.data)
+        ? obj.data
+        : Array.isArray(obj.plans)
+          ? obj.plans
+          : [];
+    return {
+      items: rawItems.map(normalizePlan),
+      nextCursor: typeof obj.nextCursor === "string" ? obj.nextCursor : null,
+      hasMore: Boolean(obj.hasMore),
+    };
   }
-  return [];
+  return { items: [], nextCursor: null, hasMore: false };
+}
+
+/** Extrait et normalise une liste de plans depuis différentes enveloppes API */
+export function extractPlansArray(responseBody: unknown): Plan[] {
+  return extractPaginatedPlans(responseBody).items;
 }
 
 /** Normalise un commentaire renvoyé par planoka-api */

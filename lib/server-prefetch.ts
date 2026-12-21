@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
-import { normalizeCategory, normalizePlan } from "@/lib/api-adapters";
-import { FEED_PAGE_SIZE, SEARCH_FEED_PAGE_SIZE } from "@/lib/constants";
+import { extractPaginatedPlans, normalizeCategory, normalizePlan } from "@/lib/api-adapters";
+import { FEED_FIRST_PAGE_SIZE, SEARCH_FEED_PAGE_SIZE } from "@/lib/constants";
 import { queryKeys } from "@/lib/queryKeys";
 
 const API_BASE = (
@@ -39,8 +39,8 @@ export async function prefetchPublicHomeData() {
     queryClient.prefetchQuery({
       queryKey: queryKeys.feed.top,
       queryFn: async () => {
-        const raw = await fetchPublicJson("/api/feed/top?page=1&limit=12", 60, ["feed-top"]);
-        return Array.isArray(raw) ? raw.map(normalizePlan) : [];
+        const raw = await fetchPublicJson("/api/feed/top?limit=12", 60, ["feed-top"]);
+        return extractPaginatedPlans(raw).items;
       },
       staleTime: 1000 * 60,
     }),
@@ -63,16 +63,16 @@ export async function prefetchPublicPlansData() {
     }),
     queryClient.prefetchInfiniteQuery({
       queryKey: queryKeys.feed.topInfinite,
-      initialPageParam: 1,
-      getNextPageParam: (lastPage, allPages) =>
-        Array.isArray(lastPage) && lastPage.length > 0 ? allPages.length + 1 : undefined,
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) =>
+        lastPage?.hasMore ? (lastPage.nextCursor ?? undefined) : undefined,
       queryFn: async () => {
         const raw = await fetchPublicJson(
-          `/api/feed/top?page=1&limit=${FEED_PAGE_SIZE}`,
+          `/api/feed/top?limit=${FEED_FIRST_PAGE_SIZE}`,
           60,
           ["feed-top"]
         );
-        return Array.isArray(raw) ? raw.map(normalizePlan) : [];
+        return extractPaginatedPlans(raw);
       },
       staleTime: 1000 * 60 * 2,
     }),
@@ -120,16 +120,16 @@ export async function prefetchSearchData() {
     }),
     queryClient.prefetchInfiniteQuery({
       queryKey: queryKeys.feed.topInfinite,
-      initialPageParam: 1,
-      getNextPageParam: (lastPage, allPages) =>
-        Array.isArray(lastPage) && lastPage.length > 0 ? allPages.length + 1 : undefined,
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) =>
+        lastPage?.hasMore ? (lastPage.nextCursor ?? undefined) : undefined,
       queryFn: async () => {
         const raw = await fetchPublicJson(
-          `/api/feed/top?page=1&limit=${SEARCH_FEED_PAGE_SIZE}`,
+          `/api/feed/top?limit=${SEARCH_FEED_PAGE_SIZE}`,
           60,
           ["feed-top"]
         );
-        return Array.isArray(raw) ? raw.map(normalizePlan) : [];
+        return extractPaginatedPlans(raw);
       },
       staleTime: 1000 * 60,
     }),

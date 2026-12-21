@@ -18,14 +18,18 @@ function mapPlanList(
 }
 
 function mapInfinitePlanPages(
-  data: InfiniteData<Plan[]> | undefined,
+  data: InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }> | undefined,
   id: string,
   updater: (p: Plan) => Plan
-): InfiniteData<Plan[]> | undefined {
+): InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }> | undefined {
   if (!data || !Array.isArray(data.pages)) return data;
   return {
     ...data,
-    pages: data.pages.map((page) => page.map((p) => (p.id === id ? updater(p) : p))),
+    pages: data.pages.map((page) =>
+      Array.isArray(page)
+        ? page.map((p) => (p.id === id ? updater(p) : p))
+        : { ...page, items: page.items.map((p) => (p.id === id ? updater(p) : p)) }
+    ),
   };
 }
 
@@ -45,15 +49,15 @@ function updatePlanEverywhere(
     mapPlanList(old, id, updater)
   );
   queryClient.setQueryData<Plan[]>(queryKeys.feed.top, (old) => mapPlanList(old, id, updater));
-  queryClient.setQueryData<InfiniteData<Plan[]>>(queryKeys.feed.topInfinite, (old) =>
-    mapInfinitePlanPages(old, id, updater)
-  );
+  queryClient.setQueryData<
+    InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+  >(queryKeys.feed.topInfinite, (old) => mapInfinitePlanPages(old, id, updater));
   queryClient.setQueryData<Plan[]>(queryKeys.feed.recommended, (old) =>
     mapPlanList(old, id, updater)
   );
-  queryClient.setQueryData<InfiniteData<Plan[]>>(queryKeys.feed.recommendedInfinite, (old) =>
-    mapInfinitePlanPages(old, id, updater)
-  );
+  queryClient.setQueryData<
+    InfiniteData<Plan[] | { items: Plan[]; nextCursor: string | null; hasMore: boolean }>
+  >(queryKeys.feed.recommendedInfinite, (old) => mapInfinitePlanPages(old, id, updater));
   queryClient.setQueriesData<PublicUserProfile>({ queryKey: queryKeys.users.all }, (old) => {
     if (!old || !Array.isArray(old.plans)) return old;
     return { ...old, plans: mapPlanList(old.plans, id, updater) };

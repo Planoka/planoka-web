@@ -5,8 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { AnimatePresence, m } from "motion/react";
-import { Loader2, MapPin, Play, Zap } from "lucide-react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { m } from "motion/react";
+import { ArrowUp, Loader2, MapPin, Play, RefreshCw, WifiOff, Zap } from "lucide-react";
 import { CategoryStoriesBar } from "@/components/feed/CategoryStoriesBar";
 import { InstagramPlanPost } from "@/components/plans/InstagramPlanPost";
 import { DiscoverCommentsSheet } from "@/components/explore/DiscoverCommentsSheet";
@@ -56,8 +57,12 @@ function PlansPageContent() {
   const [pullDistance, setPullDistance] = useState(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [refreshAnnouncement, setRefreshAnnouncement] = useState("");
+  const [showNewPlansPill, setShowNewPlansPill] = useState(false);
   const sortTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const feedListRef = useRef<HTMLDivElement>(null);
+  const lastFetchTriggerRef = useRef<number>(0);
+  const prevCountRef = useRef<number>(0);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const motionLevel = useMotionLevel();
   const currentUser = useStore((state) => state.currentUser);
@@ -117,6 +122,39 @@ function PlansPageContent() {
   }, [plans]);
 
   const visiblePlans = filteredAndSortedPlans;
+
+  // Virtualizer with scroll restoration for long feeds (CLS < 0.1)
+  const virtualizer = useWindowVirtualizer({
+    count: visiblePlans.length,
+    estimateSize: () => 680,
+    overscan: 3,
+    scrollMargin: feedListRef.current?.offsetTop ?? 0,
+  });
+
+  useEffect(() => {
+    const scrollKey = "planoka:feed:scrollY";
+    const saved = window.sessionStorage.getItem(scrollKey);
+    if (saved) {
+      const y = Number(saved);
+      if (Number.isFinite(y) && y > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, y));
+      }
+      window.sessionStorage.removeItem(scrollKey);
+    }
+    const handleScroll = () => {
+      setShowNewPlansPill(window.scrollY > 600);
+      window.sessionStorage.setItem(scrollKey, String(Math.round(window.scrollY)));
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (visiblePlans.length > prevCountRef.current && prevCountRef.current > 0) {
+      setRefreshAnnouncement(t("loadedCount", { count: visiblePlans.length }));
+    }
+    prevCountRef.current = visiblePlans.length;
+  }, [visiblePlans.length, t]);
 
   const handleCategoryChange = (category: string | null) => {
     setSelectedCategory(category);
@@ -239,20 +277,22 @@ function PlansPageContent() {
 
   useEffect(() => {
     const node = loadMoreRef.current;
-    if (!node || !hasNextPage || isFetchingNextPage) return;
+    if (!node || !hasNextPage || isFetchingNextPage || isError) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          void fetchNextPage();
-        }
+        if (!entry.isIntersecting) return;
+        const now = Date.now();
+        if (now - lastFetchTriggerRef.current < 350) return;
+        lastFetchTriggerRef.current = now;
+        void fetchNextPage();
       },
-      { rootMargin: "900px" }
+      { rootMargin: "800px" }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage, visiblePlans.length]);
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, isError, visiblePlans.length]);
 
   return (
     <div
@@ -335,50 +375,110 @@ function PlansPageContent() {
             />
           ) : visiblePlans.length > 0 ? (
             <>
-              <m.div
-                animate={{ opacity: sortTransition ? 0.72 : 1 }}
-                transition={{ duration: motionLevel === "off" ? dur.micro : dur.base }}
-                className="space-y-6"
+              {isOffline && (
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                  <WifiOff className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                  <span>{t("offlineCachedBanner")}</span>
+                </div>
+              )}
+
+              {showNewPlansPill && (
+                <div className="sticky top-[calc(var(--layout-topbar-height)+0.75rem)] z-30 mb-3 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+                      void refreshWithFeedback();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 py-1.5 text-xs font-semibold text-white shadow-md transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                    {t("newPlansPill")}
+                  </button>
+                </div>
+              )}
+
+              <div
+                ref={feedListRef}
+                role="feed"
+                aria-busy={isLoading || isFetchingNextPage}
+                style={{
+                  height: `${virtualizer.getTotalSize()}px`,
+                  width: "100%",
+                  position: "relative",
+                  opacity: sortTransition ? 0.72 : 1,
+                }}
               >
-                <AnimatePresence initial={false} mode="sync">
-                  {visiblePlans.map((plan, idx) => (
-                    <m.div
+                {virtualizer.getVirtualItems().map((virtualRow) => {
+                  const plan = visiblePlans[virtualRow.index];
+                  if (!plan) return null;
+                  return (
+                    <div
                       key={plan.id}
-                      layout={motionLevel !== "off"}
-                      initial={
-                        animateFirstBatch && motionLevel !== "off"
-                          ? { opacity: 0, y: 16 }
-                          : false
-                      }
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={motionLevel === "off" ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{
-                        duration: motionLevel === "off" ? dur.micro : dur.base,
-                        ease: ease.standard,
-                        delay: animateFirstBatch ? Math.min(idx * stagger, 0.28) : 0,
+                      data-index={virtualRow.index}
+                      ref={virtualizer.measureElement}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
                       }}
+                      className="pb-6"
                     >
                       <InstagramPlanPost
                         plan={plan}
-                        priority={idx === 0}
+                        priority={virtualRow.index === 0}
                         onOpenComments={setCommentsPlan}
                       />
-                    </m.div>
-                  ))}
-                </AnimatePresence>
-              </m.div>
-              <div ref={loadMoreRef} className="flex min-h-12 items-center justify-center py-4">
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div ref={loadMoreRef} className="flex min-h-14 flex-col items-center justify-center gap-2 py-4">
                 {isFetchingNextPage ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
+                  <div className="w-full space-y-4">
+                    <FeedPostSkeleton />
+                  </div>
+                ) : isError ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3 text-xs text-[var(--color-text-secondary)]">
+                    <span>{t("retryLoadMore")}</span>
+                    <button
+                      type="button"
+                      onClick={() => void fetchNextPage()}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-3 py-1.5 font-semibold text-white hover:opacity-90"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      {t("retry")}
+                    </button>
+                  </div>
                 ) : hasNextPage ? (
                   <button
                     type="button"
                     onClick={() => void fetchNextPage()}
                     className="rounded-full bg-[var(--color-bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)]/60"
                   >
-                    Charger plus de plans
+                    {t("loadMore")}
                   </button>
-                ) : null}
+                ) : (
+                  <div className="flex flex-col items-center gap-2 py-6 text-center">
+                    <Image
+                      src="/images/mascot-introuvable.png"
+                      alt="Planoka"
+                      width={56}
+                      height={56}
+                      className="opacity-85"
+                    />
+                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      {t("allSeen")}
+                    </p>
+                    <p className="text-xs text-[var(--color-text-tertiary)]">
+                      {t("allSeenSubtitle")}
+                    </p>
+                  </div>
+                )}
               </div>
             </>
           ) : (

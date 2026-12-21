@@ -83,6 +83,12 @@ export function getApiErrorMessage(err: unknown, fallback = "Une erreur est surv
   return fallback;
 }
 
+export function isInvalidCursorError(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return false;
+  const data = err.response?.data as { code?: string } | undefined;
+  return err.response?.status === 400 && data?.code === "INVALID_CURSOR";
+}
+
 /** Normalise les enveloppes API ({ success, data, timestamp } ou T direct) */
 export function unwrapApiData<T>(payload: T | { data: T }): T {
   if (
@@ -125,8 +131,8 @@ export const plansApi = {
 
   share: (id: string) => apiClient.post(`/api/plans/${id}/share`),
 
-  getComments: (planId: string) =>
-    apiClient.get(`/api/plans/${planId}/comments`),
+  getComments: (planId: string, params?: { cursor?: string; limit?: number }) =>
+    apiClient.get(`/api/plans/${planId}/comments`, { params }),
 
   addComment: (planId: string, contenu: string, parent_id?: string | null) =>
     apiClient.post(`/api/plans/${planId}/comments`, {
@@ -145,15 +151,16 @@ export const plansApi = {
 };
 
 export const feedApi = {
-  getTop: (params?: { page?: number; limit?: number }) =>
+  getTop: (params?: { cursor?: string; page?: number; limit?: number }) =>
     apiClient.get("/api/feed/top", { params }),
   getRecommended: (params?: {
+    cursor?: string;
     page?: number;
     limit?: number;
     sessionId?: string;
     refresh?: boolean;
   }) => apiClient.get("/api/feed/recommended", { params }),
-  getReels: (params?: { page?: number; limit?: number; sessionId?: string }) =>
+  getReels: (params?: { cursor?: string; page?: number; limit?: number; sessionId?: string }) =>
     apiClient.get("/api/reels/feed", { params }),
   trackReelEvents: (payload: ReelsEventsBatchPayload) =>
     apiClient.post("/api/reels/events", payload),
@@ -280,7 +287,8 @@ export const uploadApi = {
 };
 
 export const searchApi = {
-  search: (q: string) => apiClient.get("/api/search", { params: { q } }),
+  search: (q: string, params?: { cursor?: string; limit?: number }) =>
+    apiClient.get("/api/search", { params: { q, ...params } }),
 };
 
 export const eventsApi = {
