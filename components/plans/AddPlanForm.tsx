@@ -39,6 +39,7 @@ import {
 import { executePlanSubmissionWithToast } from "@/lib/pending-plan-retry";
 import { uploadApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { resolveCityCoords } from "@/lib/city-coords";
 import { MAX_PLAN_MEDIA, MAX_VIDEO_DURATION, MIN_VIDEO_DURATION } from "@/lib/constants";
 import { reorderMediaItems } from "@/lib/media-builder";
 import { useCategories } from "@/hooks/useCategories";
@@ -473,6 +474,9 @@ export function AddPlanForm() {
     const isReelEligible = Boolean(videoPreview) || imagePreviews.length >= 2;
     const uploadBatch = useUploadManager.getState().handoffBatch();
 
+    const [fallbackLat, fallbackLng] = resolveCityCoords(data.ville.trim());
+    const hasCoords = data.latitude != null && data.longitude != null;
+
     const payload = {
       titre: data.titre.trim(),
       description: data.description.trim(),
@@ -491,8 +495,8 @@ export function AddPlanForm() {
             durationMs: videoPreview.durationMs,
           }
         : null,
-      latitude: data.latitude ?? null,
-      longitude: data.longitude ?? null,
+      latitude: hasCoords ? data.latitude : fallbackLat,
+      longitude: hasCoords ? data.longitude : fallbackLng,
       ...(selectedMusic
         ? {
             musicTrackId: selectedMusic.trackId,
