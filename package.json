@@ -20,7 +20,7 @@
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-query-devtools": "^5.109.0",
     "@tanstack/react-query-persist-client": "^5.109.0",
-    "@tanstack/react-virtual": "^3.15.4",
+    "@tanstack/react-virtual": "^3.15.5",
     "@types/leaflet": "^1.9.23",
     "axios": "^1.23.0",
     "canvas-confetti": "^1.9.4",
