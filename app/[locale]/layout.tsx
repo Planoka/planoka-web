@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies, headers } from "next/headers";
 import { ClerkProvider } from "@clerk/nextjs";
 import { frFR, enUS } from "@clerk/localizations";
 import { shadcn } from "@clerk/ui/themes";
@@ -59,35 +58,6 @@ export default async function LocaleLayout({
   const { locale } = await params;
   const messages = await getMessages();
   const clerkPaths = getClerkPaths(locale);
-  const cookieStore = await cookies();
-  const headerStore = await headers();
-  const pathname = headerStore.get("x-pathname") || "";
-  const strippedPath = pathname.replace(/^\/(fr|en)(?=\/|$)/, "") || "/";
-  const isPurePublicRoute =
-    strippedPath === "/" ||
-    strippedPath === "/privacy" ||
-    strippedPath === "/terms" ||
-    strippedPath === "/community-rules" ||
-    strippedPath === "/offline";
-  const hasClerkSessionCookie =
-    cookieStore.has("__session") || cookieStore.has("__client_uat");
-  const shouldLoadClerk = !isPurePublicRoute || hasClerkSessionCookie;
-
-  const innerTree = (
-    <NextIntlClientProvider locale={locale} messages={messages}>
-      <QueryProvider>
-        {shouldLoadClerk && <AuthSync />}
-        <ServiceWorkerRegister />
-        <LayoutShell locale={locale}>{children}</LayoutShell>
-        <InstallPwaBanner />
-        <CookieConsent />
-      </QueryProvider>
-    </NextIntlClientProvider>
-  );
-
-  if (!shouldLoadClerk) {
-    return innerTree;
-  }
 
   return (
     <ClerkProvider
@@ -100,7 +70,17 @@ export default async function LocaleLayout({
       signUpUrl={clerkPaths.signUp}
       telemetry={{ disabled: true }}
     >
-      <ClerkAuthBridge>{innerTree}</ClerkAuthBridge>
+      <ClerkAuthBridge>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <QueryProvider>
+            <AuthSync />
+            <ServiceWorkerRegister />
+            <LayoutShell locale={locale}>{children}</LayoutShell>
+            <InstallPwaBanner />
+            <CookieConsent />
+          </QueryProvider>
+        </NextIntlClientProvider>
+      </ClerkAuthBridge>
     </ClerkProvider>
   );
 }

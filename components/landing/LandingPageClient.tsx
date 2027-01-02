@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, m } from "motion/react";
+import { m } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -28,7 +28,7 @@ import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { PwaInstallSection } from "@/components/landing/PwaInstallSection";
 import { usePlans } from "@/hooks/usePlans";
 import { setLocaleCookie } from "@/lib/locale-cookie";
-import { dur, ease, exitDur, useMotionLevel } from "@/lib/motion";
+import { ease, useMotionLevel } from "@/lib/motion";
 
 const navigation = [
   { id: "decouvrir", key: "discover" },

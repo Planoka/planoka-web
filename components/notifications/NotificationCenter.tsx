@@ -5,13 +5,22 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { AnimatePresence, m } from "motion/react";
 import { Bell, Settings } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { NotificationList } from "@/components/notifications/NotificationList";
 import { useNotifications } from "@/hooks/useNotifications";
 import { getPopoverMotion, useMotionLevel } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-export function NotificationCenter({ isReelsRoute = false }: { isReelsRoute?: boolean }) {
+export function NotificationCenter({
+  isReelsRoute = false,
+}: {
+  isReelsRoute?: boolean;
+}) {
   const locale = useLocale();
   const t = useTranslations("notifications");
   const tNav = useTranslations("nav");
@@ -35,7 +44,10 @@ export function NotificationCenter({ isReelsRoute = false }: { isReelsRoute?: bo
   useEffect(() => {
     if (!open || isMobile) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
         setOpen(false);
       }
     };
@@ -51,14 +63,26 @@ export function NotificationCenter({ isReelsRoute = false }: { isReelsRoute?: bo
   }, [open, isMobile]);
 
   useEffect(() => {
-    if (typeof navigator !== "undefined" && "setAppBadge" in navigator) {
-      if (unreadCount > 0) {
+    if (isLoading) return;
+
+    // iPhone et ordinateur : badge piloté par l'API
+    if ("setAppBadge" in navigator) {
+      if (unreadCount > 0)
         void navigator.setAppBadge(unreadCount).catch(() => {});
-      } else if ("clearAppBadge" in navigator) {
-        void navigator.clearAppBadge().catch(() => {});
-      }
+      else void navigator.clearAppBadge().catch(() => {});
     }
-  }, [unreadCount]);
+
+    // Android : le badge disparaît quand on ferme les notifications
+    if (
+      unreadCount === 0 &&
+      notifications.length > 0 &&
+      "serviceWorker" in navigator
+    ) {
+      void navigator.serviceWorker.ready
+        .then((registration) => registration.getNotifications())
+        .then((list) => list.forEach((notification) => notification.close()));
+    }
+  }, [unreadCount, isLoading, notifications.length]);
 
   return (
     <div ref={containerRef} className="relative">
@@ -73,7 +97,7 @@ export function NotificationCenter({ isReelsRoute = false }: { isReelsRoute?: bo
           "interactive relative flex h-11 w-11 items-center justify-center rounded-full",
           isReelsRoute
             ? "text-white/80 hover:bg-white/10 hover:text-white"
-            : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]"
+            : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]",
         )}
       >
         <Bell className="h-6 w-6" aria-hidden="true" />
@@ -96,7 +120,9 @@ export function NotificationCenter({ isReelsRoute = false }: { isReelsRoute?: bo
             className="absolute top-12 right-0 z-[60] flex max-h-[75dvh] w-96 flex-col overflow-hidden rounded-2xl bg-[var(--surface-floating)] shadow-[var(--shadow-floating)]"
           >
             <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
-              <h2 className="text-sm font-bold text-[var(--color-text-primary)]">{t("title")}</h2>
+              <h2 className="text-sm font-bold text-[var(--color-text-primary)]">
+                {t("title")}
+              </h2>
               <div className="flex items-center gap-1">
                 <Link
                   href={`/${locale}/profile/settings/notifications`}
@@ -132,7 +158,10 @@ export function NotificationCenter({ isReelsRoute = false }: { isReelsRoute?: bo
 
       {/* Mobile bottom sheet */}
       <Sheet open={open && isMobile} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[82dvh] rounded-t-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <SheetContent
+          side="bottom"
+          className="max-h-[82dvh] rounded-t-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+        >
           <div className="mx-auto mt-2 h-1.5 w-11 rounded-full bg-[var(--color-border-strong)]" />
           <SheetHeader className="flex-row items-center justify-between px-1 py-2">
             <SheetTitle>{t("title")}</SheetTitle>

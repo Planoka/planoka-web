@@ -284,8 +284,8 @@ self.addEventListener("push", (event) => {
   const options = {
     body: typeof data.body === "string" ? data.body : "",
     icon: typeof data.icon === "string" ? data.icon : "/icons/icon-192.png",
-    badge: typeof data.badge === "string" ? data.badge : "/icons/icon-192.png",
-    tag: typeof data.tag === "string" ? data.tag : "planoka-notification",
+    badge: typeof data.badge === "string" ? data.badge : "/icons/badge-96.png",
+    tag: typeof data.tag === "string" ? data.tag : `planoka-${Date.now()}`,
     renotify: true,
     vibrate: [150, 75, 150],
     data: {

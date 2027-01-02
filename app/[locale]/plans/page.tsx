@@ -32,10 +32,20 @@ async function PlansHydratedContent() {
   );
 }
 
-export default function PlansPage() {
+export default async function PlansPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "landing.redesign" });
+
   return (
-    <Suspense fallback={<PlansLoading />}>
-      <PlansHydratedContent />
-    </Suspense>
+    <>
+      <h1 className="sr-only">{`${t("discoverTitle")} ${t("discoverHighlight")}`}</h1>
+      <Suspense fallback={<PlansLoading />}>
+        <PlansHydratedContent />
+      </Suspense>
+    </>
   );
 }

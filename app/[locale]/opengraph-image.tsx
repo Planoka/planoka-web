@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -126,7 +127,6 @@ export default async function OpenGraphImage({
           width: 580,
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={logo}
           alt=""

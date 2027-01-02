@@ -23,7 +23,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { useStore } from "@/store/useStore";
 import type { Plan } from "@/types";
-import { dur, ease, spring, stagger, useMotionLevel } from "@/lib/motion";
+import { spring, useMotionLevel } from "@/lib/motion";
 
 function PlansPageContent() {
   const t = useTranslations("feed");
@@ -35,7 +35,6 @@ function PlansPageContent() {
     searchParams.get("sort") === "popular" ? "popular" : "recent"
   );
   const [commentsPlan, setCommentsPlan] = useState<Plan | null>(null);
-  const [animateFirstBatch, setAnimateFirstBatch] = useState(false);
   const [sortTransition, setSortTransition] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
@@ -53,21 +52,6 @@ function PlansPageContent() {
   const currentUser = useStore((state) => state.currentUser);
   const { data: categories = [] } = useCategories();
   const [isOffline, setIsOffline] = useState(false);
-
-  useEffect(() => {
-    const key = "planoka:plans:initial-motion-played";
-    if (window.sessionStorage.getItem(key)) return;
-    window.sessionStorage.setItem(key, "1");
-    let stopTimer: number | null = null;
-    const startTimer = window.setTimeout(() => {
-      setAnimateFirstBatch(true);
-      stopTimer = window.setTimeout(() => setAnimateFirstBatch(false), 1200);
-    }, 0);
-    return () => {
-      window.clearTimeout(startTimer);
-      if (stopTimer) window.clearTimeout(stopTimer);
-    };
-  }, []);
 
   const {
     plans,
@@ -536,7 +520,7 @@ function PlansPageContent() {
                 {currentUser?.avatar_url ? (
                   <Image
                     src={getCloudinaryImageUrl(currentUser.avatar_url, 96, "fill") ?? currentUser.avatar_url}
-                    alt=""
+                    alt={currentUser.nom ?? t("rail.accountName")}
                     fill
                     sizes="44px"
                     className="object-cover"
@@ -617,7 +601,7 @@ function PlansPageContent() {
                               {thumbnail ? (
                                 <Image
                                   src={thumbnail}
-                                  alt=""
+                                  alt={`${item.titre}, ${item.ville}`}
                                   fill
                                   sizes="56px"
                                   className="object-cover"

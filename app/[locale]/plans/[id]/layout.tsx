@@ -95,14 +95,42 @@ export default async function PlanDetailLayout({
   children: React.ReactNode;
   params: Params;
 }) {
-  const { id } = await params;
+  const { id, locale } = await params;
   const { userId } = await auth();
+  const { plan } = await getPublicPlan(id);
   const queryClient = new QueryClient();
 
-  if (!userId) {
-    const { plan } = await getPublicPlan(id);
-    if (plan?.id) queryClient.setQueryData(queryKeys.plans.detail(id), plan);
+  if (!userId && plan?.id) {
+    queryClient.setQueryData(queryKeys.plans.detail(id), plan);
   }
 
-  return <HydrationBoundary state={dehydrate(queryClient)}>{children}</HydrationBoundary>;
+  const jsonLd = plan?.id && plan.status === "active" && {
+    "@context": "https://schema.org",
+    "@type": "SocialMediaPosting",
+    url: `${SITE_URL}/${locale}/plans/${id}`,
+    headline: plan.titre,
+    articleBody: plan.description,
+    datePublished: plan.created_at,
+    image: getOgImage(plan, locale),
+    ...(plan.author?.nom ? { author: { "@type": "Person", name: plan.author.nom } } : {}),
+    contentLocation: {
+      "@type": "Place",
+      address: { "@type": "PostalAddress", addressLocality: plan.ville, addressCountry: "CM" },
+      ...(plan.latitude != null && plan.longitude != null
+        ? { geo: { "@type": "GeoCoordinates", latitude: plan.latitude, longitude: plan.longitude } }
+        : {}),
+    },
+  };
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
+      {children}
+    </HydrationBoundary>
+  );
 }

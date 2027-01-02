@@ -118,8 +118,6 @@ export const InstagramPlanPost = memo(function InstagramPlanPost({
   const optimizedVideoSrc = getPlayableVideoSource(
     videoMedia ?? { url: plan.video_url },
   );
-  const currentGalleryImage =
-    gallery.length > 0 ? getCloudinaryImageUrl(gallery[safeSlideIndex], 1080) : null;
   const videoPoster =
     getCloudinaryImageUrl(videoMedia?.posterUrl ?? plan.image_url, 1080) ??
     getCloudinaryVideoPoster(videoMedia?.url ?? plan.video_url) ??

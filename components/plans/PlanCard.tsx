@@ -32,10 +32,9 @@ import {
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { memo, useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
-import { useCategories } from "@/hooks/useCategories";
+import { getCategoryLabel } from "@/lib/category-meta";
 import { useBoostPlan, useDeletePlan, useFavoritePlan, useSharePlan } from "@/hooks/usePlans";
 import { IS_MOCK_MODE } from "@/lib/api";
-import { getCategoryLabel, resolvePlanCategoryMeta } from "@/lib/category-meta";
 import { ReportPlanDialog } from "@/components/plans/ReportPlanDialog";
 import {
   buildWhatsAppUrl,
@@ -58,8 +57,6 @@ export const PlanCard = memo(function PlanCard({ plan }: PlanCardProps) {
   const { isSignedIn } = useSafeAuth();
   const motionLevel = useMotionLevel();
   const storeUser = useStore((s) => s.currentUser);
-  const { data: categories = [] } = useCategories();
-  const cat = resolvePlanCategoryMeta(plan, categories, locale);
   const storeFavorited = useStore((s) => s.favorites.includes(plan.id));
   const boostPlan = useBoostPlan();
   const favoritePlan = useFavoritePlan();
