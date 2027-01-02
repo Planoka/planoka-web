@@ -25,7 +25,7 @@
     "axios": "^1.23.0",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
-    "clerk": "^1.5.0",
+    "clerk": "^4.8.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "idb-keyval": "^6.3.0",
